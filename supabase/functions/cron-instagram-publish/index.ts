@@ -4,7 +4,7 @@
 // Chamada pelo pg_cron (job nutrion-instagram-publish, a cada 5 min, só quando
 // há linha vencida). Publica
 // no @personafitapp as linhas de `instagram_posts` que já venceram: 1 feed às
-// 12h e 2 stories (10h e 19h), horário de Brasília. O horário é da linha, não
+// 12:30 e 2 stories (12:35 e 19:00), horário de Brasília. O horário é da linha, não
 // daqui. Linha vencida há mais de STALE_AFTER_MS vira `skipped`; erro da Meta
 // vira `failed`. Nos dois casos os admins recebem um aviso (e-mail + push) no
 // fim da execução, com todas as ocorrências juntas. Sem nova tentativa

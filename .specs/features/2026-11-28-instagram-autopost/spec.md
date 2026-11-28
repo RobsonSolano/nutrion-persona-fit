@@ -57,7 +57,8 @@ Uma edge function roda a cada 5 minutos (só quando há post vencido) e publica 
 Fora por decisão do dev: sem enquete por enquanto. Se voltar, entra como modo `manual` com aviso.
 
 ### IG-04 · Horários
-- Stories às **10h** e às **19h**, feed às **12h**, horário de Brasília. O horário é dado da linha
+- Feed às **12:30**, story "post novo no feed" às **12:35** e story de dica às **19:00**, horário de
+  Brasília (ajuste do dev em 28/11: nada de madrugada nem 10h). O horário é dado da linha
   (`scheduled_for`), não da function: dá para postar em outro horário só mudando a linha.
 
 ### IG-05 · Carga da fila a partir do Figma
