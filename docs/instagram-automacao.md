@@ -104,8 +104,9 @@ Arquivos deste repositório para copiar:
 
 **Regras da publicação**
 
-- **Horários:** cada linha tem o seu `scheduled_for`. O padrão do script é story 1 às 10h, feed às 12h e story
-  2 às 19h (Brasília), e o post sai até 5 minutos depois do horário.
+- **Horários:** cada linha tem o seu `scheduled_for`. O padrão do script é feed às 12:30, story 1 ("post novo
+  no feed") às 12:35 e story 2 (dica) às 19:00, horário de Brasília. O post sai até 5 minutos depois do
+  horário. Evite madrugada: o primeiro post manual saiu à 00:20 e ninguém viu.
 - **Duplicidade:** a troca para `publishing` é atômica, então duas execuções não publicam o mesmo post.
 - **Atraso:** linha vencida há mais de 6 horas vira `skipped` e não é publicada fora de hora.
 - **Erro:** se a Meta recusar, a linha vira `failed` com o motivo. Não há nova tentativa automática.

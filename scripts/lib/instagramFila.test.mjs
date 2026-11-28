@@ -11,9 +11,9 @@ const manifest = {
 };
 
 describe('IG-04 horários padrão', () => {
-  it('test_IG04_feed_12h_story1_10h_story2_19h_em_brasilia', () => {
-    expect(scheduledFor('2026-11-29', 'feed')).toBe('2026-11-29T12:00:00-03:00');
-    expect(scheduledFor('2026-11-29', 'story-1')).toBe('2026-11-29T10:00:00-03:00');
+  it('test_IG04_feed_12h30_story1_12h35_story2_19h_em_brasilia', () => {
+    expect(scheduledFor('2026-11-29', 'feed')).toBe('2026-11-29T12:30:00-03:00');
+    expect(scheduledFor('2026-11-29', 'story-1')).toBe('2026-11-29T12:35:00-03:00');
     expect(scheduledFor('2026-11-29', 'story-2')).toBe('2026-11-29T19:00:00-03:00');
   });
   it('test_IG04_horario_explicito_vence_o_padrao', () => {
@@ -29,7 +29,7 @@ describe('IG-05 plano de carga', () => {
       slot: 'feed',
       kind: 'image',
       caption: 'Domingo',
-      scheduled_for: '2026-11-29T12:00:00-03:00',
+      scheduled_for: '2026-11-29T12:30:00-03:00',
       media_paths: ['posts/2026-11-29-feed/1.jpg'],
     });
     expect(plan[1].row.caption).toBeNull();
