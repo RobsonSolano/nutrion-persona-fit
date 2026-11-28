@@ -1547,7 +1547,7 @@ entitlements no RevenueCat devem se chamar `pro`/`premium` (o `mapEvent.ts` deci
 ## Instagram automático (2026-11-28)
 
 Spec `2026-11-28-instagram-autopost`, branch `feature/instagram-autopost`. Publica no @personafitapp 1 post no
-feed (12h) e 2 stories (10h e 19h, Brasília) a partir da fila `instagram_posts`.
+feed (12:30) e 2 stories (12:35 "post novo no feed" e 19:00 dica, Brasília) a partir da fila `instagram_posts`.
 
 ### Como funciona
 - **Fila:** tabela `instagram_posts` (RLS sem policies, só service role). Um por dia BRT + slot

@@ -3,8 +3,10 @@
 //
 // Separada do script para ficar testável sem Figma nem Supabase.
 
-/** Horários padrão em Brasília (sem horário de verão desde 2019). */
-export const DEFAULT_TIMES = { feed: '12:00', 'story-1': '10:00', 'story-2': '19:00' };
+/** Horários padrão em Brasília (sem horário de verão desde 2019). Decisão do dev
+ *  (28/11): nada de madrugada. Feed 12:30; story-1 = "post novo no feed" logo
+ *  depois (12:35); story-2 = dica às 19:00. */
+export const DEFAULT_TIMES = { feed: '12:30', 'story-1': '12:35', 'story-2': '19:00' };
 
 const FEED_KINDS = ['image', 'carousel'];
 
