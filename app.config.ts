@@ -132,11 +132,14 @@ const config: ExpoConfig = {
     // (tudo publicado antes de 2026-08-26) vê o modal genérico — as notas
     // aparecem do update seguinte em diante.
     releaseNotes: {
-      novidades: [],
-      melhorias: [],
+      novidades: ['🍎 O Persona Fit chegou ao iPhone: agora também na App Store.'],
+      melhorias: [
+        '🧠 O plano criado pela IA no cadastro sai personalizado com mais frequência, sem cair no plano padrão.',
+      ],
       ajustes: [
-        '🍽️ A análise de refeição com IA ficou mais estável e não deve mais falhar ao calcular os macros.',
-        '💬 Mensagens de erro mais claras em todo o app.',
+        '🔔 Avisos e confirmações voltam a aparecer em todas as telas, sem travar o app.',
+        '💳 Assinatura feita ou restaurada numa conta nova é liberada na hora.',
+        '✏️ A tela Editar perfil e a exclusão de conta ficaram mais estáveis.',
       ],
     },
   },
