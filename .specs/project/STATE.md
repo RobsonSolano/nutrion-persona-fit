@@ -2,6 +2,20 @@
 
 > Atualizado conforme as features avançam. Carregado no contexto base do nano-spec.
 
+### Gestão de exercícios no painel + classificação por coluna (2026-12-03)
+
+Spec: `.specs/features/2026-12-03-gestao-exercicios/spec.md`. Colunas novas em `exercises` (`muscle_focus`,
+`movement_pattern`, `needs_gym`, `finisher_ok`, `priority`, `classified_manually`, `archived_at`), preenchidas por
+`classify_exercise` (porta SQL das regras do gerador; 0 divergência nos 508 do catálogo local, inclusive em CAIXA ALTA)
+num trigger que também classifica exercício novo de professor. Gerador lê as colunas (regex só se `needs_gym` null);
+plano reserva reaproveita o catálogo. Painel (`nutrion-painel`, branch `feature/gestao-exercicios`): página
+Exercícios com filtros por grupo/modalidade/professor, cadastro/edição, upload no bucket `exercise-photos`,
+ocultar/reexibir e "voltar à classificação automática". Feito por 3 subagentes em paralelo (banco, gerador, painel).
+**Ordem obrigatória de publicação:** (1) `supabase db push` (migration `20261203180000`) — o código novo pede as
+colunas; (2) `functions deploy onboarding-plan coach-generate-plan`; (3) painel `vercel deploy --prod --yes` dentro de
+`painel/` (conferir `vercel teams ls` — a CLI estava em outra conta); (4) OTA (amanhã) — o seletor do app esconde
+exercício oculto.
+
 ### Gerador de treino coerente (2026-12-03)
 
 Usuária real (#278) recebeu da IA Peito/Tríceps, Costas/Bíceps e alongamento: sem perna, sem cárdio, "luta" virou
@@ -26,6 +40,10 @@ nota de `releaseNotes.melhorias`. Também vão no OTA: aeróbico salvo como cár
 Android + iOS, runtime 1.5.0). Conferido antes no Simulador (iOS 26.5, build Debug) com conta `@nutrion.test`
 temporária: cadastro igual ao da Camila → plano Quadríceps e Glúteo / Superiores / Posterior e Glúteo, 1.620 kcal,
 explicação salva e bloco "Por que esse plano" fechado e aberto, caminhada de finalização como "20 min".
+**1.33.1 (mesmo dia):** o chat passa a conhecer os treinos do plano — `chat-ai/trainingContext.ts` põe no contexto um
+JSON `{treino: [exercícios]}` das rotinas ativas (só nomes, ~210 tokens p/ 4 treinos), o último treino feito e a
+instrução de sugerir o próximo. Edge `chat-ai` publicada; OTA "1.33.1: melhorias gerais" (grupo `1ebb004c`) só com a
+nota genérica de melhorias, a pedido do dev.
 
 ### Hotfix 1.28.1: análise de refeição com "Failed to validate JSON" (2026-11-10)
 

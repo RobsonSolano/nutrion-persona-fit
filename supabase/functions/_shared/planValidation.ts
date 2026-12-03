@@ -19,6 +19,8 @@ import type {
 import {
   FOCUS,
   GRUPO_LABEL,
+  hasFocus,
+  isClassified,
   isNoGymExercise,
   skeletonModalities,
   type Focus,
@@ -31,10 +33,16 @@ import {
 // Cárdio de finalização é para soltar e gastar um pouco mais, não um treino à
 // parte: fora o que é intenso ou técnico demais para o fim da musculação. A IA
 // escolheu "Prowler sprint (trenó)" 3x30 como finalização no teste real.
-// TODO(dados): esses itens estão no grupo cardio da musculação; o certo é
-// flag no banco ou movê-los para crossfit.
+// Vem da coluna `exercises.finisher_ok`; a regex é o fallback para exercício
+// não classificado (needs_gym null).
 const CARDIO_INTENSO_RE =
   /prowler|tabata|hiit|sprint|alta intensidade|versaclimber|patina|trekking|nata[çc]|spinning|aero jump/i;
+
+/** Cárdio simples que serve de finalização da musculação. */
+export function isFinisherOk(e: CatalogExercise): boolean {
+  if (isClassified(e) && e.finisher_ok != null) return e.finisher_ok;
+  return !CARDIO_INTENSO_RE.test(e.name);
+}
 
 /** Só as modalidades do esqueleto; sem academia, só o que dá pra fazer em
  *  casa; e, na musculação, só cárdio simples (vira finalização). */
@@ -50,7 +58,7 @@ export function catalogForSkeleton(
       !(
         e.modality === 'musculacao' &&
         e.group_slug === 'cardio' &&
-        CARDIO_INTENSO_RE.test(e.name)
+        !isFinisherOk(e)
       ),
   );
 }
@@ -97,7 +105,7 @@ function isCardioFinal(slot: RoutineSlot, e: CatalogExercise): boolean {
 const FOCOS = Object.keys(FOCUS) as Focus[];
 
 const ehFoco = (f: Focus, c: CatalogExercise) =>
-  c.group_slug === 'legs' && FOCUS[f].test(c.name);
+  c.group_slug === 'legs' && hasFocus(c, f);
 
 const contaGrupo = (itens: Item[], g: string) =>
   itens.filter((i) => i.cat.group_slug === g).length;
@@ -298,7 +306,8 @@ export function validatePlan(
  * rotina com o catálogo, escolhe daqui primeiro — sem isso ele pegava por
  * ordem alfabética ("Anti-gravity press", três afundos no mesmo dia). Também
  * vão na frente do catálogo que a IA recebe.
- * TODO(dados): virar coluna de prioridade no banco, curada no painel.
+ * Fallback de `exercises.priority` para exercício não classificado: o
+ * classify_exercise do banco grava esta mesma ordem (posição + 1).
  */
 const BASICOS = [
   // Glúteo sem flexão de quadril (ponte, búlgaro) antes do stiff: assim o dia
@@ -351,18 +360,77 @@ export function basicRank(name: string): number {
   return BASICO_RANK.get(name.toLowerCase()) ?? Number.POSITIVE_INFINITY;
 }
 
+/** priority 900 = incomum/evitar (contrato da coluna). */
+const PRIORIDADE_INCOMUM = 900;
+
+/** Quão básico é (menor = mais básico; ∞ = neutro). Coluna `priority`
+ *  primeiro; classificado sem prioridade é neutro; sem classificação, a lista
+ *  BASICOS. */
+export function exerciseRank(e: CatalogExercise): number {
+  if (e.priority != null) {
+    return e.priority >= PRIORIDADE_INCOMUM ? Number.POSITIVE_INFINITY : e.priority;
+  }
+  if (isClassified(e)) return Number.POSITIVE_INFINITY;
+  return basicRank(e.name) + 1;
+}
+
 /** Aparelho pouco comum ou técnico: só entra se não houver outra opção. */
 const INCOMUM_RE = /p[êe]ndulo|smith|kettlebell|trenó|bola suíça/i;
 
-// Primeira palavra genérica demais para dizer o movimento ("Cadeira
-// extensora" × "Cadeira flexora"; "Elevação lateral" × "Elevação de quadril").
-const PREFIXO_GENERICO = new Set(['cadeira', 'elevação', 'elevacao', 'mesa']);
+function isIncomum(e: CatalogExercise): boolean {
+  if (e.priority != null) return e.priority >= PRIORIDADE_INCOMUM;
+  if (isClassified(e)) return false;
+  return INCOMUM_RE.test(e.name) || INCOMUM_RE.test(e.equipment ?? '');
+}
 
-/** "Agachamento livre (barra)" → "agachamento": mesmo movimento, outra variação.
- *  TODO(dados): coluna movement_pattern no banco. */
-function familia(name: string): string {
-  const palavras = name.split('(')[0].trim().toLowerCase().split(/\s+/);
+// Primeira palavra que não diz o movimento sozinha: aparelho, verbo ou região
+// cujo complemento é que define o exercício ("Cadeira extensora" × "Cadeira
+// flexora"; "Elevação lateral" × "Elevação de quadril"; "Leg press" × "Leg
+// raise"). Fora de propósito: "panturrilha" e "flexão" (as variações do
+// catálogo são o mesmo movimento — elevação de calcanhar, flexão de braço —
+// e separá-las deixaria passar 3+ no mesmo dia).
+// ESPELHO de classify_exercise (SQL, 20261203190000): mudar os dois juntos.
+const PREFIXO_GENERICO = new Set([
+  'cadeira', 'mesa', 'elevação', 'elevacao', 'leg', 'pular', 'levantamento',
+  'abdominal', 'prancha', 'extensão', 'extensao', 'subida', 'step', 'esteira',
+  'bicicleta', 'alongamento', 'mobilidade', 'círculos', 'circulos', 'rotação',
+  'rotacao', 'barra', 'hip', 'wall', 'power', 'split', 'dead', 'standing',
+  'kettlebell',
+]);
+
+const PALAVRA_DE_LIGACAO = new Set([
+  'de', 'da', 'do', 'das', 'dos', 'com', 'no', 'na', 'nos', 'nas', 'em', 'e', 'a', 'o',
+]);
+
+// Minúsculas só do ASCII e das letras acentuadas do português, letra a letra:
+// o SQL faz o mesmo com translate(), sem depender do locale do banco (lower()
+// com LC_CTYPE=C não mexe em "Ç"). Qualquer outra letra fica como está nos dois.
+const MAIUSCULAS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZÁÀÂÃÄÉÈÊËÍÌÎÏÓÒÔÕÖÚÙÛÜÇÑ';
+const MINUSCULAS = 'abcdefghijklmnopqrstuvwxyzáàâãäéèêëíìîïóòôõöúùûüçñ';
+
+/** Padrão de movimento pelo nome: "Agachamento livre (barra)" → "agachamento",
+ *  "Leg press 45°" → "leg press", "Elevação de quadril (ponte)" → "elevação
+ *  quadril". Sem parênteses, números, "°" e palavras de ligação; primeira
+ *  palavra, ou as duas primeiras se a primeira é genérica. '' se não sobra nada.
+ *  Fallback de `exercises.movement_pattern`; mesma regra do classify_exercise. */
+export function movementPatternFromName(name: string): string {
+  const minusculo = Array.from(name.normalize('NFC'), (c) => {
+    const i = MAIUSCULAS.indexOf(c);
+    return i >= 0 ? MINUSCULAS[i] : c;
+  }).join('');
+  const palavras = minusculo
+    .replace(/\([^)]*\)?/g, ' ')
+    .replace(/[0-9°º]/g, '')
+    .split(/[ \t\n\r ]+/)
+    .filter((p) => /[a-zà-öø-ÿ]/.test(p) && !PALAVRA_DE_LIGACAO.has(p));
+  if (palavras.length === 0) return '';
   return PREFIXO_GENERICO.has(palavras[0]) ? palavras.slice(0, 2).join(' ') : palavras[0];
+}
+
+/** Padrão de movimento: coluna; vazia, sai do nome. */
+function movementPattern(e: CatalogExercise): string {
+  const coluna = e.movement_pattern?.trim().toLowerCase();
+  return coluna ? coluna : movementPatternFromName(e.name);
 }
 
 const CORRIDA: Record<RunKind, { prefer: RegExp[]; duration: number; notes: string }> = {
@@ -461,17 +529,17 @@ export function repairPlan(
         // não) → treino de corrida certo → básico → aparelho comum → composto.
         const porFamilia = new Map<string, number>();
         for (const i of [...main, ...cardio]) {
-          const f = familia(i.cat.name);
+          const f = movementPattern(i.cat);
           porFamilia.set(f, (porFamilia.get(f) ?? 0) + 1);
         }
         const nota = (c: CatalogExercise): number[] => {
           const iPrefer = preferCorrida.findIndex((re) => re.test(c.name));
           return [
             Number(usadosNoPlano.has(c.id)),
-            Number((porFamilia.get(familia(c.name)) ?? 0) >= 2),
+            Number((porFamilia.get(movementPattern(c)) ?? 0) >= 2),
             iPrefer < 0 ? preferCorrida.length : iPrefer,
-            basicRank(c.name),
-            Number(INCOMUM_RE.test(c.name) || INCOMUM_RE.test(c.equipment ?? '')),
+            exerciseRank(c),
+            Number(isIncomum(c)),
             Number(c.is_compound !== true),
           ];
         };
@@ -547,7 +615,7 @@ export function repairPlan(
       .sort(
         (x, y) =>
           Number(y.cat.is_compound === true) - Number(x.cat.is_compound === true) ||
-          basicRank(x.cat.name) - basicRank(y.cat.name),
+          compareTuples([exerciseRank(x.cat)], [exerciseRank(y.cat)]),
       );
     const ordenados = [...main.filter((i) => daIa.has(i.cat.id)), ...acrescentados];
 

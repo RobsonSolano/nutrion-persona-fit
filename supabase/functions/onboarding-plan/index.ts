@@ -197,7 +197,12 @@ serve(async (req: Request) => {
           status: 'error',
           errorCode: e.kind === 'rate_limit' ? 'rate_limit_fallback' : 'groq_api_error_fallback',
         });
-        const fallbackPlan = await buildFallbackPlan(supabase, inputWithAnamnese);
+        // Reaproveita esqueleto e catálogo que generatePlan já montou.
+        const fallbackPlan = await buildFallbackPlan(
+          supabase,
+          inputWithAnamnese,
+          result.context,
+        );
         return json({
           plan: fallbackPlan,
           model: 'fallback',
