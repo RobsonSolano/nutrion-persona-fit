@@ -17,6 +17,30 @@ import {
   type BodyRestrictions,
 } from './bodyRestrictions.ts';
 import { groqFetchWithFailover, textModelChain } from './groqRetry.ts';
+import {
+  computeGoals,
+  describeGoalAdjustment,
+  type PlanGoals,
+} from './planGoals.ts';
+import {
+  buildSkeleton,
+  classifySports,
+  FOCUS,
+  GRUPO_LABEL,
+  isGluteExercise,
+  skeletonModalities,
+  type Focus,
+  type GroupSlug,
+  type RoutineSlot,
+  type Skeleton,
+} from './planSkeleton.ts';
+import {
+  basicRank,
+  catalogForSkeleton,
+  compareTuples,
+  repairPlan,
+  validatePlan,
+} from './planValidation.ts';
 
 const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
 
@@ -120,10 +144,11 @@ Recebe o perfil de um usuário e devolve um plano COMPLETO em JSON estrito
 (sem texto antes/depois do JSON, sem markdown, sem explicações).
 
 Regras gerais (siga com rigor):
-- Calorias: Mifflin-St Jeor x fator de atividade + ajuste por objetivo.
-  Déficit 15-20% para perda; superávit 10-15% para ganho; manutenção = TMB*fator.
-- Proteína: 1.6-2.2 g/kg de peso corporal, conforme treino e objetivo.
-- Água: 35 ml/kg base. +500ml se treina >= 3x/semana.
+- Metas: se o perfil trouxer "Metas já calculadas", devolva EXATAMENTE esses
+  números em calorie_goal, protein_goal_g e water_goal_ml. Senão, calcule:
+  calorias por Mifflin-St Jeor x fator de atividade + ajuste por objetivo
+  (déficit 15-20% para perda; superávit 10-15% para ganho; manutenção =
+  TMB*fator); proteína 1.6-2.2 g/kg; água 35 ml/kg (+500ml se treina >= 3x/semana).
 - Use APENAS exercícios do catálogo fornecido; cada item DEVE ter
   "exercise_name" IDÊNTICO ao "name" do catálogo (é por esse nome que casamos
   com a base — nome diferente = exercício descartado).
@@ -140,9 +165,19 @@ Regras gerais (siga com rigor):
   ganho de massa → volume moderado com cargas pesadas.
 - "weight_min_kg" / "weight_max_kg" podem ser null se não for sensato sugerir
   carga (ex: peso corporal, cardio). Use null em vez de 0.
-- "duration_min" só para cardio/funcional baseado em tempo; caso contrário null.
+- "duration_min" é em MINUTOS e só vale para cárdio/funcional baseado em tempo;
+  caso contrário null. Tempo de prancha, isometria ou alongamento vai em
+  SEGUNDOS no "notes" (ex: "segurar 30-45s"), nunca em duration_min.
 - "group_slug" da rotina deve ser o slug do grupo principal (ou null para
   rotinas livres/full-body).
+- O "rationale" é lido pela própria pessoa. Fale direto com ela ("você"), em
+  3-5 frases simples, sem jargão técnico nem termos internos (nunca escreva
+  "monomodal", "catálogo", "esqueleto", "conforme calculado"). Explique:
+  1) por que a semana foi dividida assim, ligando ao objetivo dela;
+  2) como encaixar os treinos na semana (ex: alternar com os dias de luta,
+     descanso entre treinos do mesmo grupo);
+  3) o que as metas significam (ex: "1.620 kcal é um déficit moderado para
+     perder peso sem perder músculo").
 
 REGRA CRÍTICA — modalidades:
 - Cada rotina DEVE declarar "modality" (uma das modalidades disponíveis).
@@ -159,10 +194,10 @@ Formato de saída obrigatório (somente JSON válido, nada mais):
   "water_goal_ml": 3500,
   "routines": [
     {
-      "name": "Peito A",
+      "name": "<nome EXATO da rotina pedida>",
       "modality": "musculacao",
       "group_slug": "chest",
-      "description": "Foco força e hipertrofia",
+      "description": "Uma frase sobre o foco da rotina",
       "exercises": [
         {
           "exercise_name": "Supino reto (barra)",
@@ -177,22 +212,23 @@ Formato de saída obrigatório (somente JSON válido, nada mais):
       ]
     }
   ],
-  "rationale": "Resumo em 2-3 frases do raciocínio (isso será mostrado ao usuário)."
+  "rationale": "3-5 frases para a pessoa, em linguagem simples (ver regras acima)."
 }`;
 
 function modalityGuidelines(m: Modality): string {
   switch (m) {
     case 'musculacao':
       return `MUSCULAÇÃO:
-- Distribua grupos musculares (ex: Peito/Tríceps, Costas/Bíceps, Pernas, Ombros/Core).
-- 5-8 exercícios por rotina, 3-5 séries, 6-12 reps.
+- 5-8 exercícios por rotina, 3-5 séries, 6-12 reps (8-15 para emagrecer).
+- Comece pelos compostos e termine nos isolados.
 - Use cargas progressivas (barra/halter/máquina).`;
     case 'calistenia':
       return `CALISTENIA:
 - Foque progressões de peso corporal (push/pull/legs/core).
 - 4-6 exercícios por rotina, 3-5 séries, reps até falha técnica
   (geralmente mais reps que musculação: 8-20).
-- Inclua hold isométrico (prancha, L-sit) ocasionalmente — use duration_min.
+- Inclua hold isométrico (prancha, L-sit) ocasionalmente — tempo em segundos no
+  "notes", duration_min null.
 - weight_min_kg/weight_max_kg = null sempre.`;
     case 'crossfit':
       return `CROSSFIT:
@@ -234,14 +270,58 @@ RESTRIÇÕES DE SAÚDE DESTE USUÁRIO — PRIORIDADE MÁXIMA:
 ${rules}`;
 }
 
+function slotLine(slot: RoutineSlot, i: number): string {
+  const minimos = Object.entries(slot.required)
+    .map(([g, n]) => `${n} de ${GRUPO_LABEL[g as GroupSlug]}`)
+    .join(', ');
+  const partes = [
+    `${slot.minExercises}-${slot.maxExercises} exercícios`,
+    `mínimo ${minimos}`,
+  ];
+  for (const [f, n] of Object.entries(slot.focus) as [Focus, number][]) {
+    if (n > 0) partes.push(`pelo menos ${n} de ${FOCUS[f].label} (ex: ${FOCUS[f].exemplos})`);
+  }
+  partes.push(`só exercícios dos grupos: ${slot.allowed.join(', ')}`);
+  if (slot.requireCardio) {
+    partes.push(
+      'termine com 1 exercício do grupo cardio como finalização aeróbica (sets 1, duration_min 15-25)',
+    );
+  }
+  return `${i + 1}. "${slot.name}" (modality ${slot.modality}): ${partes.join('; ')}.`;
+}
+
+/** Vagas obrigatórias + contexto de atividade externa, iniciante e sem academia. */
+function skeletonBlock(skeleton: Skeleton): string {
+  const linhas = [
+    `ROTINAS OBRIGATÓRIAS — gere EXATAMENTE estas ${skeleton.slots.length} rotinas, nesta ordem, com estes nomes e modalidades:`,
+    ...skeleton.slots.map(slotLine),
+  ];
+  if (skeleton.external.length > 0) {
+    linhas.push(
+      '',
+      `Atividades que a pessoa faz FORA do app: ${skeleton.external.join(', ')}. NÃO gere rotina para elas; elas já ocupam dias da semana. Cite-as no rationale como parte do plano.`,
+    );
+  }
+  if (skeleton.complementary) {
+    linhas.push(
+      'A pessoa NÃO faz musculação: as rotinas acima são força complementar para fazer em casa, com peso corporal, halteres e elástico. O catálogo já vem só com esse tipo de exercício. Explique isso no rationale.',
+    );
+  }
+  if (skeleton.beginner) {
+    linhas.push(
+      'Pessoa iniciante: prefira exercícios simples e seguros (máquinas, halteres, peso corporal) e evite movimentos olímpicos ou técnicos com barra livre.',
+    );
+  }
+  return linhas.join('\n');
+}
+
 export function buildSystemPrompt(
-  modalities: Modality[],
-  onlyFood: boolean,
+  skeleton: Skeleton | null,
   restrictions: BodyRestrictions,
 ): string {
   const restricoes = restrictionsBlock(restrictions);
 
-  if (onlyFood) {
+  if (!skeleton) {
     return `${BASE_SYSTEM_PROMPT}
 
 MODO ESPECIAL — usuário escolheu NÃO TREINAR:
@@ -250,52 +330,26 @@ MODO ESPECIAL — usuário escolheu NÃO TREINAR:
 - NÃO invente rotinas mesmo se houver exercícios no catálogo.${ANAMNESE_SAFETY_RULES}${restricoes}`;
   }
 
+  const modalities = skeletonModalities(skeleton);
   const labels = modalities.map((m) => MODALITY_LABEL[m]).join(', ');
   const guidelines = modalities.map(modalityGuidelines).join('\n\n');
 
   return `${BASE_SYSTEM_PROMPT}
 
-Modalidades selecionadas pelo usuário: ${labels}
+Modalidades das rotinas: ${labels}
 
 Diretrizes específicas por modalidade:
 
 ${guidelines}
 
-Quantidade de rotinas:
-- Entre 3 e 5 rotinas semanais no total, distribuídas entre as modalidades selecionadas
-  proporcionalmente. Ex: se ele pratica musculação + corrida com freq 4x, gera ~3 musc + 1 corrida.
-- Compatíveis com a frequência semanal informada.${ANAMNESE_SAFETY_RULES}${restricoes}`;
+${skeletonBlock(skeleton)}${ANAMNESE_SAFETY_RULES}${restricoes}`;
 }
 
-function mapSportsToModalities(sports: string[]): Modality[] {
-  const out = new Set<Modality>();
-  for (const raw of sports) {
-    const s = raw.toLowerCase().trim();
-    if (s === 'nenhum' || s === '') continue;
-    if (s === 'musculacao' || s === 'musculação') out.add('musculacao');
-    else if (s === 'calistenia') out.add('calistenia');
-    else if (s === 'crossfit') out.add('crossfit');
-    else if (s === 'corrida' || s === 'caminhada' || s === 'corrida_caminhada')
-      out.add('corrida');
-    else out.add('generico');
-  }
-  return Array.from(out);
-}
-
-export function pickRelevantModalities(input: PlanInput): {
-  modalities: Modality[];
-  onlyFood: boolean;
-} {
-  const sports = (input.sports ?? []).map((s) => s.toLowerCase().trim());
-  const onlyFood =
-    input.practices_sport === false &&
-    (sports.length === 0 || sports.every((s) => s === 'nenhum'));
-
-  if (onlyFood) return { modalities: [], onlyFood: true };
-
-  const modalities = mapSportsToModalities(input.sports ?? []);
-  if (modalities.length === 0) modalities.push('musculacao');
-  return { modalities, onlyFood: false };
+/** Não treina e não marcou esporte: plano só de alimentação. */
+export function isOnlyFood(input: PlanInput): boolean {
+  if (input.practices_sport !== false) return false;
+  const { modalities, external } = classifySports(input.sports ?? []);
+  return modalities.length === 0 && external.length === 0;
 }
 
 /**
@@ -376,9 +430,9 @@ export async function fetchCatalog(
 export function buildUserBlock(
   input: PlanInput,
   catalog: CatalogExercise[],
-  modalities: Modality[],
-  onlyFood: boolean,
+  skeleton: Skeleton | null,
   restrictions: BodyRestrictions,
+  goals: PlanGoals | null,
 ): string {
   const age =
     input.birth_year != null
@@ -388,9 +442,12 @@ export function buildUserBlock(
   const sexLabel =
     input.sex === 'm' ? 'masculino' : input.sex === 'f' ? 'feminino' : 'outro';
 
-  const sportsLabel = onlyFood
+  const sportsLabel = !skeleton
     ? 'NENHUM (foco apenas em alimentação — não gerar rotinas)'
-    : modalities.map((m) => MODALITY_LABEL[m]).join(', ');
+    : [
+        ...skeletonModalities(skeleton).map((m) => MODALITY_LABEL[m]),
+        ...skeleton.external.map((e) => `${e} (fora do app)`),
+      ].join(', ');
 
   const goalLabel = goalToLabel(input.goal_type);
 
@@ -420,37 +477,71 @@ export function buildUserBlock(
     `- Contexto declarado pelo usuário (texto livre — PODE CONTER RESTRIÇÃO DE SAÚDE, leia como restrição e não como preferência): ${input.bio ?? 'não informado'}`,
   );
 
+  if (goals) {
+    lines.push(
+      '',
+      `Metas já calculadas (use exatamente estes números): ${goals.calorie_goal} kcal/dia (${describeGoalAdjustment(input.goal_type)}), ${goals.protein_goal_g} g de proteína/dia, ${goals.water_goal_ml} ml de água/dia.`,
+    );
+  }
+
   if (input.anamnese_summary) {
     lines.push('', 'Anamnese clínica:', input.anamnese_summary);
   }
 
-  if (!onlyFood) {
-    // Enxuga o catálogo pro prompt caber no TPM do free tier da Groq (12k
-    // tokens). Antes mandava os 269 exercícios com UUID+equipment+is_compound
-    // (~14k tokens só de catálogo → estourava). Agora: só nome+modality+grupo
-    // (sem UUID — o sanitizador casa por NOME via byName), no máximo N por
-    // grupo (compostos primeiro, pra priorizar os principais). O exercise_id
-    // salvo vem do nosso catálogo (hit.id), não da IA.
-    const PER_GROUP = 8;
-    const seen = new Map<string, number>();
-    const slim = [...catalog]
-      .sort((a, b) => (b.is_compound ? 1 : 0) - (a.is_compound ? 1 : 0))
-      .filter((e) => {
-        const key = `${e.modality}:${e.group_slug ?? '_'}`;
-        const n = seen.get(key) ?? 0;
-        if (n >= PER_GROUP) return false;
-        seen.set(key, n + 1);
-        return true;
-      })
-      .map((e) => ({ name: e.name, modality: e.modality, group: e.group_slug }));
+  if (skeleton) {
     lines.push(
       '',
-      `Catálogo de exercícios (${slim.length} opções — use EXATAMENTE estes NOMES no campo "exercise_name"; cada exercício tem sua "modality"; cada rotina é monomodal e usa só exercícios daquele modality):`,
-      JSON.stringify(slim),
+      'Catálogo de exercícios, agrupado por modality e depois por grupo — use EXATAMENTE estes NOMES no campo "exercise_name", e em cada rotina só exercícios da modality dela:',
+      JSON.stringify(slimCatalog(catalog, skeleton)),
     );
   }
 
   return lines.join('\n');
+}
+
+/**
+ * Enxuga o catálogo pro prompt caber no TPM da Groq (~8k tokens/min; cada
+ * plano gasta ~5k). Antes mandava os 269 exercícios com UUID+equipment+
+ * is_compound (~14k tokens só de catálogo → estourava). Agora: só os nomes
+ * (o sanitizador casa por NOME), agrupados em {modality: {grupo: [nomes]}}
+ * para não repetir chave por exercício, só dos grupos que alguma rotina
+ * aceita, no máximo N por grupo. Ordem: glúteo primeiro em pernas quando
+ * alguma rotina exige glúteo, depois os básicos, depois compostos.
+ */
+function slimCatalog(
+  catalog: CatalogExercise[],
+  skeleton: Skeleton,
+): Record<string, Record<string, string[]>> {
+  const PER_GROUP = 8;
+  const PER_GROUP_LEGS = 12;
+  const querGluteo = skeleton.slots.some((s) => (s.focus.gluteo ?? 0) > 0);
+  const aceitos = new Set(
+    skeleton.slots.flatMap((s) =>
+      [...s.allowed, ...(s.requireCardio ? ['cardio'] : [])].map(
+        (g) => `${s.modality}:${g}`,
+      ),
+    ),
+  );
+  const gluteo = (e: CatalogExercise) =>
+    querGluteo && e.group_slug === 'legs' && isGluteExercise(e.name) ? 0 : 1;
+  const ordem = (e: CatalogExercise) => [
+    gluteo(e),
+    Number.isFinite(basicRank(e.name)) ? 0 : 1,
+    e.is_compound ? 0 : 1,
+  ];
+  const out: Record<string, Record<string, string[]>> = {};
+  const ordenado = catalog
+    .filter((e) => aceitos.has(`${e.modality}:${e.group_slug}`))
+    .map((e) => ({ e, k: ordem(e) }))
+    .sort((a, b) => compareTuples(a.k, b.k));
+  for (const { e } of ordenado) {
+    const grupos = (out[e.modality] ??= {});
+    const nomes = (grupos[e.group_slug] ??= []);
+    if (nomes.length < (e.group_slug === 'legs' ? PER_GROUP_LEGS : PER_GROUP)) {
+      nomes.push(e.name);
+    }
+  }
+  return out;
 }
 
 function goalToLabel(g: GoalType | null | undefined): string {
@@ -634,6 +725,11 @@ export type GeneratePlanResponse =
  * Gera um plano completo via Groq. Pure function: não toca em RLS, não
  * loga, não persiste. Caller decide cota, log e save. As referências
  * bibliográficas são injetadas no system prompt automaticamente.
+ *
+ * O código manda na estrutura: o esqueleto (planSkeleton) diz quais rotinas
+ * existem e o que cada uma exige; as metas vêm de planGoals. A IA escolhe os
+ * exercícios numa chamada só; o que faltar ou vier errado, repairPlan
+ * completa com o catálogo. O plano devolvido sempre cumpre o esqueleto.
  */
 export async function generatePlan(
   // deno-lint-ignore no-explicit-any
@@ -642,41 +738,89 @@ export async function generatePlan(
   model: string,
   input: PlanInput,
 ): Promise<GeneratePlanResponse> {
-  const { modalities, onlyFood } = pickRelevantModalities(input);
+  const onlyFood = isOnlyFood(input);
   const restrictions = resolveBodyRestrictions(input);
-  const [catalog, references] = await Promise.all([
-    onlyFood
-      ? Promise.resolve([])
-      : fetchCatalog(
+  const skeleton = onlyFood
+    ? null
+    : buildSkeleton({ ...input, restrictions });
+  const modalities = skeleton ? skeletonModalities(skeleton) : [];
+
+  const [fullCatalog, references] = await Promise.all([
+    skeleton
+      ? fetchCatalog(
           supabase,
           modalities,
           restrictions,
           input.visible_owner_id ?? null,
-        ),
+        )
+      : Promise.resolve([]),
     fetchReferences(supabase, ['nutricao', 'treino', 'geral']),
   ]);
+  const catalog = skeleton ? catalogForSkeleton(fullCatalog, skeleton) : [];
 
-  if (!onlyFood && catalog.length === 0) {
+  if (skeleton && catalog.length === 0) {
     return { error: { kind: 'empty_catalog' } };
   }
 
-  const systemPrompt = buildSystemPrompt(modalities, onlyFood, restrictions);
-  const userBlock = buildUserBlock(
-    input,
-    catalog,
-    modalities,
-    onlyFood,
-    restrictions,
-  );
+  const goals = computeGoals(input);
+  const systemPrompt = buildSystemPrompt(skeleton, restrictions);
+  const userBlock = buildUserBlock(input, catalog, skeleton, restrictions, goals);
   const referencesBlock = formatReferencesForPrompt(references, {
     mode: 'json_field',
     jsonField: 'rationale',
   });
+  const resposta = await callGroq(
+    groqApiKey,
+    model,
+    `${systemPrompt}${referencesBlock}`,
+    userBlock,
+  );
+  if ('error' in resposta) return { error: resposta.error };
 
+  const parsed = parseJsonFromText(resposta.text) as PlanOut | null;
+  if (!parsed) {
+    return { error: { kind: 'parse_failed', raw: resposta.text.slice(0, 500) } };
+  }
+
+  let plan = sanitizePlan(parsed, catalog, modalities, onlyFood);
+
+  if (skeleton) {
+    // Sem nova chamada à IA: ela gastaria a cota de tokens/minuto da Groq e
+    // jogaria outras pessoas no plano reserva. O reparo cobre o que faltar.
+    const erros = validatePlan(plan.routines, skeleton, catalog);
+    if (erros.length > 0) {
+      console.warn(`[plan-generator] reparando plano fora do esqueleto:\n${erros.join('\n')}`);
+    }
+    plan.routines = repairPlan(plan.routines, skeleton, catalog);
+    plan.rationale = withExternalNote(plan.rationale, skeleton);
+  }
+
+  if (goals) plan = { ...plan, ...goals };
+
+  // Bloqueio vindo de palavra-chave em texto livre pode ser falso positivo.
+  // Avisa depois do slice de 1000 chars pra o aviso nunca ser truncado.
+  const aviso = avisoRestricaoDetectada(restrictions);
+  if (aviso) {
+    plan.rationale = `${plan.rationale}\n\n${aviso}`;
+  }
+
+  return { plan, totalTokens: resposta.tokens };
+}
+
+type GroqCall =
+  | { text: string; tokens: number | null }
+  | { error: GeneratePlanError };
+
+async function callGroq(
+  groqApiKey: string,
+  model: string,
+  system: string,
+  user: string,
+): Promise<GroqCall> {
   const payload = {
     messages: [
-      { role: 'system', content: `${systemPrompt}${referencesBlock}` },
-      { role: 'user', content: userBlock },
+      { role: 'system', content: system },
+      { role: 'user', content: user },
     ],
     temperature: 0.4,
     // Espaço p/ o plano completo (rotinas + exercícios + rationale) sem
@@ -690,15 +834,15 @@ export async function generatePlan(
   // Failover compartilhado: repete o json_validate_failed (o gpt-oss gera JSON
   // inválido em ~1 de cada 4 planos; antes isso virava plano de segurança),
   // troca de modelo no 429 e quando o modelo sai do ar.
-  const { res: groqRes } = await groqFetchWithFailover(
+  const { res } = await groqFetchWithFailover(
     GROQ_URL,
     groqApiKey,
     textModelChain(model),
     payload,
   );
 
-  if (!groqRes.ok) {
-    const errText = await groqRes.text();
+  if (!res.ok) {
+    const errText = await res.text();
     let detail = errText;
     try {
       const parsed = JSON.parse(errText);
@@ -706,38 +850,32 @@ export async function generatePlan(
     } catch {
       // raw
     }
-    if (groqRes.status === 429) {
-      const retryAfterSeconds = parseRetryAfter(
-        groqRes.headers.get('Retry-After'),
-      );
+    if (res.status === 429) {
+      const retryAfterSeconds = parseRetryAfter(res.headers.get('Retry-After'));
       return { error: { kind: 'rate_limit', retryAfterSeconds } };
     }
-    return {
-      error: { kind: 'groq_api_error', status: groqRes.status, detail },
-    };
+    return { error: { kind: 'groq_api_error', status: res.status, detail } };
   }
 
-  const groqJson = await groqRes.json();
-  const text: string = groqJson?.choices?.[0]?.message?.content ?? '';
-  const parsed = parseJsonFromText(text) as PlanOut | null;
+  const json = await res.json();
+  return {
+    text: json?.choices?.[0]?.message?.content ?? '',
+    tokens:
+      typeof json?.usage?.total_tokens === 'number'
+        ? json.usage.total_tokens
+        : null,
+  };
+}
 
-  if (!parsed) {
-    return { error: { kind: 'parse_failed', raw: text.slice(0, 500) } };
-  }
-
-  const sanitized = sanitizePlan(parsed, catalog, modalities, onlyFood);
-
-  // Bloqueio vindo de palavra-chave em texto livre pode ser falso positivo.
-  // Avisa depois do slice de 1000 chars pra o aviso nunca ser truncado.
-  const aviso = avisoRestricaoDetectada(restrictions);
-  if (aviso) {
-    sanitized.rationale = `${sanitized.rationale}\n\n${aviso}`;
-  }
-
-  const totalTokens =
-    typeof groqJson?.usage?.total_tokens === 'number'
-      ? groqJson.usage.total_tokens
+/** Garante que a explicação cita o que a pessoa faz fora do app, mesmo que
+ *  a IA esqueça. Não repete o que ela já disse. */
+export function withExternalNote(rationale: string, skeleton: Skeleton): string {
+  const esquecidas = () =>
+    skeleton.external.filter((e) => !rationale.toLowerCase().includes(e.toLowerCase()));
+  const nota = skeleton.complementary
+    ? `**Força complementar:** como você não marcou musculação, os treinos abaixo usam só peso corporal, halteres e elástico, para fazer em casa e complementar ${skeleton.external.join(', ').toLowerCase()}.`
+    : esquecidas().length > 0
+      ? `**${esquecidas().join(', ')}:** fica fora do app e já conta como dia de treino na sua semana; os treinos abaixo complementam.`
       : null;
-
-  return { plan: sanitized, totalTokens };
+  return nota ? `${rationale}\n\n${nota}` : rationale;
 }
