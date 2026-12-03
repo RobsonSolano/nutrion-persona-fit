@@ -10,7 +10,7 @@ Não lê as rotinas prescritas (`workout_routines` + exercícios), o objetivo (`
 plano (`profiles.plan_rationale`, criada em 2026-12-03). "O que treino amanhã?" sai genérico.
 **Esforço:** horas (montar o contexto e medir tokens do prompt — cota da Groq).
 
-## Classificar exercícios por coluna no banco (no lugar de regex por nome)
+## [FEITO 2026-12-03] Classificar exercícios por coluna no banco (no lugar de regex por nome)
 **Origem:** revisão de altitude do /simplify do gerador de treino coerente (2026-12-03). Combinado para domingo.
 **Onde:** `supabase/functions/_shared/planSkeleton.ts` (FOCUS, APARELHO_RE, AR_LIVRE_RE) e `planValidation.ts`
 (CARDIO_INTENSO_RE, BASICOS, `familia()`).

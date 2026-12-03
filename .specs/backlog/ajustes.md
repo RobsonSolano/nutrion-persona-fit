@@ -17,7 +17,7 @@ com o próprio exercício. Corrigir com trigger que ignora essas colunas quando 
 → `pular`, "Elevação de quadril" → `elevação de`. Corrigir à mão no painel ou melhorar a regra.
 **Esforço:** minutos (regra) ou curadoria no painel.
 
-## Plano reserva busca o catálogo de novo quando a IA falha
+## [FEITO 2026-12-03] Plano reserva busca o catálogo de novo quando a IA falha
 **Origem:** /simplify do gerador de treino coerente (2026-12-03). Combinado para o mutirão de backlog (domingo).
 **Onde:** `supabase/functions/_shared/fallbackPlan.ts` ← `onboarding-plan/index.ts` e `coach-generate-plan/index.ts`
 **O que é:** quando a Groq devolve rate_limit/erro, `buildFallbackPlan` refaz esqueleto + `fetchCatalog` (2 consultas)
