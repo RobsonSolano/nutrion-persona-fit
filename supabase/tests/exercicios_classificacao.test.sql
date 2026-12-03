@@ -83,6 +83,47 @@ begin
   raise notice 'OK 1: classify_exercise';
 
   -- -------------------------------------------------------------------
+  -- 1b. Padrão de movimento (20261203190000; espelho de
+  --     movementPatternFromName em planValidation.ts)
+  -- -------------------------------------------------------------------
+  for r in
+    select * from (values
+      ('Leg press 45°', 'leg press'),
+      ('Leg press horizontal', 'leg press'),
+      ('Leg raise no banco', 'leg raise'),
+      ('Pular corda', 'pular corda'),
+      ('Pular corda (alta intensidade)', 'pular corda'),
+      ('Elevação de quadril (ponte)', 'elevação quadril'),
+      ('ELEVAÇÃO DE QUADRIL (PONTE)', 'elevação quadril'),
+      ('Elevação lateral (halteres)', 'elevação lateral'),
+      ('Agachamento búlgaro (halteres)', 'agachamento'),
+      ('Cadeira extensora', 'cadeira extensora'),
+      ('Mesa flexora', 'mesa flexora'),
+      ('Levantamento terra (barra)', 'levantamento terra'),
+      ('Abdominal supra', 'abdominal supra'),
+      ('Prancha lateral', 'prancha lateral'),
+      ('Prancha (frontal)', 'prancha'),
+      ('Barra fixa (pronada)', 'barra fixa'),
+      ('Alongamento de isquiotibiais 90/90', 'alongamento isquiotibiais'),
+      ('Panturrilha em pé (máquina)', 'panturrilha'),
+      ('Panturrilha sentado (barra)', 'panturrilha'),
+      ('Flexão de braço', 'flexão'),
+      ('Flexão diamante', 'flexão'),
+      ('Rosca 21 (barra)', 'rosca'),
+      ('Row 500m', 'row'),
+      ('Ab wheel / rodinha', 'ab'),
+      ('  Supino   reto(halteres) ', 'supino'),
+      ('(sem nome antes)', null)
+    ) as t(nome, esperado)
+  loop
+    assert (select c.movement_pattern from public.classify_exercise(r.nome, null, 'legs', 'musculacao') c)
+           is not distinct from r.esperado,
+      format('padrão de %s: esperado %s, veio %s', r.nome, r.esperado,
+             (select c.movement_pattern from public.classify_exercise(r.nome, null, 'legs', 'musculacao') c));
+  end loop;
+  raise notice 'OK 1b: padrão de movimento';
+
+  -- -------------------------------------------------------------------
   -- 2. Trigger: exercício novo de professor é classificado sozinho
   -- -------------------------------------------------------------------
   insert into public.exercises (group_id, name, equipment, modality, owner_id, visibility)
@@ -122,7 +163,7 @@ begin
   update public.exercises set classified_manually = false where id = v_id;
   select * into r from public.exercises where id = v_id;
   assert r.muscle_focus = array['gluteo'] and not r.needs_gym and r.priority is null
-         and r.movement_pattern = 'elevação de',
+         and r.movement_pattern = 'elevação quadril',
     'classified_manually=false recalcula';
   raise notice 'OK 3: classified_manually';
 
@@ -297,6 +338,149 @@ begin
   assert (select count(*) from storage.objects
            where bucket_id = 'exercise-photos' and name like '%teste-zz%') = 2, 'dois objetos gravados';
   raise notice 'OK 8: storage do admin';
+end;
+$$;
+
+-- ---------------------------------------------------------------------
+-- 9. Trava (20261203190000): professor não grava as colunas de classificação
+-- ---------------------------------------------------------------------
+reset role;
+select public._t_as(null);
+
+do $$
+begin
+  assert (select array_agg(tgname::text order by tgname) from pg_trigger
+           where tgrelid = 'public.exercises'::regclass and not tgisinternal
+             and tgname in ('exercises_a_classification_guard', 'exercises_classify'))
+         = array['exercises_a_classification_guard', 'exercises_classify'],
+    'trava dispara antes do exercises_classify (ordem alfabética)';
+
+  -- Exercício do professor, no automático.
+  insert into public.exercises (id, group_id, name, equipment, modality, owner_id, visibility)
+  values ('eeeeeeee-3333-0000-0000-000000000001',
+          (select id from public.exercise_groups where slug = 'legs'),
+          'Leg press 45° teste-zz', 'máquina', 'musculacao',
+          'eeeeeeee-0000-0000-0000-000000000001', 'exclusivo');
+  assert (select movement_pattern = 'leg press' and needs_gym and muscle_focus = array['quadriceps']
+            from public.exercises where id = 'eeeeeeee-3333-0000-0000-000000000001'),
+    'insert de teste classificado';
+end;
+$$;
+
+-- Professor logado pela REST (papel authenticated + RLS).
+select public._t_as('eeeeeeee-0000-0000-0000-000000000001');
+set local role authenticated;
+do $$
+declare
+  r record;
+  n int;
+begin
+  -- Tenta gravar só a classificação: ignorado.
+  update public.exercises
+     set muscle_focus = array['gluteo'], movement_pattern = 'zzz', needs_gym = false,
+         finisher_ok = true, priority = 1, classified_manually = true
+   where id = 'eeeeeeee-3333-0000-0000-000000000001';
+  get diagnostics n = row_count;
+  assert n = 1, 'professor alcança a própria linha (RLS)';
+  select * into r from public.exercises where id = 'eeeeeeee-3333-0000-0000-000000000001';
+  assert r.muscle_focus = array['quadriceps'] and r.movement_pattern = 'leg press' and r.needs_gym
+         and not r.finisher_ok and r.priority is null and not r.classified_manually,
+    'professor: classificação enviada é ignorada';
+
+  -- Muda o nome (e tenta de novo a classificação): o automático recalcula.
+  update public.exercises
+     set name = 'Cadeira flexora teste-zz', needs_gym = false, classified_manually = true,
+         description = 'desc teste-zz'
+   where id = 'eeeeeeee-3333-0000-0000-000000000001';
+  select * into r from public.exercises where id = 'eeeeeeee-3333-0000-0000-000000000001';
+  assert r.name = 'Cadeira flexora teste-zz' and r.description = 'desc teste-zz'
+         and r.movement_pattern = 'cadeira flexora' and r.muscle_focus = array['posterior']
+         and r.needs_gym and not r.classified_manually,
+    'professor muda o nome: automático recalcula, o resto da edição vale';
+  raise notice 'OK 9a: professor não grava a classificação; automático recalcula';
+end;
+$$;
+reset role;
+
+-- Admin classifica à mão (admin_upsert_exercise, security definer).
+select public._t_as('eeeeeeee-0000-0000-0000-000000000000');
+do $$
+declare
+  r record;
+  v_novo uuid;
+begin
+  perform public.admin_upsert_exercise('eeeeeeee-3333-0000-0000-000000000001',
+    '{"needs_gym": false, "priority": 4, "movement_pattern": "Mesa flexora"}');
+  select * into r from public.exercises where id = 'eeeeeeee-3333-0000-0000-000000000001';
+  assert not r.needs_gym and r.priority = 4 and r.movement_pattern = 'mesa flexora'
+         and r.classified_manually,
+    'admin via admin_upsert_exercise grava a classificação';
+
+  -- Admin cria com classificação: vale (não é forçado ao automático).
+  v_novo := public.admin_upsert_exercise(null,
+    '{"name": "Agachamento teste-zz admin", "group_slug": "legs", "needs_gym": true, "priority": 2}');
+  select * into r from public.exercises where id = v_novo;
+  assert r.needs_gym and r.priority = 2 and r.classified_manually, 'admin cria classificado à mão';
+end;
+$$;
+
+-- Professor de novo: não desfaz a classificação manual do admin.
+select public._t_as('eeeeeeee-0000-0000-0000-000000000001');
+set local role authenticated;
+do $$
+declare r record;
+begin
+  update public.exercises
+     set name = 'Stiff teste-zz', equipment = 'halteres', classified_manually = false, priority = null
+   where id = 'eeeeeeee-3333-0000-0000-000000000001';
+  select * into r from public.exercises where id = 'eeeeeeee-3333-0000-0000-000000000001';
+  assert r.name = 'Stiff teste-zz' and not r.needs_gym and r.priority = 4
+         and r.movement_pattern = 'mesa flexora' and r.classified_manually,
+    'professor não devolve ao automático nem mexe na classificação manual';
+  raise notice 'OK 9b: admin classifica; professor não desfaz';
+end;
+$$;
+reset role;
+
+-- INSERT de professor: classified_manually forçado a false, o resto automático.
+-- (Claims de professor no papel postgres: a policy de insert exige plano
+-- premium; aqui o alvo é só a trava.)
+do $$
+declare r record;
+begin
+  insert into public.exercises (id, group_id, name, equipment, modality, owner_id, visibility,
+                                muscle_focus, movement_pattern, needs_gym, finisher_ok, priority,
+                                classified_manually)
+  values ('eeeeeeee-3333-0000-0000-000000000002',
+          (select id from public.exercise_groups where slug = 'legs'),
+          'Agachamento búlgaro teste-zz', 'halteres', 'musculacao',
+          'eeeeeeee-0000-0000-0000-000000000001', 'exclusivo',
+          array['posterior'], 'zzz', true, true, 1, true);
+  select * into r from public.exercises where id = 'eeeeeeee-3333-0000-0000-000000000002';
+  assert not r.classified_manually and r.muscle_focus = array['gluteo','quadriceps']
+         and r.movement_pattern = 'agachamento' and not r.needs_gym and not r.finisher_ok
+         and r.priority is null,
+    'insert de professor: classificação enviada ignorada';
+  raise notice 'OK 9c: insert de professor';
+end;
+$$;
+
+-- service_role e SQL direto (sem JWT) passam.
+select set_config('request.jwt.claims', '{"role":"service_role"}', true);
+set local role service_role;
+update public.exercises set needs_gym = true, priority = 7
+ where id = 'eeeeeeee-3333-0000-0000-000000000002';
+reset role;
+select public._t_as(null);
+do $$
+begin
+  assert (select needs_gym and priority = 7 from public.exercises
+           where id = 'eeeeeeee-3333-0000-0000-000000000002'),
+    'service_role grava a classificação';
+  update public.exercises set priority = 8 where id = 'eeeeeeee-3333-0000-0000-000000000002';
+  assert (select priority = 8 from public.exercises where id = 'eeeeeeee-3333-0000-0000-000000000002'),
+    'SQL direto (sem JWT) grava a classificação';
+  raise notice 'OK 9d: service_role e SQL direto';
   raise notice 'EXERCICIOS_CLASSIFICACAO: ALL PASS';
 end;
 $$;

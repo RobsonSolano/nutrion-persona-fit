@@ -7,7 +7,12 @@ import {
   isQuadExercise,
   type GroupSlug,
 } from './planSkeleton.ts';
-import { catalogForSkeleton, repairPlan, validatePlan } from './planValidation.ts';
+import {
+  catalogForSkeleton,
+  movementPatternFromName,
+  repairPlan,
+  validatePlan,
+} from './planValidation.ts';
 
 let seq = 0;
 function ex(
@@ -519,5 +524,38 @@ describe('classificação por coluna (gestão de exercícios)', () => {
       .map((e) => cat.find((c) => c.id === e.exercise_id)!)
       .filter((c) => c.movement_pattern === 'agachamento');
     expect(inferiores.length).toBeLessThanOrEqual(2);
+  });
+});
+
+describe('movementPatternFromName', () => {
+  it.each([
+    ['Leg press 45°', 'leg press'],
+    ['Leg press horizontal', 'leg press'],
+    ['Leg raise no banco', 'leg raise'],
+    ['Pular corda', 'pular corda'],
+    ['Elevação de quadril (ponte)', 'elevação quadril'],
+    ['ELEVAÇÃO DE QUADRIL (PONTE)', 'elevação quadril'],
+    ['Elevação lateral (halteres)', 'elevação lateral'],
+    ['Agachamento búlgaro (halteres)', 'agachamento'],
+    ['Cadeira extensora', 'cadeira extensora'],
+    ['Levantamento terra (barra)', 'levantamento terra'],
+    ['Prancha (frontal)', 'prancha'],
+    ['Barra fixa (pronada)', 'barra fixa'],
+    ['Alongamento de isquiotibiais 90/90', 'alongamento isquiotibiais'],
+    ['Panturrilha em pé (máquina)', 'panturrilha'],
+    ['Flexão de braço', 'flexão'],
+    ['Rosca 21 (barra)', 'rosca'],
+    ['Row 500m', 'row'],
+    ['  Supino   reto(halteres) ', 'supino'],
+    ['(sem nome antes)', ''],
+  ])('GE-PADRAO %s → %s', (nome, esperado) => {
+    expect(movementPatternFromName(nome)).toBe(esperado);
+  });
+
+  it('GE-PADRAO sem movement_pattern na coluna, o nome agrupa as variações do leg press', () => {
+    // "Leg press 45°" e "Leg press horizontal" são o mesmo movimento; antes
+    // viravam "leg" junto com "Leg raise" (abdominal).
+    expect(movementPatternFromName('Leg press 45°')).toBe(movementPatternFromName('Leg press horizontal'));
+    expect(movementPatternFromName('Leg press 45°')).not.toBe(movementPatternFromName('Leg raise no banco'));
   });
 });

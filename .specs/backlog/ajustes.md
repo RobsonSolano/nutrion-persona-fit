@@ -2,7 +2,7 @@
 
 > Coisas erradas encontradas fora do escopo da tarefa em andamento. Ver skill fora-do-escopo.
 
-## Professor consegue gravar a classificação do próprio exercício pela API
+## [FEITO 2026-12-03] Professor consegue gravar a classificação do próprio exercício pela API
 **Origem:** agente do banco na gestão de exercícios (2026-12-03).
 **Onde:** policy de update de `public.exercises` (não restringe colunas).
 **O que é:** pela REST, o professor dono do exercício pode gravar `classified_manually`, `muscle_focus`, `needs_gym`,
@@ -11,7 +11,7 @@ com o próprio exercício. Corrigir com trigger que ignora essas colunas quando 
 (padrão do `guard_role_changes`).
 **Gravidade:** dívida técnica (baixo risco hoje). **Esforço:** minutos + migration.
 
-## Padrão de movimento automático pobre em alguns nomes
+## [FEITO 2026-12-03] Padrão de movimento automático pobre em alguns nomes
 **Origem:** paridade SQL × TS na gestão de exercícios (2026-12-03).
 **O que é:** `movement_pattern` herda a regra `familia()` (primeira palavra): "Leg press 45°" → `leg`, "Pular corda"
 → `pular`, "Elevação de quadril" → `elevação de`. Corrigir à mão no painel ou melhorar a regra.

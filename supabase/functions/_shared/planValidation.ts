@@ -383,21 +383,54 @@ function isIncomum(e: CatalogExercise): boolean {
   return INCOMUM_RE.test(e.name) || INCOMUM_RE.test(e.equipment ?? '');
 }
 
-// Primeira palavra genérica demais para dizer o movimento ("Cadeira
-// extensora" × "Cadeira flexora"; "Elevação lateral" × "Elevação de quadril").
-const PREFIXO_GENERICO = new Set(['cadeira', 'elevação', 'elevacao', 'mesa']);
+// Primeira palavra que não diz o movimento sozinha: aparelho, verbo ou região
+// cujo complemento é que define o exercício ("Cadeira extensora" × "Cadeira
+// flexora"; "Elevação lateral" × "Elevação de quadril"; "Leg press" × "Leg
+// raise"). Fora de propósito: "panturrilha" e "flexão" (as variações do
+// catálogo são o mesmo movimento — elevação de calcanhar, flexão de braço —
+// e separá-las deixaria passar 3+ no mesmo dia).
+// ESPELHO de classify_exercise (SQL, 20261203190000): mudar os dois juntos.
+const PREFIXO_GENERICO = new Set([
+  'cadeira', 'mesa', 'elevação', 'elevacao', 'leg', 'pular', 'levantamento',
+  'abdominal', 'prancha', 'extensão', 'extensao', 'subida', 'step', 'esteira',
+  'bicicleta', 'alongamento', 'mobilidade', 'círculos', 'circulos', 'rotação',
+  'rotacao', 'barra', 'hip', 'wall', 'power', 'split', 'dead', 'standing',
+  'kettlebell',
+]);
 
-/** "Agachamento livre (barra)" → "agachamento": mesmo movimento, outra variação.
- *  Fallback de `exercises.movement_pattern`. */
-function familia(name: string): string {
-  const palavras = name.split('(')[0].trim().toLowerCase().split(/\s+/);
+const PALAVRA_DE_LIGACAO = new Set([
+  'de', 'da', 'do', 'das', 'dos', 'com', 'no', 'na', 'nos', 'nas', 'em', 'e', 'a', 'o',
+]);
+
+// Minúsculas só do ASCII e das letras acentuadas do português, letra a letra:
+// o SQL faz o mesmo com translate(), sem depender do locale do banco (lower()
+// com LC_CTYPE=C não mexe em "Ç"). Qualquer outra letra fica como está nos dois.
+const MAIUSCULAS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZÁÀÂÃÄÉÈÊËÍÌÎÏÓÒÔÕÖÚÙÛÜÇÑ';
+const MINUSCULAS = 'abcdefghijklmnopqrstuvwxyzáàâãäéèêëíìîïóòôõöúùûüçñ';
+
+/** Padrão de movimento pelo nome: "Agachamento livre (barra)" → "agachamento",
+ *  "Leg press 45°" → "leg press", "Elevação de quadril (ponte)" → "elevação
+ *  quadril". Sem parênteses, números, "°" e palavras de ligação; primeira
+ *  palavra, ou as duas primeiras se a primeira é genérica. '' se não sobra nada.
+ *  Fallback de `exercises.movement_pattern`; mesma regra do classify_exercise. */
+export function movementPatternFromName(name: string): string {
+  const minusculo = Array.from(name.normalize('NFC'), (c) => {
+    const i = MAIUSCULAS.indexOf(c);
+    return i >= 0 ? MINUSCULAS[i] : c;
+  }).join('');
+  const palavras = minusculo
+    .replace(/\([^)]*\)?/g, ' ')
+    .replace(/[0-9°º]/g, '')
+    .split(/[ \t\n\r ]+/)
+    .filter((p) => /[a-zà-öø-ÿ]/.test(p) && !PALAVRA_DE_LIGACAO.has(p));
+  if (palavras.length === 0) return '';
   return PREFIXO_GENERICO.has(palavras[0]) ? palavras.slice(0, 2).join(' ') : palavras[0];
 }
 
 /** Padrão de movimento: coluna; vazia, sai do nome. */
 function movementPattern(e: CatalogExercise): string {
   const coluna = e.movement_pattern?.trim().toLowerCase();
-  return coluna ? coluna : familia(e.name);
+  return coluna ? coluna : movementPatternFromName(e.name);
 }
 
 const CORRIDA: Record<RunKind, { prefer: RegExp[]; duration: number; notes: string }> = {
