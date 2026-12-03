@@ -22,6 +22,10 @@ pessoas para o reserva — por isso não há nova tentativa, e o reserva precisa
 `20261203160000_plan_rationale`) e `functions deploy coach-save-student-plan` ANTES do OTA — o app novo grava a
 coluna no fim do onboarding; sem ela, salvar o plano dá erro. Depois o OTA único (`npm run update:production`), com a
 nota de `releaseNotes.melhorias`. Também vão no OTA: aeróbico salvo como cárdio e metas do aluno por template.
+**Publicado em 2026-12-03:** release 1.33.0 (tag) e OTA "1.33.0: treinos mais inteligentes" (grupo `330ce333`,
+Android + iOS, runtime 1.5.0). Conferido antes no Simulador (iOS 26.5, build Debug) com conta `@nutrion.test`
+temporária: cadastro igual ao da Camila → plano Quadríceps e Glúteo / Superiores / Posterior e Glúteo, 1.620 kcal,
+explicação salva e bloco "Por que esse plano" fechado e aberto, caminhada de finalização como "20 min".
 
 ### Hotfix 1.28.1: análise de refeição com "Failed to validate JSON" (2026-11-10)
 
