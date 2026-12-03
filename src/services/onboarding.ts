@@ -2,6 +2,7 @@ import { supabase } from './supabase';
 import type {
   DisabilityType,
   GoalType,
+  MetricType,
   Modality,
   Profile,
   RoutineExerciseInsert,
@@ -46,6 +47,8 @@ export type PlanRoutineExercise = {
   weight_max_kg?: number | null;
   duration_min?: number | null;
   notes?: string | null;
+  /** Marcado pelo gerador a partir do grupo do exercício. */
+  metric_type?: MetricType;
 };
 
 export type PlanRoutine = {
@@ -158,6 +161,10 @@ export async function saveOnboardingResult(params: {
     daily_calorie_goal: plan.calorie_goal,
     protein_goal_g: plan.protein_goal_g,
     water_goal_ml: plan.water_goal_ml,
+    // "Por que esse plano" — antes a explicação só aparecia na tela final e
+    // se perdia; agora fica no perfil e aparece em Meus Treinos.
+    plan_rationale: plan.rationale?.trim() || null,
+    plan_rationale_at: now,
     onboarding_completed_at: now,
     onboarding_skipped_at: null,
   };
@@ -229,9 +236,9 @@ export async function saveOnboardingResult(params: {
             weight_min_kg: ex.weight_min_kg ?? null,
             weight_max_kg: ex.weight_max_kg ?? null,
             duration_min: ex.duration_min ?? null,
-            // O gerador de plano por IA ainda não produz métricas de cárdio
-            // (fora de escopo da spec CAR) — entra como força.
-            metric_type: 'strength' as const,
+            // O gerador marca cárdio pelo grupo do exercício; plano antigo
+            // (sem o campo) entra como força.
+            metric_type: ex.metric_type ?? 'strength',
             distance_min_m: null,
             distance_max_m: null,
             cadence_rpm: null,

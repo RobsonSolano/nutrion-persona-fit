@@ -17,7 +17,9 @@ import { useRoutines } from '@/hooks/useRoutines';
 import { useStartWorkoutFlow } from '@/hooks/useStartWorkoutFlow';
 import { useExerciseGroups } from '@/hooks/useExercises';
 import { queryKeys } from '@/lib/queryKeys';
+import { shouldShowPlanRationale } from '@/lib/planRationale';
 import { Button, Card, Screen } from '@/components/ui';
+import { PlanRationaleCard } from '@/components/routine/PlanRationaleCard';
 import { colors } from '@/lib/theme';
 import type {
   WorkoutRoutineListItem,
@@ -74,6 +76,7 @@ export default function TreinoScreen() {
   );
 
   const isEmpty = !routinesQ.isLoading && routines.length === 0;
+  const planRationale = profileQ.data?.plan_rationale ?? null;
 
   return (
     <Screen variant="hero">
@@ -104,6 +107,14 @@ export default function TreinoScreen() {
           data={routines}
           keyExtractor={(r) => r.id}
           renderItem={renderItem}
+          ListHeaderComponent={
+            planRationale && shouldShowPlanRationale(planRationale, routines.length) ? (
+              <PlanRationaleCard
+                rationale={planRationale}
+                generatedAt={profileQ.data?.plan_rationale_at ?? null}
+              />
+            ) : null
+          }
           contentContainerStyle={{
             padding: 20,
             gap: 12,

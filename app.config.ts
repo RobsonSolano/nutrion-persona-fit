@@ -131,11 +131,14 @@ const config: ExpoConfig = {
     // no aparelho. Ou seja: quem estiver num bundle sem a feature de notas
     // (tudo publicado antes de 2026-08-26) vê o modal genérico — as notas
     // aparecem do update seguinte em diante.
-    // Vazio de propósito (2026-12-03): OTA do bloqueio por falta de pagamento,
-    // sem novidade para anunciar — o modal mostra só o aviso genérico.
+    // 2026-12-03: o gerador de treino mudou só nas edge functions
+    // (onboarding-plan / coach-generate-plan). Publicar as functions ANTES
+    // deste OTA, senão a nota promete o que o servidor ainda não faz.
     releaseNotes: {
       novidades: [],
-      melhorias: [],
+      melhorias: [
+        '🧠 Nossa IA agora gera treinos mais inteligentes: montados para o seu objetivo, a sua frequência e o que você já pratica fora do app.',
+      ],
       ajustes: [],
     },
   },

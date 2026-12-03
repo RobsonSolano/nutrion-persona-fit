@@ -262,6 +262,7 @@ export default function AlunoNovo() {
                 weightKg: weight ? Number(weight) : null,
                 heightCm: height ? Number(height) : null,
                 goalType,
+                weeklyFrequency: frequency,
               }),
               routines: [],
               rationale:
