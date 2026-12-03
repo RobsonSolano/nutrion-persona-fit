@@ -6,9 +6,10 @@
 // pelo mesmo esqueleto (planSkeleton.ts), montadas só com o catálogo pelo
 // reparo (repairPlan com zero exercícios da IA). Assim o plano reserva também
 // respeita gênero, frequência, atividade externa, "sem academia" e restrição.
-// Antes era Full Body A/B/C fixo com barra para qualquer pessoa — e o reserva
-// sai com frequência: a cota de tokens/minuto da Groq estoura com 2 planos
-// no mesmo minuto.
+// Antes era Full Body A/B/C fixo com barra para qualquer pessoa. O reserva
+// entra quando a Groq falha ou a cota de tokens/minuto estoura (2 planos no
+// mesmo minuto) — raro com o volume atual, mas quem cai nele não pode
+// receber treino incoerente.
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
