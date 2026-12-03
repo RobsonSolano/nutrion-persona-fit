@@ -10,8 +10,8 @@ Aprovado pelo dev em 2026-12-03, para sair no mesmo OTA do gerador de treino coe
 - QUANDO o usuário conclui (ou refaz) o onboarding com plano, ENTÃO `profiles.plan_rationale` recebe o texto da IA e
   `profiles.plan_rationale_at` a data.
 - QUANDO o professor salva o plano do aluno (`coach-save-student-plan`), ENTÃO o perfil do aluno recebe o mesmo.
-- QUANDO a migration roda, ENTÃO aluno de professor com revisão de plano já existente recebe a explicação da revisão
-  mais recente (backfill). Aluno autônomo antigo fica sem (o texto nunca foi salvo).
+- Sem backfill: só aparece explicação gerada a partir de 2026-12-03. *(O backfill a partir das revisões de plano foi
+  aplicado e desfeito no mesmo dia — os 6 textos antigos eram técnicos, escritos para o professor, um em inglês.)*
 
 ### PQ-02 — Bloco "Por que esse plano" na tela Meus Treinos
 - QUANDO há explicação salva e o usuário tem treinos, ENTÃO aparece um bloco acima da lista, fechado, com o título,
