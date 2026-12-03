@@ -161,6 +161,10 @@ export async function saveOnboardingResult(params: {
     daily_calorie_goal: plan.calorie_goal,
     protein_goal_g: plan.protein_goal_g,
     water_goal_ml: plan.water_goal_ml,
+    // "Por que esse plano" — antes a explicação só aparecia na tela final e
+    // se perdia; agora fica no perfil e aparece em Meus Treinos.
+    plan_rationale: plan.rationale?.trim() || null,
+    plan_rationale_at: now,
     onboarding_completed_at: now,
     onboarding_skipped_at: null,
   };

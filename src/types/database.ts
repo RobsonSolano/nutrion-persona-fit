@@ -49,6 +49,9 @@ export type Profile = {
   disability_notes: string | null;
   onboarding_completed_at: string | null;
   onboarding_skipped_at: string | null;
+  /** "Por que esse plano": explicação da IA do plano atual (markdown). */
+  plan_rationale: string | null;
+  plan_rationale_at: string | null;
   suspended_at: string | null;
   user_number: number | null;
   is_early_adopter: boolean | null;

@@ -89,6 +89,9 @@ serve(async (req: Request) => {
         daily_calorie_goal: plan.calorie_goal,
         protein_goal_g: plan.protein_goal_g,
         water_goal_ml: plan.water_goal_ml,
+        // "Por que esse plano" na tela Meus Treinos do aluno.
+        plan_rationale: plan.rationale?.trim() || null,
+        plan_rationale_at: new Date().toISOString(),
       })
       .eq('id', body.student_id)
       .select('*')

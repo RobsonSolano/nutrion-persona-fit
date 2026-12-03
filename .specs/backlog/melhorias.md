@@ -2,6 +2,14 @@
 
 > Ideias e evoluções capturadas fora do escopo da tarefa em andamento.
 
+## Chat não conhece o plano de treino do usuário
+**Origem:** pergunta do dev em 2026-12-03. Combinado para domingo.
+**Onde:** `supabase/functions/chat-ai/index.ts` (~linha 306, contexto do usuário).
+**O que é:** o chat lê perfil (peso, metas), 10 refeições, 5 últimos `workout_logs`, sessões de HOJE e água de hoje.
+Não lê as rotinas prescritas (`workout_routines` + exercícios), o objetivo (`goal_type`), sexo/idade nem a explicação do
+plano (`profiles.plan_rationale`, criada em 2026-12-03). "O que treino amanhã?" sai genérico.
+**Esforço:** horas (montar o contexto e medir tokens do prompt — cota da Groq).
+
 ## Classificar exercícios por coluna no banco (no lugar de regex por nome)
 **Origem:** revisão de altitude do /simplify do gerador de treino coerente (2026-12-03). Combinado para domingo.
 **Onde:** `supabase/functions/_shared/planSkeleton.ts` (FOCUS, APARELHO_RE, AR_LIVRE_RE) e `planValidation.ts`
