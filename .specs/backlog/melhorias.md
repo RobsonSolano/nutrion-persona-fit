@@ -2,7 +2,7 @@
 
 > Ideias e evoluções capturadas fora do escopo da tarefa em andamento.
 
-## Chat não conhece o plano de treino do usuário
+## [FEITO 2026-12-03] Chat não conhece o plano de treino do usuário
 **Origem:** pergunta do dev em 2026-12-03. Combinado para domingo.
 **Onde:** `supabase/functions/chat-ai/index.ts` (~linha 306, contexto do usuário).
 **O que é:** o chat lê perfil (peso, metas), 10 refeições, 5 últimos `workout_logs`, sessões de HOJE e água de hoje.

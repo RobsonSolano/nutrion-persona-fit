@@ -11,6 +11,11 @@ import {
 } from '../_shared/references.ts';
 import { getEntitlement, needsUpgrade } from '../_shared/entitlement.ts';
 import { dailyAiQuota } from '../_shared/aiQuota.ts';
+import {
+  formatTrainingContext,
+  type LastSessionForChat,
+  type RoutineForChat,
+} from './trainingContext.ts';
 import { TACO_ALIMENTOS, formatTacoForPrompt } from '../_shared/tacoReference.ts';
 import {
   DEFAULT_TEXT_MODEL,
@@ -303,6 +308,8 @@ serve(async (req: Request) => {
       waterRes,
       historyRes,
       references,
+      routinesRes,
+      lastSessionRes,
     ] = await Promise.all([
       supabase
         .from('profiles')
@@ -344,6 +351,24 @@ serve(async (req: Request) => {
             .limit(HISTORY_MESSAGES)
         : Promise.resolve({ data: [] as { role: string; content: string }[] }),
       fetchReferences(supabase, referenceTags),
+      // Treinos do plano (só nomes) e o último feito — pro chat saber
+      // responder "qual treino faço hoje?".
+      isChatMode
+        ? supabase
+            .from('workout_routines')
+            .select('name, sort_order, created_at, workout_routine_exercises(exercise_name, sort_order)')
+            .eq('user_id', user.id)
+            .eq('is_archived', false)
+        : Promise.resolve({ data: [] as RoutineForChat[] }),
+      isChatMode
+        ? supabase
+            .from('workout_sessions')
+            .select('routine_name, day')
+            .eq('user_id', user.id)
+            .order('created_at', { ascending: false })
+            .limit(1)
+            .maybeSingle()
+        : Promise.resolve({ data: null }),
     ]);
 
     const profile = (profileRes.data ?? null) as Profile | null;
@@ -359,7 +384,16 @@ serve(async (req: Request) => {
     // prompt — a IA só precisa estimar macros do que foi descrito. Mantemos
     // só pro chat, onde o contexto importa pra resposta personalizada.
     const contextBlock = isChatMode
-      ? buildContext(profile, todayTotals, workouts)
+      ? buildContext(
+          profile,
+          todayTotals,
+          workouts,
+          formatTrainingContext(
+            (routinesRes.data ?? []) as RoutineForChat[],
+            (lastSessionRes.data ?? null) as LastSessionForChat,
+            todayBR,
+          ),
+        )
       : '';
     const referencesBlock = formatReferencesForPrompt(
       references,
@@ -685,6 +719,7 @@ function buildContext(
   profile: Profile | null,
   today: { calories: number; protein: number; count: number },
   workouts: WorkoutLog[],
+  trainingLines: string[],
 ) {
   const lines: string[] = ['Contexto do usuário (dados reais, use como base):'];
 
@@ -706,11 +741,13 @@ function buildContext(
   if (workouts.length > 0) {
     const last = workouts[0];
     lines.push(
-      `- Último treino: ${last.exercise_name} — ${last.sets ?? '?'}x${last.reps ?? '?'} com ${last.weight_kg ?? '?'}kg (${last.created_at.slice(0, 10)}).`,
+      `- Último exercício registrado: ${last.exercise_name} — ${last.sets ?? '?'}x${last.reps ?? '?'} com ${last.weight_kg ?? '?'}kg (${last.created_at.slice(0, 10)}).`,
     );
   } else {
-    lines.push('- Nenhum treino registrado ainda.');
+    lines.push('- Nenhum exercício registrado ainda.');
   }
+
+  lines.push(...trainingLines);
 
   return lines.join('\n');
 }

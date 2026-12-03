@@ -131,14 +131,11 @@ const config: ExpoConfig = {
     // no aparelho. Ou seja: quem estiver num bundle sem a feature de notas
     // (tudo publicado antes de 2026-08-26) vê o modal genérico — as notas
     // aparecem do update seguinte em diante.
-    // 2026-12-03: o gerador de treino mudou só nas edge functions
-    // (onboarding-plan / coach-generate-plan). Publicar as functions ANTES
-    // deste OTA, senão a nota promete o que o servidor ainda não faz.
+    // 2026-12-03 (1.33.1): o chat passou a conhecer os treinos do plano
+    // (mudança só na edge chat-ai, já publicada). Nota genérica, a pedido do dev.
     releaseNotes: {
       novidades: [],
-      melhorias: [
-        '🧠 Nossa IA agora gera treinos mais inteligentes: montados para o seu objetivo, a sua frequência e o que você já pratica fora do app.',
-      ],
+      melhorias: ['✨ Melhorias gerais para deixar sua experiência no app ainda melhor.'],
       ajustes: [],
     },
   },
