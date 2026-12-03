@@ -2,6 +2,21 @@
 
 > Coisas erradas encontradas fora do escopo da tarefa em andamento. Ver skill fora-do-escopo.
 
+## Professor consegue gravar a classificação do próprio exercício pela API
+**Origem:** agente do banco na gestão de exercícios (2026-12-03).
+**Onde:** policy de update de `public.exercises` (não restringe colunas).
+**O que é:** pela REST, o professor dono do exercício pode gravar `classified_manually`, `muscle_focus`, `needs_gym`,
+`finisher_ok`, `priority` e `movement_pattern`, que deveriam ser só do admin/trigger. Efeito: pode enganar o gerador
+com o próprio exercício. Corrigir com trigger que ignora essas colunas quando quem atualiza não é admin/service_role
+(padrão do `guard_role_changes`).
+**Gravidade:** dívida técnica (baixo risco hoje). **Esforço:** minutos + migration.
+
+## Padrão de movimento automático pobre em alguns nomes
+**Origem:** paridade SQL × TS na gestão de exercícios (2026-12-03).
+**O que é:** `movement_pattern` herda a regra `familia()` (primeira palavra): "Leg press 45°" → `leg`, "Pular corda"
+→ `pular`, "Elevação de quadril" → `elevação de`. Corrigir à mão no painel ou melhorar a regra.
+**Esforço:** minutos (regra) ou curadoria no painel.
+
 ## Plano reserva busca o catálogo de novo quando a IA falha
 **Origem:** /simplify do gerador de treino coerente (2026-12-03). Combinado para o mutirão de backlog (domingo).
 **Onde:** `supabase/functions/_shared/fallbackPlan.ts` ← `onboarding-plan/index.ts` e `coach-generate-plan/index.ts`

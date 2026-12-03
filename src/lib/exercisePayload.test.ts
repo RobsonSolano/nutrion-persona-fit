@@ -33,6 +33,13 @@ function exercise(over: Partial<Exercise>): Exercise {
     visibility: 'publico',
     requires_lower_limbs: false,
     description: null,
+    muscle_focus: [],
+    movement_pattern: null,
+    needs_gym: null,
+    finisher_ok: false,
+    priority: null,
+    classified_manually: false,
+    archived_at: null,
     ...over,
   };
 }

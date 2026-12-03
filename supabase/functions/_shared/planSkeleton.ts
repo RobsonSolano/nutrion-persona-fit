@@ -35,9 +35,10 @@ export const GRUPO_LABEL: Record<GroupSlug, string> = {
 };
 
 // ---------------------------------------------------------------------------
-// Foco dentro de perna. O catálogo só tem o grupo `legs`, então o subgrupo sai
-// do nome. Uma tabela só: validação, reparo e prompt leem daqui.
-// TODO(dados): virar coluna em `exercises`, no padrão de requires_lower_limbs.
+// Foco dentro de perna. O catálogo só tem o grupo `legs`; o subgrupo vem da
+// coluna `exercises.muscle_focus` (curada no painel ou preenchida pelo
+// classify_exercise do banco). A regex do nome abaixo é só o fallback para
+// exercício ainda não classificado (needs_gym null) — ver hasFocus.
 
 export type Focus = 'gluteo' | 'quadriceps' | 'posterior';
 
@@ -74,6 +75,26 @@ export const FOCUS: Record<
 export const isGluteExercise = FOCUS.gluteo.test;
 export const isQuadExercise = FOCUS.quadriceps.test;
 export const isPosteriorExercise = FOCUS.posterior.test;
+
+/** Colunas de classificação de `exercises` (opcionais: o teste e o catálogo
+ *  antigo não as têm). */
+export type Classificacao = {
+  muscle_focus?: readonly Focus[] | null;
+  needs_gym?: boolean | null;
+};
+
+/** needs_gym null = ninguém classificou ainda (nem o trigger, nem o painel). */
+export function isClassified(e: { needs_gym?: boolean | null }): boolean {
+  return e.needs_gym != null;
+}
+
+/** Foco de perna: a coluna manda; com ela vazia, o exercício classificado
+ *  não tem foco e o não classificado cai na regex do nome. */
+export function hasFocus(e: { name: string } & Classificacao, f: Focus): boolean {
+  if (e.muscle_focus && e.muscle_focus.length > 0) return e.muscle_focus.includes(f);
+  if (isClassified(e)) return false;
+  return FOCUS[f].test(e.name);
+}
 
 // ---------------------------------------------------------------------------
 
@@ -152,8 +173,8 @@ export function classifySports(sports: string[]): {
 }
 
 // ---------------------------------------------------------------------------
-// Sem academia. TODO(dados): `equipment` é texto livre e sujo ("equipamento",
-// aparelho como "peso corporal") — o certo é coluna no banco.
+// Sem academia: vem da coluna `exercises.needs_gym`. O que segue (equipamento,
+// que é texto livre e sujo, + nome) é o fallback para needs_gym null.
 
 const EQUIPAMENTO_SEM_ACADEMIA = new Set([
   'peso corporal',
@@ -176,7 +197,9 @@ const AR_LIVRE_RE = /\(ao ar livre\)|^pular corda$/i;
 export function isNoGymExercise(e: {
   name: string;
   equipment: string | null;
+  needs_gym?: boolean | null;
 }): boolean {
+  if (e.needs_gym != null) return !e.needs_gym;
   if (AR_LIVRE_RE.test(e.name.trim())) return true;
   if (!e.equipment || !EQUIPAMENTO_SEM_ACADEMIA.has(e.equipment.toLowerCase())) {
     return false;

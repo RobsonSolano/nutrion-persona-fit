@@ -13,15 +13,16 @@ let seq = 0;
 function ex(
   name: string,
   group: GroupSlug,
-  opts: Partial<Pick<CatalogExercise, 'modality' | 'equipment' | 'is_compound'>> = {},
+  opts: Partial<Omit<CatalogExercise, 'id' | 'name' | 'group_slug' | 'group_name'>> = {},
 ): CatalogExercise {
   seq += 1;
   return {
+    ...opts,
     id: `id-${seq}`,
     name,
     group_slug: group,
     group_name: group,
-    equipment: opts.equipment ?? 'halteres',
+    equipment: opts.equipment === undefined ? 'halteres' : opts.equipment,
     is_compound: opts.is_compound ?? false,
     modality: opts.modality ?? 'musculacao',
   };
@@ -398,5 +399,125 @@ describe('catalogForSkeleton', () => {
     const nomes = catalogForSkeleton(CATALOGO, CAMILA_SKELETON).map((e) => e.name);
     expect(nomes).not.toContain('Alongamento de peito no batente');
     expect(nomes).toContain('AGACHAMENTO PÊNDULO');
+  });
+});
+
+describe('classificação por coluna (gestão de exercícios)', () => {
+  const MASC_2_3 = buildSkeleton({
+    sex: 'm',
+    sports: ['musculacao'],
+    weekly_frequency: '2-3',
+    practices_sport: true,
+    goal_type: 'gain_muscle',
+    restrictions: { blockLowerLimbs: false },
+  });
+
+  it('GE-FOCO posterior pela coluna: nome sem "stiff" conta como posterior; stiff classificado só como glúteo não', () => {
+    const semRegex = CATALOGO.filter(
+      (e) => !['Stiff (halteres)', 'Cadeira flexora'].includes(e.name),
+    );
+    const cat = [
+      ...semRegex,
+      ex('Levantamento romeno unilateral', 'legs', {
+        is_compound: true,
+        muscle_focus: ['posterior', 'gluteo'],
+        needs_gym: false,
+      }),
+      ex('Deslizamento de calcanhar (slider)', 'legs', { muscle_focus: ['posterior'], needs_gym: false }),
+      ex('Stiff (halteres)', 'legs', { is_compound: true, muscle_focus: ['gluteo'], needs_gym: false }),
+    ];
+    const reparado = repairPlan([], CAMILA_SKELETON, cat);
+    expect(validatePlan(reparado, CAMILA_SKELETON, cat)).toEqual([]);
+    const posterior = reparado[2].exercises.map((e) => e.exercise_name);
+    expect(posterior).toContain('Levantamento romeno unilateral');
+    expect(posterior).toContain('Deslizamento de calcanhar (slider)');
+
+    // Só o stiff (glúteo pela coluna) não cumpre o dia de posterior.
+    const soStiff = [
+      rotina('Quadríceps e Glúteo', []),
+      rotina('Superiores', []),
+      { ...rotina('Posterior e Glúteo', []), exercises: [] as RoutineOut['exercises'] },
+    ];
+    const stiff = cat.find((e) => e.name === 'Stiff (halteres)')!;
+    soStiff[2].exercises = [
+      { exercise_id: stiff.id, exercise_name: stiff.name, sets: 3, reps_min: 8, reps_max: 12 },
+    ];
+    const erros = validatePlan(soStiff, CAMILA_SKELETON, cat);
+    expect(erros.some((e) => /Posterior e Glúteo": faltam 2 exercício\(s\) de posterior/.test(e))).toBe(true);
+  });
+
+  it('GE-ACADEMIA sem academia segue a coluna: pêndulo com needs_gym fica fora mesmo como "peso corporal"', () => {
+    const soLuta = buildSkeleton({
+      sex: 'f',
+      sports: ['luta'],
+      weekly_frequency: '3-4',
+      practices_sport: true,
+      goal_type: 'lose_fat',
+      restrictions: { blockLowerLimbs: false },
+    });
+    const cat = [
+      ex('AGACHAMENTO PÊNDULO (classificado)', 'legs', { equipment: 'peso corporal', needs_gym: true }),
+      ex('Agachamento sissy', 'legs', { equipment: 'peso corporal', needs_gym: true }),
+      ex('Tríceps no banco', 'triceps', { equipment: 'peso corporal', needs_gym: false }),
+      ex('Elevação de quadril (ponte)', 'legs', { equipment: 'peso corporal', needs_gym: false }),
+    ];
+    const nomes = catalogForSkeleton(cat, soLuta).map((e) => e.name);
+    expect(nomes).not.toContain('AGACHAMENTO PÊNDULO (classificado)');
+    expect(nomes).not.toContain('Agachamento sissy');
+    expect(nomes).toContain('Tríceps no banco');
+    expect(nomes).toContain('Elevação de quadril (ponte)');
+  });
+
+  it('GE-FINALIZACAO finalização da musculação segue a coluna finisher_ok quando classificado', () => {
+    const cat = [
+      ...CATALOGO,
+      ex('Sprint leve na bike', 'cardio', { equipment: 'máquina', needs_gym: true, finisher_ok: true }),
+      ex('Remo ergômetro', 'cardio', { equipment: 'máquina', needs_gym: true, finisher_ok: false }),
+      // Sem classificação: continua valendo a regex (HIIT fora).
+      ex('HIIT', 'cardio', { equipment: 'peso corporal', needs_gym: null, finisher_ok: false }),
+    ];
+    const nomes = catalogForSkeleton(cat, CAMILA_SKELETON).map((e) => e.name);
+    expect(nomes).toContain('Sprint leve na bike');
+    expect(nomes).not.toContain('Remo ergômetro');
+    expect(nomes).not.toContain('HIIT');
+    expect(nomes).toContain('Esteira (caminhada)');
+  });
+
+  it('GE-PRIORIDADE priority ordena o reparo: menor primeiro, 900 só se não houver outro', () => {
+    const cat = CATALOGO.map((e) => {
+      if (e.name === 'Supino reto (halteres)') return { ...e, needs_gym: false, priority: 900 };
+      if (e.name === 'Supino declinado (barra)') return { ...e, needs_gym: true, priority: 2 };
+      return e;
+    });
+    const reparado = repairPlan([], MASC_2_3, cat);
+    const superiores = reparado[1].exercises.map((e) => e.exercise_name);
+    expect(superiores).toContain('Supino declinado (barra)');
+    expect(superiores).not.toContain('Supino reto (halteres)');
+  });
+
+  it('GE-PRIORIDADE exercício classificado com priority null é neutro (não herda a lista de básicos)', () => {
+    const cat = CATALOGO.map((e) => {
+      if (e.name === 'Supino reto (halteres)') return { ...e, needs_gym: false, priority: null };
+      if (e.name === 'Supino declinado (barra)') return { ...e, needs_gym: true, priority: 5 };
+      return e;
+    });
+    const reparado = repairPlan([], MASC_2_3, cat);
+    const superiores = reparado[1].exercises.map((e) => e.exercise_name);
+    expect(superiores.indexOf('Supino declinado (barra)')).toBeGreaterThanOrEqual(0);
+    expect(superiores).not.toContain('Supino reto (halteres)');
+  });
+
+  it('GE-PADRAO movement_pattern da coluna limita a 2 variações do mesmo movimento no dia', () => {
+    // Leg press e hack não começam com "agachamento", mas a coluna diz que são.
+    const cat = CATALOGO.map((e) =>
+      ['Agachamento livre (barra)', 'Leg press 45°', 'Agachamento (halteres)', 'Agachamento búlgaro (halteres)'].includes(e.name)
+        ? { ...e, needs_gym: e.name !== 'Agachamento (halteres)', movement_pattern: 'agachamento' }
+        : e,
+    );
+    const reparado = repairPlan([], MASC_2_3, cat);
+    const inferiores = reparado[0].exercises
+      .map((e) => cat.find((c) => c.id === e.exercise_id)!)
+      .filter((c) => c.movement_pattern === 'agachamento');
+    expect(inferiores.length).toBeLessThanOrEqual(2);
   });
 });

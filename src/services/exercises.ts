@@ -37,7 +37,15 @@ export async function listExercisesByGroup(
   // porque a IA usa matching monomodal, mas na montagem MANUAL de rotina o
   // usuário quer ver todo o cardio — corrida, máquina, ar livre — junto,
   // independente da modalidade da rotina.
-  let query = supabase.from('exercises').select('*').eq('group_id', groupId);
+  //
+  // Exercício oculto no painel (`archived_at`) some do seletor. Quem abre um
+  // treino que já o usa continua vendo imagem e vídeo: essas telas leem
+  // `listAllExercises`, que não filtra.
+  let query = supabase
+    .from('exercises')
+    .select('*')
+    .eq('group_id', groupId)
+    .is('archived_at', null);
 
   if (!opts.allModalities) {
     const modalities =
@@ -51,6 +59,9 @@ export async function listExercisesByGroup(
   return data ?? [];
 }
 
+/** Catálogo inteiro, INCLUSIVE os ocultos (`archived_at`): alimenta a mídia
+ *  de treinos existentes e a checagem de nome duplicado (o índice único do
+ *  banco também conta os ocultos). Não usar para o seletor. */
 export async function listAllExercises(): Promise<Exercise[]> {
   const { data, error } = await supabase
     .from('exercises')
