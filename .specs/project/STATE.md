@@ -26,6 +26,10 @@ nota de `releaseNotes.melhorias`. Também vão no OTA: aeróbico salvo como cár
 Android + iOS, runtime 1.5.0). Conferido antes no Simulador (iOS 26.5, build Debug) com conta `@nutrion.test`
 temporária: cadastro igual ao da Camila → plano Quadríceps e Glúteo / Superiores / Posterior e Glúteo, 1.620 kcal,
 explicação salva e bloco "Por que esse plano" fechado e aberto, caminhada de finalização como "20 min".
+**1.33.1 (mesmo dia):** o chat passa a conhecer os treinos do plano — `chat-ai/trainingContext.ts` põe no contexto um
+JSON `{treino: [exercícios]}` das rotinas ativas (só nomes, ~210 tokens p/ 4 treinos), o último treino feito e a
+instrução de sugerir o próximo. Edge `chat-ai` publicada; OTA "1.33.1: melhorias gerais" (grupo `1ebb004c`) só com a
+nota genérica de melhorias, a pedido do dev.
 
 ### Hotfix 1.28.1: análise de refeição com "Failed to validate JSON" (2026-11-10)
 
