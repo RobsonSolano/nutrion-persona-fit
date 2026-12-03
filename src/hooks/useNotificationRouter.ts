@@ -3,7 +3,8 @@ import { useRouter, type Href } from 'expo-router';
 import { IS_EXPO_GO } from '@/lib/platform';
 import { useSessionStore } from '@/stores/useSessionStore';
 import type * as NotificationsType from 'expo-notifications';
-import { checkMySuspension } from '@/services/suspension';
+import { gateRoute } from '@/lib/accessGate';
+import { fetchMyAccessGate } from '@/services/accessGate';
 
 type PushPayload = {
   event?: string;
@@ -68,16 +69,13 @@ export function useNotificationRouter() {
       }
       if (!target) return;
       // Pequeno delay deixa o gate de role/onboarding finalizar antes.
-      // Aluno suspenso não pode furar o bloqueio via deep-link de push:
-      // checa (e auto-cura) a suspensão antes de rotear. checkMySuspension
-      // retorna false rápido pra não-alunos. Fail-open em erro pra não
-      // quebrar notificações de todo mundo (o cold-open ainda é barrado
-      // pelo gate do (tabs)/_layout).
+      // Bloqueado ou suspenso não pode furar o gate via deep-link de push
+      // (várias rotas de push ficam fora dos layouts): pergunta o mesmo gate
+      // dos layouts antes de rotear. Fail-open em erro pra não quebrar
+      // notificações de todo mundo (o cold-open ainda é barrado pelos layouts).
       setTimeout(() => {
-        void checkMySuspension()
-          .then((suspended) =>
-            router.push((suspended ? '/suspended' : target!) as Href),
-          )
+        void fetchMyAccessGate()
+          .then((kind) => router.push((gateRoute(kind) ?? target!) as Href))
           .catch(() => router.push(target!));
       }, 500);
     }
