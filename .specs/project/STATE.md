@@ -2,6 +2,22 @@
 
 > Atualizado conforme as features avançam. Carregado no contexto base do nano-spec.
 
+### Gerador de treino coerente (2026-12-03)
+
+Usuária real (#278) recebeu da IA Peito/Tríceps, Costas/Bíceps e alongamento: sem perna, sem cárdio, "luta" virou
+mobilidade, alongamento com `duration_min = 60` e 1.940 kcal (manutenção) para emagrecer. **Causa:** a IA decidia a
+estrutura inteira e o código aceitava qualquer coisa que casasse com o catálogo. **Correção** (spec em
+`.specs/features/2026-12-03-gerador-treino-coerente/`): esqueleto da semana em código (`_shared/planSkeleton.ts`, por
+sexo/frequência/objetivo/modalidade; esporte sem catálogo = atividade externa; só atividade externa = força em casa),
+metas em código (`planGoals.ts`), validação + reparo com catálogo (`planValidation.ts`). O plano reserva usa o mesmo
+esqueleto + reparo.
+**Lições:** (1) o `gpt-oss-120b` ignora regra escrita no prompt ("finalização aeróbica", "inclua pernas") — garantia
+tem que estar no código. (2) Com 8k tokens/min e ~5k por plano, uma 2ª chamada no mesmo minuto dá 429 e empurra outras
+pessoas para o reserva — por isso não há nova tentativa, e o reserva precisa ser bom. (3) Catálogo tem dado sujo
+(aparelho como "peso corporal", cárdio com equipamento "equipamento") — contornado por nome; virar coluna no banco.
+**Deploy:** `supabase functions deploy onboarding-plan coach-generate-plan` (sem migration) ANTES do OTA — a nota do
+OTA (`app.config.ts` → `releaseNotes.melhorias`) anuncia a melhoria.
+
 ### Hotfix 1.28.1: análise de refeição com "Failed to validate JSON" (2026-11-10)
 
 Usuário viu "502 · 400: Failed to validate JSON..." no formulário de refeição. **Causa medida** (reprodução com o
