@@ -2,10 +2,12 @@ import { Redirect, Stack, type Href } from 'expo-router';
 import { useAuth } from '@/hooks/useAuth';
 import { useProfile } from '@/hooks/useProfile';
 import { useAutoRequestPushPermission } from '@/hooks/useAutoRequestPushPermission';
+import { useAccessGate } from '@/hooks/useAccessGate';
 
 export default function CoachLayout() {
   const { isAuthenticated, isBootstrapping } = useAuth();
   const profileQ = useProfile();
+  const gate = useAccessGate();
 
   useAutoRequestPushPermission();
 
@@ -20,6 +22,10 @@ export default function CoachLayout() {
   if (profileQ.data && profileQ.data.role !== 'professor') {
     return <Redirect href={'/(tabs)' as Href} />;
   }
+
+  // Bloqueado por falta de pagamento. Não espera a checagem: quem está em dia
+  // abre como sempre, e o redirect só vem se o servidor confirmar o bloqueio.
+  if (gate.route) return <Redirect href={gate.route as Href} />;
 
   return (
     <Stack

@@ -131,16 +131,12 @@ const config: ExpoConfig = {
     // no aparelho. Ou seja: quem estiver num bundle sem a feature de notas
     // (tudo publicado antes de 2026-08-26) vê o modal genérico — as notas
     // aparecem do update seguinte em diante.
+    // Vazio de propósito (2026-12-03): OTA do bloqueio por falta de pagamento,
+    // sem novidade para anunciar — o modal mostra só o aviso genérico.
     releaseNotes: {
-      novidades: ['🍎 O Persona Fit chegou ao iPhone: agora também na App Store.'],
-      melhorias: [
-        '🧠 O plano criado pela IA no cadastro sai personalizado com mais frequência, sem cair no plano padrão.',
-      ],
-      ajustes: [
-        '🔔 Avisos e confirmações voltam a aparecer em todas as telas, sem travar o app.',
-        '💳 Assinatura feita ou restaurada numa conta nova é liberada na hora.',
-        '✏️ A tela Editar perfil e a exclusão de conta ficaram mais estáveis.',
-      ],
+      novidades: [],
+      melhorias: [],
+      ajustes: [],
     },
   },
 };
