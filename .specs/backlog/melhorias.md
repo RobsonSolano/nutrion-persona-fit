@@ -2,6 +2,17 @@
 
 > Ideias e evoluções capturadas fora do escopo da tarefa em andamento.
 
+## Classificar exercícios por coluna no banco (no lugar de regex por nome)
+**Origem:** revisão de altitude do /simplify do gerador de treino coerente (2026-12-03). Combinado para domingo.
+**Onde:** `supabase/functions/_shared/planSkeleton.ts` (FOCUS, APARELHO_RE, AR_LIVRE_RE) e `planValidation.ts`
+(CARDIO_INTENSO_RE, BASICOS, `familia()`).
+**O que é:** o gerador deduz do NOME o foco de perna (glúteo/quadríceps/posterior), o padrão de movimento, se precisa
+de academia, se o cárdio serve de finalização e quais são os exercícios básicos. Exercício cadastrado por professor
+(nome livre) escapa. Seguir o padrão de `requires_lower_limbs` (migration `20260826030000`): colunas no `exercises`
+(`muscle_focus text[]`, `movement_pattern`, `needs_gym`, `finisher_ok`, `priority`), backfill em SQL a partir das
+regex atuais, null = não classificado, curadoria no painel. Com isso, validate/repair só trocam o classificador.
+**Esforço:** precisa de spec (migration + backfill + painel).
+
 ## Avisos de água distribuídos ao longo do dia (proporcionais à meta)
 **Origem:** pedido do dev em 2026-10-01, adiado pra depois de ligar as crons existentes.
 
