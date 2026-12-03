@@ -2,6 +2,13 @@
 
 > Coisas erradas encontradas fora do escopo da tarefa em andamento. Ver skill fora-do-escopo.
 
+## "NutriOn" ainda aparece para o usuário: templates de e-mail do Auth e prompt do chat
+**Origem:** lote de ajustes de 2026-12-03.
+**Onde:** `supabase/email-templates/` (confirmar cadastro, convite, troca de e-mail — conferir também a versão no
+Dashboard do Supabase) e o prompt do `chat-ai` ("Você é o NutriOn IA") + `_shared/pushPrompts.ts`.
+**O que é:** o usuário vê o nome antigo nos e-mails do Auth e a IA pode se apresentar como NutriOn.
+**Esforço:** minutos + deploy do chat-ai e das crons de push + atualizar templates no Dashboard.
+
 ## [FEITO 2026-12-03] Professor consegue gravar a classificação do próprio exercício pela API
 **Origem:** agente do banco na gestão de exercícios (2026-12-03).
 **Onde:** policy de update de `public.exercises` (não restringe colunas).
