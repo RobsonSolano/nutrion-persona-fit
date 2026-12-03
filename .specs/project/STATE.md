@@ -15,6 +15,9 @@ ocultar/reexibir e "voltar à classificação automática". Feito por 3 subagent
 colunas; (2) `functions deploy onboarding-plan coach-generate-plan`; (3) painel `vercel deploy --prod --yes` dentro de
 `painel/` (conferir `vercel teams ls` — a CLI estava em outra conta); (4) OTA (amanhã) — o seletor do app esconde
 exercício oculto.
+**Publicado em 2026-12-03:** migrations `20261203180000` e `20261203190000` (trava da classificação contra professor
++ padrão de movimento melhor), functions do gerador, painel na Vercel e OTA "1.34.0: melhorias gerais" (grupo
+`24736ce5`). Produção conferida: 534 exercícios classificados, 0 sem classificação.
 
 ### Gerador de treino coerente (2026-12-03)
 
