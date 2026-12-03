@@ -335,6 +335,16 @@ describe('repairPlan', () => {
     expect(esteira).toMatchObject({ sets: 1, reps_min: 1, reps_max: 1, duration_min: 20 });
   });
 
+  it('GT06 cárdio sai marcado como cárdio (o app mostra tempo, não séries); força como força', () => {
+    const reparado = repairPlan(PLANO_CAMILA_ORIGINAL, CAMILA_SKELETON, CATALOGO);
+    for (const r of reparado) {
+      for (const e of r.exercises) {
+        const grupo = CATALOGO.find((c) => c.id === e.exercise_id)?.group_slug;
+        expect(e.metric_type, e.exercise_name).toBe(grupo === 'cardio' ? 'cardio' : 'strength');
+      }
+    }
+  });
+
   it('GT03 cárdio adicionado no reparo vem com duração', () => {
     const reparado = repairPlan([], CAMILA_SKELETON, CATALOGO);
     const ultimo = reparado[0].exercises[reparado[0].exercises.length - 1];

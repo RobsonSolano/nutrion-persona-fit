@@ -558,7 +558,12 @@ export function repairPlan(
       modality: slot.modality,
       group_slug: slot.group_slug,
       description: (mesmoNome && r?.description) || descricaoPadrao(slot, eff.requireCardio),
-      exercises: [...ordenados, ...cardio].map((i) => i.ex),
+      // Mesma regra do app (metricTypeFromGroup): o tipo vem do grupo. Cárdio
+      // gravado como força aparecia como "1 série · 1 reps · 20 min".
+      exercises: [...ordenados, ...cardio].map((i) => ({
+        ...i.ex,
+        metric_type: i.cat.group_slug === 'cardio' ? ('cardio' as const) : ('strength' as const),
+      })),
     };
   });
 }
