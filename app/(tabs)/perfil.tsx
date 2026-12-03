@@ -178,6 +178,12 @@ export default function PerfilScreen() {
           )}
         </View>
 
+        {/* Professor é informação de topo pro aluno: logo depois do cabeçalho. No fim da
+            tela, abaixo do "Sair da conta", parecia que o Perfil não tinha nada. */}
+        {isStudent && profile?.coach_id && (
+          <CoachCard coachId={profile.coach_id} />
+        )}
+
         {showFreeNotice && (
           <Card glow accent="violet" padding="md">
             <View className="flex-row items-start gap-3">
@@ -432,6 +438,10 @@ export default function PerfilScreen() {
           />
         )}
 
+        {isStudent && profile?.id && (
+          <StudentAssessmentCard studentId={profile.id} />
+        )}
+
         <Button
           label="Sair da conta"
           onPress={() => setLogoutOpen(true)}
@@ -439,14 +449,6 @@ export default function PerfilScreen() {
           size="md"
           icon={<LogOut size={16} color={colors.danger} />}
         />
-
-        {isStudent && profile?.coach_id && (
-          <CoachCard coachId={profile.coach_id} />
-        )}
-
-        {isStudent && profile?.id && (
-          <StudentAssessmentCard studentId={profile.id} />
-        )}
 
         <Disclaimer />
       </ScrollView>

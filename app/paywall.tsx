@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ActivityIndicator, Linking, Platform, ScrollView, Text, View, Pressable } from 'react-native';
-import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
+import { Redirect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { Check, Crown, X } from 'lucide-react-native';
 import { useQueryClient } from '@tanstack/react-query';
 
@@ -46,7 +46,7 @@ export default function PaywallScreen() {
   const qc = useQueryClient();
   const { feature, origin } = useLocalSearchParams<{ feature?: string; origin?: string }>();
   const { data: profile } = useProfile();
-  const { user } = useAuth();
+  const { user, isAuthenticated, isBootstrapping } = useAuth();
   const { data: entitlement } = useEntitlement();
   const { data: offerings } = useOfferings();
   const { byType } = useLegalDocs();
@@ -179,6 +179,10 @@ export default function PaywallScreen() {
       setBusyPlan(null);
     }
   }
+
+  // Rota solta (deep link): sem sessão, profile/entitlement nunca carregam e o spinner girava
+  // pra sempre. Mesmo padrão do /suspended: vai pro login (que leva às tabs depois de entrar).
+  if (!isBootstrapping && !isAuthenticated) return <Redirect href={'/(auth)/login' as Href} />;
 
   return (
     <>

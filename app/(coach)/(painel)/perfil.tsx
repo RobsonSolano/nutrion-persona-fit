@@ -36,13 +36,14 @@ import {
   useCoachContact,
   useUpdateCoachSettings,
 } from '@/hooks/useCoachContact';
-import { formatPhoneBR, isValidPhone, parsePhoneInput } from '@/lib/phone';
+import { isValidPhone, maskPhoneBR, parsePhoneInput } from '@/lib/phone';
 import { validateCredential, CREF_EXAMPLE } from '@/lib/cref';
 import { colors } from '@/lib/theme';
 import { useQuery } from '@tanstack/react-query';
 import LocalidadePicker from '@/components/coach/LocalidadePicker';
 import EspecialidadePicker from '@/components/coach/EspecialidadePicker';
-import { faltaParaPerfilPublico, getMyCoach } from '@/services/coach';
+import { getMyCoach } from '@/services/coach';
+import { faltaParaPerfilPublico } from '@/lib/perfilPublico';
 import { SERVICE_MODES, SERVICE_MODE_LABELS } from '@/lib/especialidades';
 import { usePushToggle } from '@/hooks/usePushToggle';
 import { useUnreadSupportReplies } from '@/hooks/useSupport';
@@ -85,7 +86,9 @@ export default function CoachPerfilScreen() {
       setBio(coachQ.data.bio ?? '');
       setCref(coachQ.data.cref ?? '');
       setShowContact(coachQ.data.show_contact_to_students);
-      setPhoneRaw(coachQ.data.contact_phone ?? '');
+      // Mesmo formato do telefone do aluno: (11) 99999-9999. Número salvo com DDI 55 perde o
+      // 55 na máscara; o whatsappUrl o devolve ao montar o link.
+      setPhoneRaw(maskPhoneBR(coachQ.data.contact_phone ?? ''));
     }
   }, [coachQ.data]);
 
@@ -109,7 +112,7 @@ export default function CoachPerfilScreen() {
   const phoneDigits = parsePhoneInput(phoneRaw);
   const phoneError =
     showContact && phoneDigits.length > 0 && !isValidPhone(phoneDigits)
-      ? 'Telefone inválido. Use 10 a 13 dígitos (DDI+DDD+número).'
+      ? 'Telefone inválido. Use DDD + número.'
       : null;
 
   // O que falta pra descoberta, calculado sobre o que está NA TELA (não no
@@ -379,18 +382,13 @@ export default function CoachPerfilScreen() {
               {showContact && (
                 <View className="gap-2 mt-2">
                   <Input
-                    label="Telefone (DDI + DDD + número, só dígitos)"
+                    label="Telefone (DDD + número)"
                     value={phoneRaw}
-                    onChangeText={setPhoneRaw}
-                    placeholder="5511999999999"
+                    onChangeText={(t) => setPhoneRaw(maskPhoneBR(t))}
+                    placeholder="(11) 99999-9999"
                     keyboardType="number-pad"
-                    maxLength={13}
+                    maxLength={15}
                   />
-                  {phoneDigits.length > 0 && !phoneError && (
-                    <Text className="text-text-muted text-[11px]">
-                      Aluno verá: {formatPhoneBR(phoneDigits)}
-                    </Text>
-                  )}
                   {phoneError && (
                     <Text className="text-danger text-[11px]">
                       {phoneError}

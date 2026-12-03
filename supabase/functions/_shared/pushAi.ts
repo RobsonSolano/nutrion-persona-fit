@@ -2,21 +2,31 @@
 //  1) verifica opt-out + cooldown + hora silenciosa
 //  2) gera título/corpo via Groq (ou template fixo no fallback)
 //  3) envia via Expo Push
-//  4) loga em push_history + ai_usage_log
+//  4) loga em push_history + ai_usage_log (sucesso e falha da IA)
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { sendExpoPush } from './expoPush.ts';
+import { groqFetchWithFailover } from './groqRetry.ts';
 import {
-  aiUsageFeature,
   buildUserPrompt,
   PERSONA_SYSTEM,
   staticTemplate,
   type PushType,
 } from './pushPrompts.ts';
+import {
+  parsePushCompletion,
+  PUSH_MAX_TOKENS,
+  PushAiError,
+  pushAiErrorCode,
+  pushAiErrorCodeForStatus,
+  pushAiUsageRow,
+  pushTextModels,
+} from './pushAiUsage.ts';
 
 const GROQ_API_KEY = Deno.env.get('GROQ_API_KEY');
-const TEXT_MODEL =
-  Deno.env.get('GROQ_MODEL') ?? 'llama-3.3-70b-versatile';
+// Mesma cadeia do resto do projeto (groqRetry): secret GROQ_MODEL ou
+// DEFAULT_TEXT_MODEL, com fallback se o modelo cair ou der 429/5xx.
+const TEXT_MODELS = pushTextModels(Deno.env.get('GROQ_MODEL'));
 const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
 
 const QUIET_START_BRT = 22; // 22h
@@ -131,22 +141,31 @@ export async function sendPushAi(
     title = t.title;
     body = t.body;
   } else {
+    const startedAt = Date.now();
     try {
       const result = await callGroq(type, context);
       title = clampTitle(result.title);
       body = clampBody(result.body);
       aiTokens = result.tokens;
       aiGenerated = true;
-      // log de uso de IA
-      await supa.from('ai_usage_log').insert({
-        user_id: recipientUserId,
-        feature: aiUsageFeature(type),
-        model: TEXT_MODEL,
-        input_tokens: result.inputTokens,
-        output_tokens: result.outputTokens,
-      });
+      await logAiUsage(
+        supa,
+        pushAiUsageRow(recipientUserId, type, Date.now() - startedAt, {
+          ok: true,
+          tokens: result.tokens,
+        }),
+      );
     } catch (err) {
       console.error('[pushAi] groq failed, falling back to template:', err);
+      // Falha também vai pro ai_usage_log: o cron-ai-quota-alert conta e
+      // avisa os admins (a IA do push ficou meses falhando sem ninguém ver).
+      await logAiUsage(
+        supa,
+        pushAiUsageRow(recipientUserId, type, Date.now() - startedAt, {
+          ok: false,
+          code: pushAiErrorCode(err),
+        }),
+      );
       const t = staticTemplate(type, context);
       title = t.title;
       body = t.body;
@@ -206,47 +225,45 @@ export async function sendPushAi(
 async function callGroq(
   type: PushType,
   context: Record<string, unknown>,
-): Promise<{
-  title: string;
-  body: string;
-  tokens: number;
-  inputTokens: number;
-  outputTokens: number;
-}> {
+): Promise<{ title: string; body: string; tokens: number }> {
   const userPrompt = buildUserPrompt(type, context);
 
-  const res = await fetch(GROQ_URL, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${GROQ_API_KEY}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      model: TEXT_MODEL,
+  // groqFetchWithFailover monta o body via groqBody, que põe o
+  // reasoning_effort certo do gpt-oss (sem ele o raciocínio estoura o
+  // max_tokens e o JSON mode falha).
+  const { res, model } = await groqFetchWithFailover(
+    GROQ_URL,
+    GROQ_API_KEY!,
+    TEXT_MODELS,
+    {
       messages: [
         { role: 'system', content: PERSONA_SYSTEM },
         { role: 'user', content: userPrompt },
       ],
       temperature: 0.7,
-      max_tokens: 200,
+      max_tokens: PUSH_MAX_TOKENS,
       response_format: { type: 'json_object' },
-    }),
-  });
+    },
+  );
 
   if (!res.ok) {
-    throw new Error(`Groq ${res.status}: ${await res.text()}`);
+    const text = await res.text().catch(() => '');
+    throw new PushAiError(
+      pushAiErrorCodeForStatus(res.status),
+      `Groq ${res.status} (${model}): ${text.slice(0, 300)}`,
+    );
   }
 
-  const json = await res.json();
-  const content = json.choices?.[0]?.message?.content ?? '';
-  const parsed = JSON.parse(content);
-  return {
-    title: String(parsed.title ?? ''),
-    body: String(parsed.body ?? ''),
-    inputTokens: json.usage?.prompt_tokens ?? 0,
-    outputTokens: json.usage?.completion_tokens ?? 0,
-    tokens: json.usage?.total_tokens ?? 0,
-  };
+  return parsePushCompletion(await res.json());
+}
+
+async function logAiUsage(
+  // deno-lint-ignore no-explicit-any
+  supa: SupabaseClient<any, 'public', any>,
+  row: ReturnType<typeof pushAiUsageRow>,
+): Promise<void> {
+  const { error } = await supa.from('ai_usage_log').insert(row);
+  if (error) console.error('[pushAi] ai_usage_log insert error:', error);
 }
 
 function clampTitle(s: string): string {
