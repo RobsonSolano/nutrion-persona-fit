@@ -121,6 +121,8 @@ export type RoutineExerciseOut = {
   weight_max_kg?: number | null;
   duration_min?: number | null;
   notes?: string | null;
+  /** Vem do grupo do exercício (repairPlan). App antigo ignora e grava força. */
+  metric_type?: 'strength' | 'cardio';
 };
 
 export type RoutineOut = {

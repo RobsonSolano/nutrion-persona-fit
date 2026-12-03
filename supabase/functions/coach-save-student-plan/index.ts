@@ -202,6 +202,7 @@ serve(async (req: Request) => {
           weight_min_kg: ex.weight_min_kg ?? null,
           weight_max_kg: ex.weight_max_kg ?? null,
           duration_min: ex.duration_min ?? null,
+          metric_type: ex.metric_type ?? 'strength',
           notes: ex.notes ?? null,
         }));
         const { error: exErr } = await supabaseService

@@ -2,6 +2,13 @@
 
 > Coisas erradas encontradas fora do escopo da tarefa em andamento. Ver skill fora-do-escopo.
 
+## Plano reserva busca o catálogo de novo quando a IA falha
+**Origem:** /simplify do gerador de treino coerente (2026-12-03). Combinado para o mutirão de backlog (domingo).
+**Onde:** `supabase/functions/_shared/fallbackPlan.ts` ← `onboarding-plan/index.ts` e `coach-generate-plan/index.ts`
+**O que é:** quando a Groq devolve rate_limit/erro, `buildFallbackPlan` refaz esqueleto + `fetchCatalog` (2 consultas)
+que `generatePlan` já tinha feito. Passar `{ skeleton, catalog, restrictions }` no erro e aceitar como contexto opcional.
+**Gravidade:** dívida técnica (latência no caminho do reserva). **Esforço:** minutos + deploy das 2 functions.
+
 ## Build com o SDK do iOS 27 (Xcode 27) fecha ao abrir: falta adotar UIScene
 **Origem:** visto em 2026-11-25, no hotfix 1.29.1 (build de Simulador feito localmente com Xcode 27).
 **Onde:** app iOS nativo (AppDelegate do Expo/React Native).
