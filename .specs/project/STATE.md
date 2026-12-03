@@ -15,8 +15,13 @@ esqueleto + reparo.
 tem que estar no código. (2) Com 8k tokens/min e ~5k por plano, uma 2ª chamada no mesmo minuto dá 429 e empurra outras
 pessoas para o reserva — por isso não há nova tentativa, e o reserva precisa ser bom. (3) Catálogo tem dado sujo
 (aparelho como "peso corporal", cárdio com equipamento "equipamento") — contornado por nome; virar coluna no banco.
-**Deploy:** `supabase functions deploy onboarding-plan coach-generate-plan` (sem migration) ANTES do OTA — a nota do
-OTA (`app.config.ts` → `releaseNotes.melhorias`) anuncia a melhoria.
+**Deploy:** functions `onboarding-plan`, `coach-generate-plan`, `coach-save-student-plan` e a migration
+`20261203150000_equipamento_do_catalogo` — publicadas em 2026-12-03.
+**Mesmo OTA — "Por que esse plano"** (`.specs/features/2026-12-03-por-que-esse-plano/`): a explicação da IA fica em
+`profiles.plan_rationale` e aparece num bloco em Meus Treinos. **Ordem obrigatória:** `supabase db push` (migration
+`20261203160000_plan_rationale`) e `functions deploy coach-save-student-plan` ANTES do OTA — o app novo grava a
+coluna no fim do onboarding; sem ela, salvar o plano dá erro. Depois o OTA único (`npm run update:production`), com a
+nota de `releaseNotes.melhorias`. Também vão no OTA: aeróbico salvo como cárdio e metas do aluno por template.
 
 ### Hotfix 1.28.1: análise de refeição com "Failed to validate JSON" (2026-11-10)
 
