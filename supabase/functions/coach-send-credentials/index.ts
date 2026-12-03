@@ -1,7 +1,7 @@
-// NutriOn — Edge Function coach-send-credentials
+// Persona Fit — Edge Function coach-send-credentials
 // Envia um email pro aluno com as credenciais (email + senha) que o
-// professor definiu/gerou ao cadastrá-lo. Usa Gmail SMTP via denomailer
-// — credenciais via secrets GMAIL_USER + GMAIL_APP_PASSWORD.
+// professor definiu/gerou ao cadastrá-lo. Envio por Gmail SMTP em
+// _shared/mailer.ts — secrets GMAIL_USER + GMAIL_APP_PASSWORD.
 //
 // Não armazenamos a senha em lugar nenhum — quem chama (o app do
 // professor) lembra a senha apenas até este envio. Se o professor
@@ -9,13 +9,11 @@
 
 import { serve } from 'std/http/server.ts';
 import { createClient } from '@supabase/supabase-js';
-import { SMTPClient } from 'https://deno.land/x/denomailer@1.6.0/mod.ts';
+import { gmailConfigured, sendGmail } from '../_shared/mailer.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SUPABASE_ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY')!;
 const SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
-const GMAIL_USER = Deno.env.get('GMAIL_USER');
-const GMAIL_APP_PASSWORD = Deno.env.get('GMAIL_APP_PASSWORD');
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -39,7 +37,7 @@ serve(async (req: Request) => {
   if (!SERVICE_ROLE_KEY) {
     return json({ error: 'missing_service_role' }, 500);
   }
-  if (!GMAIL_USER || !GMAIL_APP_PASSWORD) {
+  if (!gmailConfigured()) {
     return json(
       {
         error: 'missing_smtp_secret',
@@ -113,7 +111,7 @@ serve(async (req: Request) => {
 
     const studentName = student.full_name ?? 'Aluno';
 
-    const subject = `Seu acesso ao NutriOn — convite de ${coachName}`;
+    const subject = `Seu acesso ao Persona Fit — convite de ${coachName}`;
     const text = buildPlainText({
       studentName,
       coachName,
@@ -127,42 +125,10 @@ serve(async (req: Request) => {
       password: body.password,
     });
 
-    const client = new SMTPClient({
-      connection: {
-        hostname: 'smtp.gmail.com',
-        port: 465,
-        tls: true,
-        auth: {
-          username: GMAIL_USER,
-          password: GMAIL_APP_PASSWORD,
-        },
-      },
-    });
-
-    try {
-      await client.send({
-        from: `NutriOn <${GMAIL_USER}>`,
-        to: studentEmail,
-        subject,
-        content: text,
-        html,
-      });
-    } finally {
-      // denomailer.close() pode retornar void OU Promise dependendo da
-      // versao. Encapsulamos em try/catch defensivo pra evitar
-      // "Cannot read properties of undefined (reading 'catch')".
-      try {
-        const maybePromise = client.close();
-        if (
-          maybePromise &&
-          typeof (maybePromise as Promise<unknown>).then === 'function'
-        ) {
-          await maybePromise;
-        }
-      } catch (_) {
-        // ignora — close best-effort.
-      }
-    }
+    const { error: sendErr } = await sendGmail([
+      { to: studentEmail, subject, content: text, html },
+    ]);
+    if (sendErr) throw sendErr;
 
     return json({ ok: true, sent_to: studentEmail });
   } catch (err) {
@@ -186,7 +152,7 @@ function buildPlainText(p: {
   return [
     `Olá, ${p.studentName}!`,
     '',
-    `${p.coachName} criou um acesso pra você no NutriOn — o app de nutrição e treino que vocês vão usar pra acompanhar seu progresso.`,
+    `${p.coachName} criou um acesso pra você no Persona Fit — o app de nutrição e treino que vocês vão usar pra acompanhar seu progresso.`,
     '',
     'Seus dados de acesso:',
     `  Email: ${p.email}`,
@@ -196,7 +162,7 @@ function buildPlainText(p: {
     '',
     'Baixe o app e faça login pra começar.',
     '',
-    '— Equipe NutriOn',
+    '— Equipe Persona Fit',
   ].join('\n');
 }
 
@@ -211,11 +177,11 @@ function buildHtml(p: {
 <html lang="pt-BR">
 <body style="margin:0; padding:24px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background:#0a0b0f; color:#e4e4e7;">
   <div style="max-width:560px; margin:0 auto; background:#15161c; border:1px solid #2a2c36; border-radius:16px; padding:28px;">
-    <h1 style="font-size:22px; margin:0 0 8px; color:#39ff14;">NutriOn</h1>
+    <h1 style="font-size:22px; margin:0 0 8px; color:#39ff14;">Persona Fit</h1>
     <p style="margin:0 0 16px; color:#a1a1aa;">Convite de acesso enviado por ${escapeHtml(p.coachName)}</p>
     <p style="margin:0 0 16px;">Olá, <strong>${escapeHtml(p.studentName)}</strong>!</p>
     <p style="margin:0 0 16px; line-height:1.6;">
-      ${escapeHtml(p.coachName)} criou um acesso pra você no NutriOn —
+      ${escapeHtml(p.coachName)} criou um acesso pra você no Persona Fit —
       o app de nutrição e treino que vocês vão usar pra acompanhar seu progresso.
     </p>
     <div style="background:#0a0b0f; border:1px solid #2a2c36; border-radius:12px; padding:16px; margin:16px 0;">
@@ -229,7 +195,7 @@ function buildHtml(p: {
     <p style="margin:16px 0 0; color:#a1a1aa; font-size:13px; line-height:1.6;">
       Recomendamos trocar a senha no primeiro acesso, em <strong>Perfil &gt; Trocar senha</strong>.
     </p>
-    <p style="margin:24px 0 0; color:#71717a; font-size:12px;">— Equipe NutriOn</p>
+    <p style="margin:24px 0 0; color:#71717a; font-size:12px;">— Equipe Persona Fit</p>
   </div>
 </body>
 </html>`;
