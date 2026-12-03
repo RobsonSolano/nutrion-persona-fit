@@ -5,15 +5,11 @@
 // entregue. Movido do cron-ai-quota-alert para servir também ao
 // cron-instagram-publish (falha ou atraso de publicação).
 
-import { SMTPClient } from 'https://deno.land/x/denomailer@1.6.0/mod.ts';
 import { sendExpoPush } from './expoPush.ts';
+import { gmailConfigured, sendGmail } from './mailer.ts';
 
-const GMAIL_USER = Deno.env.get('GMAIL_USER');
-const GMAIL_APP_PASSWORD = Deno.env.get('GMAIL_APP_PASSWORD');
-
-/** Manda o alerta por e-mail (Gmail SMTP, mesmos secrets do
- *  coach-send-credentials) para o e-mail de conta de cada admin, um envio por
- *  destinatário. Falha de SMTP não lança: volta em `emailError` para dar pra
+/** Manda o alerta por e-mail (Gmail SMTP de mailer.ts) para o e-mail de conta
+ *  de cada admin, um envio por destinatário. Falha de SMTP não lança: volta em `emailError` para dar pra
  *  diagnosticar sem acesso aos logs. */
 export async function emailAdmins(
   // deno-lint-ignore no-explicit-any
@@ -22,7 +18,7 @@ export async function emailAdmins(
   title: string,
   body: string,
 ): Promise<{ emailed: number; emailError: string | null }> {
-  if (!GMAIL_USER || !GMAIL_APP_PASSWORD) {
+  if (!gmailConfigured()) {
     return { emailed: 0, emailError: 'missing_smtp_secret' };
   }
   const users = await Promise.all(adminIds.map((id) => supa.auth.admin.getUserById(id)));
@@ -31,39 +27,12 @@ export async function emailAdmins(
   const emails: string[] = users.map((u) => u.data?.user?.email).filter(Boolean);
   if (emails.length === 0) return { emailed: 0, emailError: 'no_admin_email' };
 
-  const client = new SMTPClient({
-    connection: {
-      hostname: 'smtp.gmail.com',
-      port: 465,
-      tls: true,
-      auth: { username: GMAIL_USER, password: GMAIL_APP_PASSWORD },
-    },
-  });
-  let emailed = 0;
-  let emailError: string | null = null;
-  try {
-    for (const to of emails) {
-      await client.send({
-        from: `Persona Fit <${GMAIL_USER}>`,
-        to,
-        subject: title,
-        content: body,
-        html: `<p>${body}</p>`,
-      });
-      emailed++;
-    }
-  } catch (err) {
-    console.error('[adminAlert] falha no e-mail:', err);
-    emailError = `smtp: ${err instanceof Error ? err.message : String(err)}`.slice(0, 300);
-  } finally {
-    // close() pode ser void ou Promise conforme a versão, e pode lançar.
-    try {
-      await client.close();
-    } catch {
-      // conexão já fechada — nada a fazer
-    }
-  }
-  return { emailed, emailError };
+  const { sent, error } = await sendGmail(
+    emails.map((to) => ({ to, subject: title, content: body, html: `<p>${body}</p>` })),
+  );
+  if (error) console.error('[adminAlert] falha no e-mail:', error);
+  const emailError = error ? `smtp: ${error.message}`.slice(0, 300) : null;
+  return { emailed: sent, emailError };
 }
 
 /** IDs de quem está em admin_users. Fonte única de "quem é admin" para os

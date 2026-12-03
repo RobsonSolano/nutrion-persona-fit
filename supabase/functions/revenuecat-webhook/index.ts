@@ -26,20 +26,18 @@ const RC_SECRET_API_KEY = Deno.env.get('RC_SECRET_API_KEY') ?? '';
 type Supa = any;
 
 async function writeState(supa: Supa, userId: string, source: SubSource, state: SubState) {
-  const { error } = await supa.from('subscriptions').upsert(
-    {
-      user_id: userId,
-      source,
-      rc_app_user_id: userId,
-      tier: state.tier,
-      status: state.status,
-      period_end: state.period_end,
-      updated_at: new Date().toISOString(),
-    },
-    { onConflict: 'user_id' },
-  );
+  // Upsert com precedência no SQL: plano manual vigente (parceria / pago por fora) não é
+  // trocado por estado da loja que não dá acesso ou dá tier menor (20261203210000).
+  const { data, error } = await supa.rpc('store_upsert_subscription', {
+    p_user_id: userId,
+    p_source: source,
+    p_tier: state.tier,
+    p_status: state.status,
+    p_period_end: state.period_end,
+  });
   // FK (conta já excluída) ou outro erro: loga e segue, o ack continua 200.
   if (error) console.error('[revenuecat-webhook] upsert falhou:', userId, error.message);
+  if (data === 'kept_manual') console.log('[revenuecat-webhook] plano manual mantido:', userId, state.status);
   // Reconcilia acesso dos alunos se for professor (no-op caso contrário).
   const { error: syncErr } = await supa.rpc('sync_coach_student_access', { p_coach_id: userId });
   if (syncErr) console.error('[revenuecat-webhook] sync_coach_student_access:', syncErr.message);

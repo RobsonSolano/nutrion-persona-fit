@@ -2,6 +2,19 @@
 
 > Coisas erradas encontradas fora do escopo da tarefa em andamento. Ver skill fora-do-escopo.
 
+## Lembrete de inatividade sai dia sim, dia não; dois jobs de inatividade às 12:00
+**Origem:** agente do push, 2026-12-03. **O que é:** o cron roda a cada 24h e o cooldown do tipo também é 24h, então o
+envio do dia seguinte é bloqueado por segundos (reduzir o cooldown para ~20h). Há dois jobs chamando a mesma function
+às 12:00 (um dá 403) — conferir `cron.job` no SQL Editor e remover o duplicado. Conferir também se o `CRON_SECRET` do
+Vault bate com o das functions (`net._http_response`). **Esforço:** minutos.
+
+## "NutriOn" ainda aparece para o usuário: templates de e-mail do Auth e prompt do chat
+**Origem:** lote de ajustes de 2026-12-03.
+**Onde:** `supabase/email-templates/` (confirmar cadastro, convite, troca de e-mail — conferir também a versão no
+Dashboard do Supabase) e o prompt do `chat-ai` ("Você é o NutriOn IA") + `_shared/pushPrompts.ts`.
+**O que é:** o usuário vê o nome antigo nos e-mails do Auth e a IA pode se apresentar como NutriOn.
+**Esforço:** minutos + deploy do chat-ai e das crons de push + atualizar templates no Dashboard.
+
 ## [FEITO 2026-12-03] Professor consegue gravar a classificação do próprio exercício pela API
 **Origem:** agente do banco na gestão de exercícios (2026-12-03).
 **Onde:** policy de update de `public.exercises` (não restringe colunas).
@@ -17,7 +30,7 @@ com o próprio exercício. Corrigir com trigger que ignora essas colunas quando 
 → `pular`, "Elevação de quadril" → `elevação de`. Corrigir à mão no painel ou melhorar a regra.
 **Esforço:** minutos (regra) ou curadoria no painel.
 
-## Plano reserva busca o catálogo de novo quando a IA falha
+## [FEITO 2026-12-03] Plano reserva busca o catálogo de novo quando a IA falha
 **Origem:** /simplify do gerador de treino coerente (2026-12-03). Combinado para o mutirão de backlog (domingo).
 **Onde:** `supabase/functions/_shared/fallbackPlan.ts` ← `onboarding-plan/index.ts` e `coach-generate-plan/index.ts`
 **O que é:** quando a Groq devolve rate_limit/erro, `buildFallbackPlan` refaz esqueleto + `fetchCatalog` (2 consultas)
@@ -34,7 +47,7 @@ o SDK novo), o app deixa de abrir no iOS 27. Caminho provável: subir Expo SDK/R
 UIScene, ou config plugin com `UIApplicationSceneManifest`.
 **Gravidade:** alta (quebra no próximo build nativo com Xcode 27). **Esforço:** horas, talvez spec.
 
-## pushAi.ts usa modelo Groq descontinuado como fallback
+## [FEITO 2026-12-03] pushAi.ts usa modelo Groq descontinuado como fallback
 **Origem:** encontrado em 2026-09-15, durante a feature de exercícios em conjunto.
 **Onde:** `supabase/functions/_shared/pushAi.ts:19`
 **O que é:** `Deno.env.get('GROQ_MODEL') ?? 'llama-3.3-70b-versatile'`. O modelo foi
@@ -72,7 +85,7 @@ supabase-js exige editar 27 arquivos.
 suítes, mudando só o prefixo e o `full_name`.
 **Esforço:** minutos — mover para `scripts/e2e/lib/clients.mjs` com `(ctx, prefix, fullName)`.
 
-## Telefone do professor (aba Perfil) sem máscara e em outro formato
+## [FEITO 2026-12-03] Telefone do professor (aba Perfil) sem máscara e em outro formato
 **Origem:** encontrado em 2026-10-13, ao pôr máscara no telefone da solicitação do aluno.
 **Onde:** `app/(coach)/(painel)/perfil.tsx` (campo "Telefone (DDI + DDD + número, só dígitos)")
 **O que é:** o campo pede `5511999999999` cru, sem máscara, enquanto o do aluno agora usa
@@ -88,7 +101,7 @@ push exagera o tempo de acompanhamento. Agora existe `profiles.coach_linked_at` 
 que é a data certa.
 **Esforço:** minutos — trocar `created_at` por `coach_linked_at` no select e no cálculo; exige `fn:deploy`.
 
-## Card "Seu professor" fica abaixo do "Sair da conta" no Perfil do aluno
+## [FEITO 2026-12-03] Card "Seu professor" fica abaixo do "Sair da conta" no Perfil do aluno
 **Origem:** visto em 2026-10-13, na conferência em tela do "Encerrar acompanhamento".
 **Onde:** `app/(tabs)/perfil.tsx` (render do `<CoachCard>`, depois do bloco da conta)
 **O que é:** o card do professor — e agora o link de encerrar o acompanhamento — é o último item
@@ -118,7 +131,7 @@ checar o vínculo atual (`exists (select 1 from profiles p where p.id = student_
 uma migration só pra isso. Junta com a próxima migration que tocar essas tabelas.
 **Esforço:** minutos.
 
-## pushAi grava colunas que não existem em ai_usage_log
+## [FEITO 2026-12-03] pushAi grava colunas que não existem em ai_usage_log
 **Origem:** painel admin v2 (2026-10-14), montando os contadores de uso da IA.
 **Onde:** `supabase/functions/_shared/pushAi.ts` (insert após `callGroq`)
 **O que é:** grava `model`, `input_tokens`, `output_tokens` — colunas que a tabela não tem. O insert
@@ -127,14 +140,14 @@ IA no push também não é registrada. O painel conta pushes por `push_history` 
 **Esforço:** minutos no código (`tokens`, `status: 'success'|'error'`, `error_code`) + `fn:deploy` das 11
 functions que importam o pushAi.
 
-## E-mail de credenciais do aluno ainda sai como "NutriOn"
+## [FEITO 2026-12-03] E-mail de credenciais do aluno ainda sai como "NutriOn"
 **Origem:** revisão do backlog (2026-10-14), conferindo o SMTP.
 **Onde:** `supabase/functions/coach-send-credentials/index.ts` (remetente, assunto, corpo, assinatura)
 **O que é:** remetente `NutriOn <gmail>`, assunto "Seu acesso ao NutriOn", assinatura "Equipe NutriOn".
 O aluno recebe e-mail de uma marca que não reconhece.
 **Esforço:** minutos + `fn:deploy coach-send-credentials`.
 
-## Webhook do RevenueCat pode sobrescrever plano manual ativo
+## [FEITO 2026-12-03] Webhook do RevenueCat pode sobrescrever plano manual ativo
 **Origem:** /simplify do "pago por fora" (2026-10-14).
 **Onde:** `supabase/functions/revenuecat-webhook/index.ts` (upsert em `subscriptions`)
 **O que é:** o upsert grava `source: 'store_play'` sem checar o que já existe. Um evento atrasado da
@@ -152,7 +165,7 @@ substitui plano manual ativo), chamada pelo webhook + `fn:deploy`.
 declara esses campos. Bônus: assinatura da loja já vencida ainda mostra "Gerenciar assinatura".
 **Esforço:** baixo-médio — tipo + lógica do card; exige OTA.
 
-## Home do professor mostra "Falta preencher: carregando."
+## [FEITO 2026-12-03] Home do professor mostra "Falta preencher: carregando."
 **Origem:** teste no emulador do Plano Elite (2026-11-04).
 **Onde:** Home do professor (card "Você não aparece na busca"), visto com professor Premium e Elite.
 **O que é:** o card lista o que falta no perfil público, mas mostra o texto de carregamento como se
@@ -160,7 +173,7 @@ fosse um item pendente ("Falta preencher: carregando."). Provável estado de loa
 **Gravidade:** atrapalha o usuário (cosmético, mas confunde quem quer aparecer na busca).
 **Esforço:** baixo — tratar o estado de carregamento no card; exige OTA.
 
-## /paywall aberto por deep link sem sessão fica girando para sempre
+## [FEITO 2026-12-03] /paywall aberto por deep link sem sessão fica girando para sempre
 **Origem:** encontrado em 2026-11-09, na conferência visual da spec `2026-11-03-publicacao-ios`.
 **O que é:** abrir `/paywall` por deep link sem usuário logado deixa a tela em carregamento sem fim, em
 vez de redirecionar para o login. Comportamento antigo, não é regressão da feature iOS.
@@ -212,7 +225,7 @@ Antes: medir o uso de tokens de raciocínio com um plano real.
 pelo código. Uma regra de lint contra `err.message` dentro de `Alert.alert`/`showAlert` evita a próxima tela vazar.
 **Gravidade:** baixa (o hotfix já cobre as telas). **Esforço:** horas.
 
-## Lembretes de push (água, proteína, sequência, treino) não chegam: gateway responde 401
+## [FEITO 2026-12-03] Lembretes de push (água, proteína, sequência, treino) não chegam: gateway responde 401
 **Origem:** visto em 2026-11-10, no hotfix 1.28.3 (investigando por que o alerta de IA nunca rodou).
 **Onde:** `supabase/config.toml` + jobs `nutrion-*` de `20261001000000_agenda_crons_de_push.sql`.
 **O que é:** os `nutrion-*` mandam só o `X-Cron-Secret` (do Vault), sem `Authorization`. As functions
@@ -227,7 +240,7 @@ Também: `cron-inactivity-reminders` e `inactivity-reminders-daily` chamam a mes
 deu 403 em 2026-11-10 — conferir e deixar uma só.
 **Gravidade:** alta (feature de engajamento parada). **Esforço:** minutos + teste.
 
-## Envio de e-mail por Gmail SMTP duplicado em duas functions
+## [FEITO 2026-12-03] Envio de e-mail por Gmail SMTP duplicado em duas functions
 **Origem:** hotfix 1.28.2 (2026-11-10).
 **Onde:** `supabase/functions/coach-send-credentials/index.ts` e `supabase/functions/cron-ai-quota-alert/index.ts`.
 **O que é:** as duas montam o `SMTPClient` do denomailer com a mesma conexão e o mesmo cuidado com `close()`. Extrair

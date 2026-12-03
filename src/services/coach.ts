@@ -115,17 +115,6 @@ export type CoachSettingsPatch = {
   service_mode?: 'online' | 'presencial' | 'hibrido' | null;
 };
 
-/** O que falta pra poder aparecer na busca. Vazio = pronto. */
-export function faltaParaPerfilPublico(coach: Coach | null | undefined): string[] {
-  if (!coach) return ['carregando'];
-  const falta: string[] = [];
-  if (!coach.state_uf) falta.push('estado');
-  if (!coach.city) falta.push('cidade');
-  if (!coach.specialties || coach.specialties.length === 0) falta.push('especialidades');
-  if (!coach.service_mode) falta.push('tipo de atendimento');
-  return falta;
-}
-
 export async function updateCoachSettings(patch: CoachSettingsPatch): Promise<void> {
   const {
     data: { user },

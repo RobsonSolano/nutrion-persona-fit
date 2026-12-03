@@ -26,7 +26,8 @@ import {
   useCoachEnrollmentRequests,
   useCoachRating,
 } from '@/hooks/useEnrollment';
-import { faltaParaPerfilPublico, getMyCoach } from '@/services/coach';
+import { getMyCoach } from '@/services/coach';
+import { estadoBusca, textoBusca } from '@/lib/perfilPublico';
 import { suspendedCount } from '@/lib/suspension';
 import StarRating from '@/components/coach/StarRating';
 
@@ -63,8 +64,10 @@ export default function CoachHome() {
     (r) => r.status === 'andamento',
   ).length;
 
-  const falta = faltaParaPerfilPublico(coachQ.data);
-  const perfilPublicoOk = coachQ.data?.is_public && falta.length === 0;
+  // Enquanto a query não respondeu, `undefined` vira "carregando" — não um campo pendente.
+  const busca = estadoBusca(coachQ.data, { erro: coachQ.isError });
+  const perfilPublicoOk = busca.tipo === 'visivel';
+  const buscaTexto = textoBusca(busca);
 
   return (
     <Screen variant="hero" edges={['top']}>
@@ -184,14 +187,10 @@ export default function CoachHome() {
               </View>
               <View className="flex-1">
                 <Text className="text-text text-sm font-semibold">
-                  {perfilPublicoOk ? 'Você aparece na busca' : 'Você não aparece na busca'}
+                  {buscaTexto.titulo}
                 </Text>
                 <Text className="text-text-muted text-[11px] mt-0.5 leading-relaxed">
-                  {perfilPublicoOk
-                    ? 'Alunos podem te encontrar por região e especialidade.'
-                    : falta.length > 0
-                      ? `Falta preencher: ${falta.join(', ')}.`
-                      : 'Ative "aparecer na busca" no seu perfil.'}
+                  {buscaTexto.subtitulo}
                 </Text>
               </View>
               <ChevronRight size={16} color={colors.textDim} />

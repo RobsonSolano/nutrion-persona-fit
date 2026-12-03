@@ -2,6 +2,13 @@
 
 > Ideias e evoluções capturadas fora do escopo da tarefa em andamento.
 
+## Trocar Groq por Anthropic ao chegar em 10 assinaturas + painel de uso e custo de IA
+**Origem:** decisão do dev em 2026-12-03.
+**O que é:** com 10 assinaturas pagas, migrar a IA para a Anthropic: Sonnet 5.5 para orquestrar e Haiku para gerar
+(planos, chat, análise de prato, push). No painel admin, uma área para ver utilização e custo de IA (por feature, por
+dia, por usuário). Motivo: o plano gratuito da Groq aguenta pouca geração simultânea.
+**Esforço:** precisa de spec (camada de provedor nas edge functions + custo por chamada em `ai_usage_log` + painel).
+
 ## [FEITO 2026-12-03] Chat não conhece o plano de treino do usuário
 **Origem:** pergunta do dev em 2026-12-03. Combinado para domingo.
 **Onde:** `supabase/functions/chat-ai/index.ts` (~linha 306, contexto do usuário).
@@ -10,7 +17,7 @@ Não lê as rotinas prescritas (`workout_routines` + exercícios), o objetivo (`
 plano (`profiles.plan_rationale`, criada em 2026-12-03). "O que treino amanhã?" sai genérico.
 **Esforço:** horas (montar o contexto e medir tokens do prompt — cota da Groq).
 
-## Classificar exercícios por coluna no banco (no lugar de regex por nome)
+## [FEITO 2026-12-03] Classificar exercícios por coluna no banco (no lugar de regex por nome)
 **Origem:** revisão de altitude do /simplify do gerador de treino coerente (2026-12-03). Combinado para domingo.
 **Onde:** `supabase/functions/_shared/planSkeleton.ts` (FOCUS, APARELHO_RE, AR_LIVRE_RE) e `planValidation.ts`
 (CARDIO_INTENSO_RE, BASICOS, `familia()`).
