@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildSkeleton,
   classifySports,
+  hasFocus,
   isGluteExercise,
   isNoGymExercise,
   isPosteriorExercise,
@@ -329,5 +330,43 @@ describe('isNoGymExercise', () => {
     expect(isNoGymExercise({ name: 'Pull through (cabo)', equipment: 'cabo' })).toBe(false);
     expect(isNoGymExercise({ name: 'Dead clean (kettlebell)', equipment: 'kettlebell' })).toBe(false);
     expect(isNoGymExercise({ name: 'Esteira (caminhada)', equipment: null })).toBe(false);
+  });
+});
+
+describe('classificação por coluna (gestão de exercícios)', () => {
+  it('GE-FOCO coluna muscle_focus vence a regex do nome', () => {
+    // Nome sem "stiff", "flexora" etc., mas classificado como posterior.
+    const romeno = { name: 'Levantamento romeno unilateral', muscle_focus: ['posterior' as const], needs_gym: false };
+    expect(hasFocus(romeno, 'posterior')).toBe(true);
+    expect(hasFocus(romeno, 'gluteo')).toBe(false);
+    // Nome que a regex diria posterior, mas a coluna diz só glúteo.
+    const stiff = { name: 'Stiff (halteres)', muscle_focus: ['gluteo' as const], needs_gym: false };
+    expect(hasFocus(stiff, 'posterior')).toBe(false);
+    expect(hasFocus(stiff, 'gluteo')).toBe(true);
+  });
+
+  it('GE-FOCO exercício classificado com foco vazio não tem foco (não volta para a regex)', () => {
+    expect(hasFocus({ name: 'Stiff (halteres)', muscle_focus: [], needs_gym: false }, 'posterior')).toBe(false);
+  });
+
+  it('GE-FOCO sem classificação (needs_gym null e foco vazio) cai na regex do nome', () => {
+    expect(hasFocus({ name: 'Stiff (halteres)', muscle_focus: [], needs_gym: null }, 'posterior')).toBe(true);
+    expect(hasFocus({ name: 'Stiff (halteres)' }, 'posterior')).toBe(true);
+    expect(hasFocus({ name: 'Rosca direta', muscle_focus: [], needs_gym: null }, 'gluteo')).toBe(false);
+  });
+
+  it('GE-ACADEMIA coluna needs_gym vence equipamento e nome', () => {
+    expect(
+      isNoGymExercise({ name: 'AGACHAMENTO PÊNDULO', equipment: 'peso corporal', needs_gym: true }),
+    ).toBe(false);
+    // A regex diria "sem academia" (peso corporal, nome sem aparelho).
+    expect(isNoGymExercise({ name: 'Agachamento sissy', equipment: 'peso corporal', needs_gym: true })).toBe(false);
+    // A regex diria "academia" ("banco"), mas a coluna libera.
+    expect(isNoGymExercise({ name: 'Tríceps no banco', equipment: 'peso corporal', needs_gym: false })).toBe(true);
+  });
+
+  it('GE-ACADEMIA needs_gym null (não classificado) usa a regra antiga', () => {
+    expect(isNoGymExercise({ name: 'Agachamento sissy', equipment: 'peso corporal', needs_gym: null })).toBe(true);
+    expect(isNoGymExercise({ name: 'Tríceps no banco', equipment: 'peso corporal', needs_gym: null })).toBe(false);
   });
 });

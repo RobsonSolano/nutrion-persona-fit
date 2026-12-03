@@ -27,7 +27,7 @@ import {
   classifySports,
   FOCUS,
   GRUPO_LABEL,
-  isGluteExercise,
+  hasFocus,
   skeletonModalities,
   type Focus,
   type GroupSlug,
@@ -35,9 +35,9 @@ import {
   type Skeleton,
 } from './planSkeleton.ts';
 import {
-  basicRank,
   catalogForSkeleton,
   compareTuples,
+  exerciseRank,
   repairPlan,
   validatePlan,
 } from './planValidation.ts';
@@ -108,6 +108,18 @@ export type CatalogExercise = {
   equipment: string | null;
   is_compound: boolean | null;
   modality: Modality;
+  // Classificação (colunas de `exercises`, curadas no painel). Opcionais: sem
+  // elas (null/vazio), planSkeleton/planValidation deduzem pelo nome.
+  /** Foco dentro de perna. */
+  muscle_focus?: Focus[] | null;
+  /** Padrão de movimento: no máximo 2 variações do mesmo no dia. */
+  movement_pattern?: string | null;
+  /** Precisa de aparelho de academia; null = não classificado. */
+  needs_gym?: boolean | null;
+  /** Cárdio simples que serve de finalização da musculação. */
+  finisher_ok?: boolean | null;
+  /** 1..N = básico (menor = mais básico); 900 = incomum; null = neutro. */
+  priority?: number | null;
 };
 
 export type RoutineExerciseOut = {
@@ -385,8 +397,12 @@ export async function fetchCatalog(
 
   let query = supabase
     .from('exercises')
-    .select('id, group_id, name, equipment, is_compound, modality')
-    .in('modality', modalities);
+    .select(
+      'id, group_id, name, equipment, is_compound, modality, muscle_focus, movement_pattern, needs_gym, finisher_ok, priority',
+    )
+    .in('modality', modalities)
+    // Oculto no painel: some do catálogo do gerador (treinos antigos seguem).
+    .is('archived_at', null);
 
   if (restrictions?.blockLowerLimbs) {
     query = query.eq('requires_lower_limbs', false);
@@ -412,6 +428,11 @@ export async function fetchCatalog(
         equipment: string | null;
         is_compound: boolean | null;
         modality: Modality;
+        muscle_focus: Focus[] | null;
+        movement_pattern: string | null;
+        needs_gym: boolean | null;
+        finisher_ok: boolean | null;
+        priority: number | null;
       }) => {
         const g = groupMap.get(e.group_id);
         if (!g) return null;
@@ -423,6 +444,11 @@ export async function fetchCatalog(
           equipment: e.equipment,
           is_compound: e.is_compound,
           modality: e.modality,
+          muscle_focus: e.muscle_focus ?? [],
+          movement_pattern: e.movement_pattern,
+          needs_gym: e.needs_gym,
+          finisher_ok: e.finisher_ok,
+          priority: e.priority,
         } as CatalogExercise;
       },
     )
@@ -525,10 +551,10 @@ function slimCatalog(
     ),
   );
   const gluteo = (e: CatalogExercise) =>
-    querGluteo && e.group_slug === 'legs' && isGluteExercise(e.name) ? 0 : 1;
+    querGluteo && e.group_slug === 'legs' && hasFocus(e, 'gluteo') ? 0 : 1;
   const ordem = (e: CatalogExercise) => [
     gluteo(e),
-    Number.isFinite(basicRank(e.name)) ? 0 : 1,
+    Number.isFinite(exerciseRank(e)) ? 0 : 1,
     e.is_compound ? 0 : 1,
   ];
   const out: Record<string, Record<string, string[]>> = {};
@@ -720,8 +746,23 @@ export function parseRetryAfter(header: string | null): number | null {
  * exceção pra erros inesperados (network, etc).
  */
 export type GeneratePlanResponse =
-  | { plan: PlanOut; totalTokens: number | null; error?: undefined }
-  | { error: GeneratePlanError; plan?: undefined; totalTokens?: undefined };
+  | { plan: PlanOut; totalTokens: number | null; error?: undefined; context?: undefined }
+  | {
+      error: GeneratePlanError;
+      /** Só quando a IA falhou (rate_limit, groq_api_error): o que já foi
+       *  calculado, para o plano reserva não refazer nem buscar de novo. */
+      context?: PlanContext;
+      plan?: undefined;
+      totalTokens?: undefined;
+    };
+
+/** Esqueleto, catálogo (já filtrado para o esqueleto) e restrições de um
+ *  plano. generatePlan devolve no erro da IA; buildFallbackPlan aceita. */
+export type PlanContext = {
+  skeleton: Skeleton | null;
+  catalog: CatalogExercise[];
+  restrictions: BodyRestrictions;
+};
 
 /**
  * Gera um plano completo via Groq. Pure function: não toca em RLS, não
@@ -777,7 +818,9 @@ export async function generatePlan(
     `${systemPrompt}${referencesBlock}`,
     userBlock,
   );
-  if ('error' in resposta) return { error: resposta.error };
+  if ('error' in resposta) {
+    return { error: resposta.error, context: { skeleton, catalog, restrictions } };
+  }
 
   const parsed = parseJsonFromText(resposta.text) as PlanOut | null;
   if (!parsed) {

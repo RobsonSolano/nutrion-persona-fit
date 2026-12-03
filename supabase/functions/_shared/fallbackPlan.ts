@@ -16,6 +16,7 @@ import {
   fetchCatalog,
   isOnlyFood,
   withExternalNote,
+  type PlanContext,
   type PlanInput,
   type PlanOut,
 } from './plan-generator.ts';
@@ -57,17 +58,22 @@ export function fallbackGoals(
 }
 
 /** Plano sem IA: metas calculadas + rotinas do esqueleto montadas com o
- *  catálogo. Quem só cuida da alimentação não recebe rotina (igual à IA). */
+ *  catálogo. Quem só cuida da alimentação não recebe rotina (igual à IA).
+ *
+ *  `context` é o que generatePlan já calculou antes de a IA falhar
+ *  (esqueleto, catálogo filtrado, restrições): com ele, não monta o esqueleto
+ *  nem busca o catálogo de novo. Sem ele (circuito aberto), faz tudo aqui. */
 export async function buildFallbackPlan(
   // deno-lint-ignore no-explicit-any
   supabase: SupabaseClient<any, 'public', any>,
   input: PlanInput,
+  context?: PlanContext,
 ): Promise<PlanOut> {
   const goals = fallbackGoals(input);
 
   // O fallback também obedece restrição corporal: o catálogo vem filtrado por
   // requires_lower_limbs e o esqueleto troca inferiores por superiores.
-  const restrictions = resolveBodyRestrictions(input);
+  const restrictions = context?.restrictions ?? resolveBodyRestrictions(input);
   const comAviso = (texto: string) => {
     const aviso = avisoRestricaoDetectada(restrictions);
     return aviso ? `${texto}\n\n${aviso}` : texto;
@@ -83,16 +89,18 @@ export async function buildFallbackPlan(
     };
   }
 
-  const skeleton = buildSkeleton({ ...input, restrictions });
-  const catalog = catalogForSkeleton(
-    await fetchCatalog(
-      supabase,
-      skeletonModalities(skeleton),
-      restrictions,
-      input.visible_owner_id ?? null,
-    ),
-    skeleton,
-  );
+  const skeleton = context?.skeleton ?? buildSkeleton({ ...input, restrictions });
+  const catalog = context?.skeleton
+    ? context.catalog
+    : catalogForSkeleton(
+        await fetchCatalog(
+          supabase,
+          skeletonModalities(skeleton),
+          restrictions,
+          input.visible_owner_id ?? null,
+        ),
+        skeleton,
+      );
   const routines = repairPlan([], skeleton, catalog).filter((r) => r.exercises.length > 0);
 
   const treinos =

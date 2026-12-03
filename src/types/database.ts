@@ -186,7 +186,25 @@ export type Exercise = {
   /** Descrição breve (2-3 linhas): como executar e o erro comum. Exibida no
    *  olhinho. Null = cai no texto genérico do modal. */
   description: string | null;
+  // Classificação usada pelo gerador de treino (curada no painel; o trigger
+  // `classify_exercise` preenche enquanto `classified_manually` for false).
+  /** Foco dentro de perna. */
+  muscle_focus: ExerciseMuscleFocus[];
+  /** Padrão de movimento (ex.: 'agachamento'). */
+  movement_pattern: string | null;
+  /** Precisa de aparelho de academia. `null` = não classificado. */
+  needs_gym: boolean | null;
+  /** Cárdio simples que serve de finalização da musculação. */
+  finisher_ok: boolean;
+  /** 1..N = básico (menor = mais básico); 900 = incomum; null = neutro. */
+  priority: number | null;
+  /** Alguém editou a classificação no painel; o automático não mexe mais. */
+  classified_manually: boolean;
+  /** Oculto do catálogo (seletor e gerador). Treinos existentes seguem. */
+  archived_at: string | null;
 };
+
+export type ExerciseMuscleFocus = 'gluteo' | 'quadriceps' | 'posterior';
 
 export type WaterLog = {
   id: string;
