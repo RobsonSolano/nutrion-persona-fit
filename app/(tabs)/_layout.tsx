@@ -8,7 +8,7 @@ import { useProfile } from '@/hooks/useProfile';
 import { useUnreadStudentRequests } from '@/hooks/useRequests';
 import { useAutoRequestPushPermission } from '@/hooks/useAutoRequestPushPermission';
 import { useActiveWorkoutHeartbeat } from '@/hooks/useActiveWorkoutHeartbeat';
-import { useStudentSuspension } from '@/hooks/useStudentSuspension';
+import { useAccessGate } from '@/hooks/useAccessGate';
 import { PendingWorkoutModal } from '@/components/workout/PendingWorkoutModal';
 import EnrollmentOutcomeGate from '@/components/coach/EnrollmentOutcomeGate';
 import { StudentAnnouncementGate } from '@/components/AnnouncementGate';
@@ -22,7 +22,7 @@ export default function TabsLayout() {
   const unreadQ = useUnreadStudentRequests();
   const insets = useSafeAreaInsets();
   const isStudent = profileQ.data?.role === 'aluno';
-  const suspension = useStudentSuspension(isStudent);
+  const gate = useAccessGate();
   const unreadCount = isStudent ? unreadQ.data ?? 0 : 0;
 
   useAutoRequestPushPermission();
@@ -42,11 +42,11 @@ export default function TabsLayout() {
     return <Redirect href={'/(coach)' as Href} />;
   }
 
-  // Aluno suspenso: bloqueio total (acesso liberado só pelo professor/upgrade).
-  if (isStudent) {
-    if (suspension.isChecking) return null;
-    if (suspension.suspended) return <Redirect href={'/suspended' as Href} />;
-  }
+  // Gate de acesso: falta de pagamento (/blocked) ou aluno suspenso (/suspended).
+  // Aluno espera a checagem (bloqueio total); os demais abrem na hora e só são
+  // redirecionados se o servidor confirmar.
+  if (isStudent && gate.isChecking) return null;
+  if (gate.route) return <Redirect href={gate.route as Href} />;
 
   if (
     profileQ.data &&
