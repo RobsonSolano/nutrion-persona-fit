@@ -54,6 +54,25 @@ verify_jwt = false
 # Chamado pelo pg_cron sem usuário (fila do Instagram). A proteção é o X-Cron-Secret.
 verify_jwt = false
 
+# Lembretes de push (jobs nutrion-* do pg_cron, sem JWT). Com verify_jwt ligado o
+# gateway respondia 401 UNAUTHORIZED_NO_AUTH_HEADER antes da function e nenhum
+# lembrete chegou (visto em 2026-11-10). A proteção é o X-Cron-Secret, checado
+# no começo de cada function.
+[functions.cron-water-reminder]
+verify_jwt = false
+
+[functions.cron-protein-reminder]
+verify_jwt = false
+
+[functions.cron-streak-warning]
+verify_jwt = false
+
+[functions.cron-streak-celebrations]
+verify_jwt = false
+
+[functions.cron-daily-workout-check]
+verify_jwt = false
+
 [edge_runtime]
 enabled = true
 policy = "oneshot"
