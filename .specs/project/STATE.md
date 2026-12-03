@@ -2,6 +2,20 @@
 
 > Atualizado conforme as features avançam. Carregado no contexto base do nano-spec.
 
+### Gestão de exercícios no painel + classificação por coluna (2026-12-03)
+
+Spec: `.specs/features/2026-12-03-gestao-exercicios/spec.md`. Colunas novas em `exercises` (`muscle_focus`,
+`movement_pattern`, `needs_gym`, `finisher_ok`, `priority`, `classified_manually`, `archived_at`), preenchidas por
+`classify_exercise` (porta SQL das regras do gerador; 0 divergência nos 508 do catálogo local, inclusive em CAIXA ALTA)
+num trigger que também classifica exercício novo de professor. Gerador lê as colunas (regex só se `needs_gym` null);
+plano reserva reaproveita o catálogo. Painel (`nutrion-painel`, branch `feature/gestao-exercicios`): página
+Exercícios com filtros por grupo/modalidade/professor, cadastro/edição, upload no bucket `exercise-photos`,
+ocultar/reexibir e "voltar à classificação automática". Feito por 3 subagentes em paralelo (banco, gerador, painel).
+**Ordem obrigatória de publicação:** (1) `supabase db push` (migration `20261203180000`) — o código novo pede as
+colunas; (2) `functions deploy onboarding-plan coach-generate-plan`; (3) painel `vercel deploy --prod --yes` dentro de
+`painel/` (conferir `vercel teams ls` — a CLI estava em outra conta); (4) OTA (amanhã) — o seletor do app esconde
+exercício oculto.
+
 ### Gerador de treino coerente (2026-12-03)
 
 Usuária real (#278) recebeu da IA Peito/Tríceps, Costas/Bíceps e alongamento: sem perna, sem cárdio, "luta" virou
