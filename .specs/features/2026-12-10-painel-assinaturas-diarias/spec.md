@@ -13,7 +13,10 @@ O banco não guarda histórico de plano: `subscriptions` tem só o estado atual 
 ## Decisões (dev, 2026-12-10)
 
 - **Histórico por foto diária**: tabela nova com a situação de plano de cada pessoa no dia,
-  gravada por pg_cron às 23:55 (SP). Sem estimar o passado: o gráfico começa hoje e vai enchendo.
+  gravada por pg_cron às 23:55 (SP).
+- **Passado estimado (revisto no mesmo dia)**: os dias antes de 2026-12-10 são preenchidos com uma
+  estimativa a partir do estado atual. Assinatura de loja conta desde a criação da conta
+  ("a pessoa criou conta e assinou"). O gráfico avisa "estimado antes de 10/12".
 - **Separação do card de usuários**: assinantes · trial · parceria (o resto, grátis, fica implícito).
 - **Inadimplentes**: vira linha dentro do card de receita.
 
@@ -31,6 +34,9 @@ O banco não guarda histórico de plano: `subscriptions` tem só o estado atual 
   Respeita filtro de plano e contas de teste. Só admin. O ponto de hoje o painel monta com
   `admin_metrics` (`withToday`), pra bater com os cards sem recalcular o entitlement de todo mundo.
   De quebra, `_admin_users_base.paying` deixa de sair `null` (vira `false`).
+- **SUBS-07** Migration de passado estimado (`20261210130000`): loja desde a criação da conta; pago por fora
+  desde `external_since` até o bloqueio; parceria e trial desde `updated_at` até `period_end`/`trial_end`;
+  quem não tem plano entra como free. Não sobrescreve foto real.
 - **SUBS-06** Gráfico em linha "Assinaturas" (Assinantes, Trial, Parceria) logo abaixo dos cards, usando o
   filtro global. Dias sem foto ficam em branco e o cabeçalho diz desde quando há registro.
 
