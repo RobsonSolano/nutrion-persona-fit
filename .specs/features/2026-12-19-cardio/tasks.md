@@ -178,7 +178,7 @@
 ---
 
 ### T05 — Componentes de exibição do cárdio (mini-rota, card e corpo do detalhe)
-**Onda:** 2 · **Visual:** não · **Depende de:** T02, T03 · **Status:** bloqueado — implementação não fechou na onda
+**Onda:** 2 · **Visual:** não · **Depende de:** T02, T03 · **Status:** finalizado — bloqueio era do teste de tela (app sem web); conferência visual no Simulador no fim da fase
 **O quê:** Componentes reutilizados pela aba Treino, pelo histórico, pelo detalhe e pela ficha do aluno: a mini-rota em SVG, o card de um cárdio (ícone ou mini-rota, modalidade, selo GPS/MANUAL, "km · tempo · kcal", quando foi) e o corpo do detalhe (números, parciais, rota e notas, com botão de excluir opcional).
 **Arquivos:** `src/components/cardio/types.ts`, `src/components/cardio/MiniRota.tsx`, `src/components/cardio/CardioActivityCard.tsx`, `src/components/cardio/CardioDetailView.tsx`
 **Da spec:**
