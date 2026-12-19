@@ -126,3 +126,48 @@ export function rotaParaPathSvg(
     })
     .join(' ');
 }
+
+/**
+ * Douglas-Peucker iterativo (sem recursão) em metros: projeção local com
+ * x = lng·111320·cos(lat0) e y = lat·110540. Mantém o primeiro e o último ponto;
+ * com menos de 3 pontos devolve uma cópia. Não altera a entrada.
+ */
+export function simplificarRota(pontos: Ponto[], toleranciaM: number): Ponto[] {
+  const n = pontos.length;
+  if (n < 3) return pontos.map((p) => ({ ...p }));
+
+  const cos = Math.cos((pontos[0].lat * Math.PI) / 180);
+  const xs = pontos.map((p) => p.lng * 111320 * cos);
+  const ys = pontos.map((p) => p.lat * 110540);
+
+  const distSegmento = (i: number, a: number, b: number): number => {
+    const dx = xs[b] - xs[a];
+    const dy = ys[b] - ys[a];
+    const len2 = dx * dx + dy * dy;
+    if (len2 === 0) return Math.hypot(xs[i] - xs[a], ys[i] - ys[a]);
+    const t = Math.max(0, Math.min(1, ((xs[i] - xs[a]) * dx + (ys[i] - ys[a]) * dy) / len2));
+    return Math.hypot(xs[i] - (xs[a] + t * dx), ys[i] - (ys[a] + t * dy));
+  };
+
+  const manter = new Uint8Array(n);
+  manter[0] = 1;
+  manter[n - 1] = 1;
+  const pilha: [number, number][] = [[0, n - 1]];
+  while (pilha.length > 0) {
+    const [a, b] = pilha.pop() as [number, number];
+    let maior = -1;
+    let idx = -1;
+    for (let i = a + 1; i < b; i += 1) {
+      const d = distSegmento(i, a, b);
+      if (d > maior) {
+        maior = d;
+        idx = i;
+      }
+    }
+    if (idx >= 0 && maior > toleranciaM) {
+      manter[idx] = 1;
+      pilha.push([a, idx], [idx, b]);
+    }
+  }
+  return pontos.filter((_, i) => manter[i] === 1).map((p) => ({ ...p }));
+}

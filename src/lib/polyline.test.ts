@@ -4,7 +4,10 @@ import {
   decodePolyline,
   encodePolyline,
   rotaParaPathSvg,
+  simplificarRota,
 } from './polyline';
+import { haversineM } from './cardioGps';
+import { ROTA_IBIRAPUERA } from './cardioGps.fixture';
 
 // O texto oficial termina em crase + arroba: vxq`@
 const EXEMPLO_GOOGLE = '_p~iF~ps|U_ulLnnqC_mqNvxq`@';
@@ -144,5 +147,44 @@ describe('rotaParaPathSvg', () => {
     const path = rotaParaPathSvg([p, p, p], 100, 100, 5);
     expect(path).not.toContain('NaN');
     expect(path.startsWith('M ')).toBe(true);
+  });
+});
+
+describe('simplificarRota', () => {
+  const pts = () => decodePolyline(ROTA_IBIRAPUERA);
+  const dist = (r: { lat: number; lng: number }[]) =>
+    r.reduce((s, p, i) => (i === 0 ? 0 : s + haversineM(r[i - 1], p)), 0);
+
+  it('menos de 3 pontos devolve cópia', () => {
+    const entrada = [{ lat: 1, lng: 2 }, { lat: 3, lng: 4 }];
+    const saida = simplificarRota(entrada, 4);
+    expect(saida).toEqual(entrada);
+    expect(saida).not.toBe(entrada);
+    expect(simplificarRota([], 4)).toEqual([]);
+  });
+
+  it('remove ponto colinear e mantém extremos', () => {
+    const r = simplificarRota(
+      [{ lat: 0, lng: 0 }, { lat: 0.0001, lng: 0 }, { lat: 0.0002, lng: 0 }],
+      4,
+    );
+    expect(r).toEqual([{ lat: 0, lng: 0 }, { lat: 0.0002, lng: 0 }]);
+  });
+
+  it('Ibirapuera com 4 m: menos pontos, mesmo início e fim, distância dentro de 1%', () => {
+    const orig = pts();
+    expect(orig).toHaveLength(240);
+    const r = simplificarRota(orig, 4);
+    expect(r.length).toBeLessThan(orig.length);
+    expect(r[0]).toEqual(orig[0]);
+    expect(r[r.length - 1]).toEqual(orig[orig.length - 1]);
+    expect(Math.abs(dist(r) - dist(orig)) / dist(orig)).toBeLessThan(0.01);
+  });
+
+  it('não altera a entrada', () => {
+    const orig = pts();
+    const copia = JSON.stringify(orig);
+    simplificarRota(orig, 4);
+    expect(JSON.stringify(orig)).toBe(copia);
   });
 });
