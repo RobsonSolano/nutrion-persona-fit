@@ -34,6 +34,9 @@ import { Button, Card, Screen } from '@/components/ui';
 import { useAlert } from '@/components/GlobalAlertProvider';
 import GenerateWorkoutModal from '@/components/routine/GenerateWorkoutModal';
 import StartCardioSheet from '@/components/cardio/StartCardioSheet';
+import CardioActivityCard from '@/components/cardio/CardioActivityCard';
+import type { CardioExibivel } from '@/components/cardio/types';
+import { useLastCardio } from '@/hooks/useCardio';
 import { DailyLimitError } from '@/lib/dailyLimit';
 import {
   canGenerateWorkout,
@@ -54,6 +57,7 @@ export default function TreinoScreen() {
   const [refreshing, setRefreshing] = useState(false);
 
   const routinesQ = useRoutines();
+  const lastCardio = useLastCardio().data ?? null;
   const groupsQ = useExerciseGroups();
   const { requestStart } = useStartWorkoutFlow();
 
@@ -79,7 +83,10 @@ export default function TreinoScreen() {
     setRefreshing(true);
     try {
       if (!user?.id) return;
-      await qc.invalidateQueries({ queryKey: queryKeys.routines(user.id) });
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: queryKeys.routines(user.id) }),
+        qc.invalidateQueries({ queryKey: queryKeys.cardioLast(user.id) }),
+      ]);
     } finally {
       setRefreshing(false);
     }
@@ -191,6 +198,25 @@ export default function TreinoScreen() {
     [groupsById, router, requestStart, isStudent, confirmDelete],
   );
 
+  const abrirUltimoCardio = useCallback(() => {
+    if (!lastCardio) return;
+    void Haptics.selectionAsync();
+    router.push(`/cardio/${lastCardio.id}` as Href);
+  }, [lastCardio, router]);
+
+  const abrirHistoricoCardio = useCallback(() => {
+    void Haptics.selectionAsync();
+    router.push('/cardio' as Href);
+  }, [router]);
+
+  const ultimoCardio = lastCardio ? (
+    <UltimoCardioSecao
+      cardio={lastCardio}
+      onOpen={abrirUltimoCardio}
+      onHistory={abrirHistoricoCardio}
+    />
+  ) : null;
+
   const isEmpty = !routinesQ.isLoading && routines.length === 0;
   const planRationale = profileQ.data?.plan_rationale ?? null;
 
@@ -236,14 +262,17 @@ export default function TreinoScreen() {
       </View>
 
       {isEmpty ? (
-        isStudent ? (
-          <EmptyStudentState />
-        ) : (
-          <EmptyState
-            onCreate={openNew}
-            onGenerate={canGenerate ? openGenerate : undefined}
-          />
-        )
+        <>
+          {ultimoCardio ? <View className="px-5 pt-3">{ultimoCardio}</View> : null}
+          {isStudent ? (
+            <EmptyStudentState />
+          ) : (
+            <EmptyState
+              onCreate={openNew}
+              onGenerate={canGenerate ? openGenerate : undefined}
+            />
+          )}
+        </>
       ) : (
         <FlatList
           data={routines}
@@ -258,6 +287,7 @@ export default function TreinoScreen() {
               />
             ) : null
           }
+          ListFooterComponent={ultimoCardio}
           contentContainerStyle={{
             padding: 20,
             gap: 12,
@@ -309,6 +339,35 @@ export default function TreinoScreen() {
         onPick={onPickGenerate}
       />
     </Screen>
+  );
+}
+
+function UltimoCardioSecao({
+  cardio,
+  onOpen,
+  onHistory,
+}: {
+  cardio: CardioExibivel;
+  onOpen: () => void;
+  onHistory: () => void;
+}) {
+  return (
+    <View className="mt-2">
+      <View className="flex-row items-center justify-between mb-2">
+        <Text className="text-text-dim text-xs font-semibold uppercase tracking-wider">
+          Último cárdio
+        </Text>
+        <Pressable
+          onPress={onHistory}
+          hitSlop={10}
+          testID="ver-historico-cardio"
+          className="active:opacity-70"
+        >
+          <Text className="text-accent text-xs font-semibold">Ver histórico</Text>
+        </Pressable>
+      </View>
+      <CardioActivityCard cardio={cardio} onPress={onOpen} testID="ultimo-cardio" />
+    </View>
   );
 }
 
