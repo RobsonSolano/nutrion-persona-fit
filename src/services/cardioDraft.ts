@@ -157,12 +157,17 @@ export async function salvarEstado(draftId: string, estado: SessaoGps | null): P
   ]);
 }
 
-/** O mais recente `aberto` ou `finalizado` do usuário. */
-export async function lerRascunhoAtual(userId: string): Promise<Rascunho | null> {
+/**
+ * O mais recente `aberto` ou `finalizado`. Com `userId`, só o do usuário; sem `userId` (task de
+ * localização num processo novo, antes de saber quem está logado), o mais recente do aparelho:
+ * o banco SQLite é local ao aparelho/conta e a tela só age depois de conferir o dono.
+ */
+export async function lerRascunhoAtual(userId?: string): Promise<Rascunho | null> {
   const db = await abrir();
+  const filtroDono = userId ? 'and user_id = ?' : '';
   const l = await db.getFirstAsync<LinhaRascunho>(
-    `select * from cardio_draft where status in ('aberto','finalizado') and user_id = ? order by created_at desc limit 1`,
-    [userId],
+    `select * from cardio_draft where status in ('aberto','finalizado') ${filtroDono} order by created_at desc limit 1`,
+    userId ? [userId] : [],
   );
   return l ? paraRascunho(l) : null;
 }

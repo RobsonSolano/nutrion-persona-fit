@@ -173,9 +173,8 @@ export const useCardioGpsStore = create<State>((set, get) => {
     if (atual.fase === 'recuperacao' && atual.sessao && (!uid || uid === atual.userId)) {
       return 'recuperacao';
     }
-    // Sem usuário não há como achar o rascunho (a leitura filtra por dono).
-    if (!uid) return 'nenhum';
-
+    // Sem usuário (task de localização num processo novo) lê o rascunho mais recente do aparelho;
+    // com usuário, só o dele.
     const r = await lerRascunhoAtual(uid);
     if (!r || !sessaoValida(r.estado)) return 'nenhum';
     if (r.status !== 'aberto' && r.status !== 'finalizado') return 'nenhum';
@@ -187,7 +186,7 @@ export const useCardioGpsStore = create<State>((set, get) => {
       tipo: r.tipo,
       draftId: r.id,
       clientId: r.clientId,
-      userId: uid,
+      userId: r.userId,
       ultimoErro: r.ultimoErro,
       rotaDesenho: montarDesenho(),
       ultimaLeitura: r.estado.ultimaLeitura ?? null,

@@ -24,8 +24,8 @@ vi.mock('@/services/cardioDraft', () => ({
     bd.chamadas.push('salvar');
     if (bd.rasc) bd.rasc.estado = JSON.parse(JSON.stringify(e));
   }),
-  lerRascunhoAtual: vi.fn(async (uid: string) =>
-    bd.rasc && bd.rasc.userId === uid ? { ...bd.rasc } : null),
+  lerRascunhoAtual: vi.fn(async (uid?: string) =>
+    bd.rasc && (!uid || bd.rasc.userId === uid) ? { ...bd.rasc } : null),
   lerPontos: vi.fn(async () => [...bd.pontos]),
   marcarFinalizado: vi.fn(async (_id: string, e: unknown) => {
     if (bd.rasc) { bd.rasc.status = 'finalizado'; bd.rasc.estado = JSON.parse(JSON.stringify(e)); }
@@ -186,6 +186,22 @@ describe('processo novo e recuperação', () => {
     expect(bd.chamadas).toContain('parar');
     expect(get().fase).not.toBe('gravando');
     expect((bd.rasc?.estado as SessaoGps).ultimoVivoEm).toBe(vivoAntes);
+  });
+
+  it('processo novo + lote chegando (sem userId) congela o rascunho aberto em recuperação e preserva os pontos', async () => {
+    await simularQueda();
+    const antes = bd.pontos.length;
+    expect(antes).toBeGreaterThan(0);
+    vi.setSystemTime(T0 + 600_000);
+    await get().receberLote([leitura(100), leitura(101)]);
+    expect(get().fase).toBe('recuperacao');
+    expect(get().userId).toBe('u1');
+    expect(get().draftId).toBe(bd.rasc?.id);
+    expect(bd.pontos.length).toBe(antes);
+    expect(bd.chamadas).toContain('parar');
+    // o ultimoVivoEm continua o de antes da queda
+    expect(get().sessao?.ultimoVivoEm).toBe(T0 + 20_000);
+    expect(get().sessao?.pausa).toBe('manual');
   });
 
   it('hidratar com userId congela e entra em recuperação (idempotente)', async () => {
