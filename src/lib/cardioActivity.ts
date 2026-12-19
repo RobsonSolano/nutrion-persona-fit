@@ -16,8 +16,10 @@ import {
   resumoCardio,
   valido,
   virgula,
+  type CardioSplit,
 } from '@/lib/cardioFormat';
 import { formatDuracao } from '@/lib/cardioMetrics';
+import type { Bbox } from '@/lib/polyline';
 import { diaLocalIso } from '@/lib/diaLocal';
 
 export type CardioActivityType =
@@ -226,6 +228,9 @@ export const MSG_CARDIO = {
   rpm: 'RPM inválido.',
   calorias: 'Calorias inválidas.',
   futuro: 'A data e a hora não podem estar no futuro.',
+  tempoMovimento: 'O tempo em movimento não combina com a duração total.',
+  rota: 'Não foi possível ler o trajeto gravado. Tente salvar de novo.',
+  parciais: 'As parciais por km vieram inválidas. Tente salvar de novo.',
 } as const;
 
 /** Mesmas regras e limites da RPC. Devolve a mensagem ou null se estiver ok. */
@@ -290,7 +295,7 @@ export type PayloadCardioManual = {
 };
 
 /** "Corrida · 6,50 km" (com distância) ou "Elíptico · 40 min" (sem). */
-function nomeDoLancamento(
+export function nomeDoLancamento(
   mod: Modalidade,
   distanciaM: number | null,
   elapsedS: number,
@@ -299,6 +304,90 @@ function nomeDoLancamento(
     return `${mod.rotulo} · ${formatDistanciaKm(distanciaM)}`;
   }
   return `${mod.rotulo} · ${formatDuracao(Math.max(1, Math.round(elapsedS / 60)))}`;
+}
+
+/** Campos que os dois montadores (manual e GPS) normalizam do mesmo jeito. */
+function camposComuns(i: {
+  clientId: string;
+  tipo: CardioActivityType;
+  inicio: Date;
+  calorias: number | null;
+  notas: string;
+  devicePlatform: 'ios' | 'android';
+  appVersion: string | null;
+}) {
+  return {
+    client_id: i.clientId,
+    activity_type: i.tipo,
+    started_at: i.inicio.toISOString(),
+    day: diaLocalIso(i.inicio),
+    calories_kcal: i.calorias == null ? null : Math.round(i.calorias),
+    notes: i.notas.trim() || null,
+    device_platform: i.devicePlatform,
+    app_version: i.appVersion,
+  };
+}
+
+export type PayloadCardioGps = Omit<PayloadCardioManual, 'source' | 'avg_rpm'> & {
+  source: 'gps';
+  avg_rpm: null;
+  moving_s: number;
+  max_speed_mps: number | null;
+  elevation_gain_m: null;
+  route_polyline: string | null;
+  route_bbox: Bbox | null;
+  start_lat: number | null;
+  start_lng: number | null;
+  splits: CardioSplit[];
+  gps_quality: { points: number; discarded: number; avg_accuracy_m: number | null } | null;
+};
+
+/** Monta o `p` da RPC para uma gravação por GPS. Recebe números prontos. */
+export function montarPayloadGps(i: {
+  clientId: string;
+  tipo: CardioActivityType;
+  inicio: Date;
+  elapsedS: number;
+  movingS: number;
+  distanciaM: number;
+  maxVelocidadeMps: number | null;
+  calorias: number | null;
+  rota: { polyline: string; bbox: Bbox; startLat: number; startLng: number } | null;
+  splits: CardioSplit[];
+  qualidade: PayloadCardioGps['gps_quality'];
+  notas: string;
+  devicePlatform: 'ios' | 'android';
+  appVersion: string | null;
+}): PayloadCardioGps {
+  const mod = acharModalidade(i.tipo);
+  if (!mod || !mod.gps) throw new Error('cardio_origem_invalida');
+
+  const elapsed = Math.max(1, Math.round(i.elapsedS));
+  const moving = Math.min(elapsed, Math.max(1, Math.round(i.movingS)));
+  const dist = Math.round(i.distanciaM);
+  const distanceM = Number.isFinite(dist) && dist >= 1 ? dist : null;
+
+  return {
+    ...camposComuns(i),
+    source: 'gps',
+    elapsed_s: elapsed,
+    moving_s: moving,
+    distance_m: distanceM,
+    max_speed_mps:
+      i.maxVelocidadeMps == null || !Number.isFinite(i.maxVelocidadeMps)
+        ? null
+        : Math.round(i.maxVelocidadeMps * 1000) / 1000,
+    elevation_gain_m: null,
+    calories_source: i.calorias == null ? null : 'estimated',
+    avg_rpm: null,
+    routine_name: nomeDoLancamento(mod, distanceM, elapsed),
+    route_polyline: i.rota?.polyline ?? null,
+    route_bbox: i.rota?.bbox ?? null,
+    start_lat: i.rota?.startLat ?? null,
+    start_lng: i.rota?.startLng ?? null,
+    splits: i.splits,
+    gps_quality: i.qualidade,
+  };
 }
 
 /** Monta o `p` da RPC `log_cardio_activity` (nomes do contrato da T01). */
@@ -315,24 +404,16 @@ export function montarPayloadManual(
     mod.temDistancia && f.distanciaM != null && f.distanciaM > 0
       ? Math.round(f.distanciaM)
       : null;
-  const notas = f.notas.trim();
 
   return {
-    client_id: f.clientId,
-    activity_type: f.tipo,
+    ...camposComuns(f),
     source: 'manual',
-    started_at: f.inicio.toISOString(),
-    day: diaLocalIso(f.inicio),
     elapsed_s: Math.round(f.elapsedS),
     distance_m: distanceM,
-    calories_kcal: f.calorias == null ? null : Math.round(f.calorias),
     calories_source:
       f.calorias == null ? null : f.caloriasEditadas ? 'user' : 'estimated',
     avg_rpm: mod.temRpm && f.rpm != null ? Math.round(f.rpm) : null,
-    notes: notas || null,
     routine_name: nomeDoLancamento(mod, distanceM, f.elapsedS),
-    device_platform: f.devicePlatform,
-    app_version: f.appVersion,
   };
 }
 

@@ -5,6 +5,8 @@ import {
   estimarCalorias,
   modalidade,
   montarInicio,
+  montarPayloadGps,
+  MSG_CARDIO,
   montarPayloadManual,
   notaEstimativa,
   novoUuidV4,
@@ -329,5 +331,109 @@ describe('novoUuidV4', () => {
     const s = new Set<string>();
     for (let i = 0; i < 1000; i++) s.add(novoUuidV4());
     expect(s.size).toBe(1000);
+  });
+});
+
+describe('montarPayloadGps', () => {
+  const base = {
+    clientId: '11111111-2222-4333-8444-555555555555',
+    tipo: 'corrida' as const,
+    inicio: new Date(2026, 11, 19, 7, 30),
+    elapsedS: 1800.4,
+    movingS: 1700.6,
+    distanciaM: 5078.6,
+    maxVelocidadeMps: 4.123456,
+    calorias: 350.4,
+    rota: {
+      polyline: '_p~iF~ps|U',
+      bbox: { minLat: -23.6, minLng: -46.7, maxLat: -23.5, maxLng: -46.6 },
+      startLat: -23.58,
+      startLng: -46.65,
+    },
+    splits: [{ km: 1, duration_s: 330 }],
+    qualidade: { points: 900, discarded: 12, avg_accuracy_m: 8.5 },
+    notas: '  boa  ',
+    devicePlatform: 'android' as const,
+    appVersion: '1.6.0',
+  };
+
+  it('monta o payload completo com arredondamentos', () => {
+    const p = montarPayloadGps(base);
+    expect(p).toEqual({
+      client_id: base.clientId,
+      activity_type: 'corrida',
+      source: 'gps',
+      started_at: base.inicio.toISOString(),
+      day: '2026-12-19',
+      elapsed_s: 1800,
+      moving_s: 1701,
+      distance_m: 5079,
+      max_speed_mps: 4.123,
+      elevation_gain_m: null,
+      calories_kcal: 350,
+      calories_source: 'estimated',
+      avg_rpm: null,
+      notes: 'boa',
+      routine_name: 'Corrida · 5,08 km',
+      device_platform: 'android',
+      app_version: '1.6.0',
+      route_polyline: '_p~iF~ps|U',
+      route_bbox: base.rota.bbox,
+      start_lat: -23.58,
+      start_lng: -46.65,
+      splits: base.splits,
+      gps_quality: base.qualidade,
+    });
+  });
+
+  it('limita moving_s ao elapsed_s e ao mínimo 1', () => {
+    expect(montarPayloadGps({ ...base, elapsedS: 600, movingS: 900 }).moving_s).toBe(600);
+    expect(montarPayloadGps({ ...base, movingS: 0 }).moving_s).toBe(1);
+  });
+
+  it('distância menor que 1 m vira null; sem calorias, fonte null', () => {
+    const p = montarPayloadGps({ ...base, distanciaM: 0.4, calorias: null });
+    expect(p.distance_m).toBeNull();
+    expect(p.calories_kcal).toBeNull();
+    expect(p.calories_source).toBeNull();
+    expect(p.routine_name).toMatch(/^Corrida · /);
+  });
+
+  it('rota null zera os campos de rota; notas vazias viram null', () => {
+    const p = montarPayloadGps({ ...base, rota: null, qualidade: null, notas: ' ' });
+    expect(p.route_polyline).toBeNull();
+    expect(p.route_bbox).toBeNull();
+    expect(p.start_lat).toBeNull();
+    expect(p.start_lng).toBeNull();
+    expect(p.gps_quality).toBeNull();
+    expect(p.notes).toBeNull();
+  });
+
+  it('bike com nome "Bike · 12,40 km"', () => {
+    const p = montarPayloadGps({ ...base, tipo: 'bike', distanciaM: 12400 });
+    expect(p.routine_name).toBe('Bike · 12,40 km');
+  });
+
+  it('usa o dia local perto da meia-noite', () => {
+    const p = montarPayloadGps({ ...base, inicio: new Date(2026, 11, 19, 23, 50) });
+    expect(p.day).toBe('2026-12-19');
+    const q = montarPayloadGps({ ...base, inicio: new Date(2026, 11, 20, 0, 5) });
+    expect(q.day).toBe('2026-12-20');
+  });
+
+  it('tipo sem GPS lança cardio_origem_invalida', () => {
+    expect(() => montarPayloadGps({ ...base, tipo: 'esteira' })).toThrow('cardio_origem_invalida');
+  });
+
+  it('max_speed_mps null permanece null', () => {
+    expect(montarPayloadGps({ ...base, maxVelocidadeMps: null }).max_speed_mps).toBeNull();
+  });
+});
+
+describe('MSG_CARDIO (GPS)', () => {
+  it('tem as mensagens novas', () => {
+    expect(MSG_CARDIO.tempoMovimento).toBe('O tempo em movimento não combina com a duração total.');
+    expect(MSG_CARDIO.rota).toBe('Não foi possível ler o trajeto gravado. Tente salvar de novo.');
+    expect(MSG_CARDIO.parciais).toBe('As parciais por km vieram inválidas. Tente salvar de novo.');
   });
 });
