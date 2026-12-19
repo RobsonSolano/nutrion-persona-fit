@@ -498,7 +498,7 @@ Cobertura: CA-10 → T17 (textos do sistema na T10) · CA-11 → T18 (+ `gpsPron
 ---
 
 ### T13 — Lógica pura da sessão GPS: cronômetro, pausa, auto-pausa, processamento do lote e rota final
-**Onda:** 6 · **Visual:** não · **Depende de:** T11 · **Status:** pendente
+**Onda:** 6 · **Visual:** não · **Depende de:** T11 · **Status:** finalizado — conferência visual no Simulador no fim da fase
 **O quê:** O "cérebro" da gravação, puro e testável: estado da sessão (tempo total e em movimento por timestamps, pausa manual, auto-pausa opcional com segmento novo a cada retomada), o processamento de cada lote de leituras do GPS (filtra, acumula o trajeto, decide auto-pausa e diz quais pontos gravar), métricas ao vivo, congelamento para a recuperação e a rota final simplificada por Douglas-Peucker pronta para o banco.
 **Arquivos:** `src/lib/cardioSessao.ts`, `src/lib/cardioSessao.test.ts`, `src/lib/polyline.ts`, `src/lib/polyline.test.ts`
 **Da spec:**
@@ -540,7 +540,7 @@ Cobertura: CA-10 → T17 (textos do sistema na T10) · CA-11 → T18 (+ `gpsPron
 ---
 
 ### T14 — Rascunho local (SQLite) e fila de envio offline
-**Onda:** 6 · **Visual:** não · **Depende de:** T10, T11, T12 · **Status:** pendente
+**Onda:** 6 · **Visual:** não · **Depende de:** T10, T11, T12 · **Status:** finalizado — conferência visual no Simulador no fim da fase
 **O quê:** Guardar a atividade em andamento num banco SQLite do aparelho (rascunho + pontos, escrita em lote numa transação), enviar o cárdio GPS pela RPC com uma função que, sem rede, deixa o rascunho na fila, e uma fila que re-tenta ao abrir o app e ao voltar ao primeiro plano, sem duplicar (mesmo `client_id`).
 **Arquivos:** `src/services/cardioDraft.ts`, `src/lib/cardioFila.ts`, `src/lib/cardioFila.test.ts`, `src/hooks/useCardioEnvio.ts`, `src/services/cardio.ts`, `src/hooks/useCardio.ts`, `src/lib/queryKeys.ts`, `app/(tabs)/_layout.tsx`
 **Da spec:**
@@ -590,7 +590,7 @@ Cobertura: CA-10 → T17 (textos do sistema na T10) · CA-11 → T18 (+ `gpsPron
 ---
 
 ### T15 — Componentes de mapa (rota e ao vivo) e detalhe do cárdio com mapa
-**Onda:** 6 · **Visual:** não · **Depende de:** T10 · **Status:** pendente
+**Onda:** 6 · **Visual:** não · **Depende de:** T10 · **Status:** finalizado — conferência visual no Simulador no fim da fase
 **O quê:** Dois componentes com `react-native-maps` no tema escuro do app: o mapa de uma rota pronta (enquadrada, com início e fim) para o resumo e o detalhe, e o mapa ao vivo (segue a pessoa, desenha a linha por segmento, mostra a precisão enquanto procura GPS, botão de recentrar). O detalhe do cárdio (dono e professor) passa a mostrar a rota no mapa e o tempo em movimento.
 **Arquivos:** `src/components/cardio/MapaRota.tsx`, `src/components/cardio/MapaAoVivo.tsx`, `src/components/cardio/mapaEstilo.ts`, `src/components/cardio/CardioDetailView.tsx`
 **Da spec:**
