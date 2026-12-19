@@ -13,15 +13,15 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
+  defaultSkeleton,
   fetchCatalog,
-  isOnlyFood,
   withExternalNote,
   type PlanContext,
   type PlanInput,
   type PlanOut,
 } from './plan-generator.ts';
 import { computeGoals, type PlanGoals } from './planGoals.ts';
-import { buildSkeleton, skeletonModalities } from './planSkeleton.ts';
+import { skeletonModalities } from './planSkeleton.ts';
 import { catalogForSkeleton, repairPlan } from './planValidation.ts';
 import {
   avisoRestricaoDetectada,
@@ -62,12 +62,14 @@ export function fallbackGoals(
  *
  *  `context` é o que generatePlan já calculou antes de a IA falhar
  *  (esqueleto, catálogo filtrado, restrições): com ele, não monta o esqueleto
- *  nem busca o catálogo de novo. Sem ele (circuito aberto), faz tudo aqui. */
+ *  nem busca o catálogo de novo. Sem ele (circuito aberto), faz tudo aqui.
+ *  Só `skeleton` (ex.: alvo específico com circuito aberto) busca o catálogo
+ *  desse esqueleto. */
 export async function buildFallbackPlan(
   // deno-lint-ignore no-explicit-any
   supabase: SupabaseClient<any, 'public', any>,
   input: PlanInput,
-  context?: PlanContext,
+  context?: Partial<PlanContext>,
 ): Promise<PlanOut> {
   const goals = fallbackGoals(input);
 
@@ -79,7 +81,9 @@ export async function buildFallbackPlan(
     return aviso ? `${texto}\n\n${aviso}` : texto;
   };
 
-  if (isOnlyFood(input)) {
+  const skeleton =
+    context?.skeleton === undefined ? defaultSkeleton(input, restrictions) : context.skeleton;
+  if (!skeleton) {
     return {
       ...goals,
       routines: [],
@@ -89,18 +93,17 @@ export async function buildFallbackPlan(
     };
   }
 
-  const skeleton = context?.skeleton ?? buildSkeleton({ ...input, restrictions });
-  const catalog = context?.skeleton
-    ? context.catalog
-    : catalogForSkeleton(
-        await fetchCatalog(
-          supabase,
-          skeletonModalities(skeleton),
-          restrictions,
-          input.visible_owner_id ?? null,
-        ),
-        skeleton,
-      );
+  const catalog =
+    context?.catalog ??
+    catalogForSkeleton(
+      await fetchCatalog(
+        supabase,
+        skeletonModalities(skeleton),
+        restrictions,
+        input.visible_owner_id ?? null,
+      ),
+      skeleton,
+    );
   const routines = repairPlan([], skeleton, catalog).filter((r) => r.exercises.length > 0);
 
   const treinos =

@@ -1623,3 +1623,26 @@ feed (12:30) e 2 stories (12:35 "post novo no feed" e 19:00 dica, Brasília) a p
 - Semana 2 da fila precisa entrar antes de sáb 05/12.
 - Gravar os avisos do Instagram em `push_history` e unificar o envio de Gmail com o `coach-send-credentials`
   ficaram fora do escopo (achados do /simplify).
+
+## Gerar novo treino (2026-12-19)
+
+Spec `2026-12-18-gerar-novo-treino`, branch `feature/gerar-novo-treino`. Usuário comum gera pela aba Treinos
+um plano completo (arquiva os atuais) ou 1 rotina de alvo específico (12 alvos). Cota: free/trial/pro 1/dia,
+premium/elite 2/dia (`dailyAiQuota().workout`), feature `workout_generate`, conta `status = 'success'`
+(o plano reserva entregue também é success, com `error_code` `<motivo>_fallback`). Aluno e professor: 403.
+
+### Publicado em produção (19/12)
+- Migration `20261218120000_ai_usage_workout_generate` (dry-run mostrou só ela pendente).
+- Edge `generate-workout`. Falta só o OTA (notas já no `app.config.ts`).
+- As mudanças em `_shared` (esqueleto explícito em `generatePlan`/`buildFallbackPlan`) **não** foram
+  publicadas em `onboarding-plan`/`coach-generate-plan`: comportamento idêntico, sem pressa de redeploy.
+
+### Verificação
+- Simulador iOS 26.5 (dev client de 3/12, sem dependência nativa nova) com `comum@` e `aluno1@`: alvo Peito
+  (IA real, 6 exercícios, abre a rotina), aviso de limite no app, 429/403/400/422 direto na função, completo
+  com confirmação (arquivou 2, criou 3, "Por que esse plano" atualizado), excluir segurando, aluno sem botão.
+- `comum@` restaurada no fim (só "Cardio", sem logs, `plan_rationale` null).
+
+### Lições
+- No iOS os modais viram um elemento só de acessibilidade: no Maestro, tocar por coordenada.
+- Prettier sem config no repo troca aspas para duplas: rodar com `--single-quote` (ou não rodar).

@@ -366,6 +366,15 @@ export function isOnlyFood(input: PlanInput): boolean {
   return modalities.length === 0 && external.length === 0;
 }
 
+/** Esqueleto da semana pelo perfil, ou null para quem só cuida da
+ *  alimentação. Único lugar que decide isso (IA e plano reserva). */
+export function defaultSkeleton(
+  input: PlanInput,
+  restrictions: BodyRestrictions,
+): Skeleton | null {
+  return isOnlyFood(input) ? null : buildSkeleton({ ...input, restrictions });
+}
+
 /**
  * Carrega o catálogo já FILTRADO pelas restrições do usuário.
  *
@@ -780,12 +789,14 @@ export async function generatePlan(
   groqApiKey: string,
   model: string,
   input: PlanInput,
+  /** Esqueleto pronto (ex.: 1 rotina de alvo específico). Omitido = o
+   *  padrão do input (defaultSkeleton); null = plano só de alimentação. */
+  skeletonIn?: Skeleton | null,
 ): Promise<GeneratePlanResponse> {
-  const onlyFood = isOnlyFood(input);
   const restrictions = resolveBodyRestrictions(input);
-  const skeleton = onlyFood
-    ? null
-    : buildSkeleton({ ...input, restrictions });
+  const skeleton =
+    skeletonIn === undefined ? defaultSkeleton(input, restrictions) : skeletonIn;
+  const onlyFood = skeleton === null;
   const modalities = skeleton ? skeletonModalities(skeleton) : [];
 
   const [fullCatalog, references] = await Promise.all([

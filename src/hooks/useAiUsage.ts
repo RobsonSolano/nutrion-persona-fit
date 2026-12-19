@@ -9,7 +9,10 @@ import { dailyAiQuota, quotaState, type AiQuota } from '@/lib/aiQuota';
 import { useAuth } from './useAuth';
 import { useEntitlement } from './useEntitlement';
 
-function useDailyUsage(feature: AiFeature) {
+function useDailyUsage(
+  feature: AiFeature,
+  { successOnly = false, enabled = true }: { successOnly?: boolean; enabled?: boolean } = {},
+) {
   const { user } = useAuth();
   const userId = user?.id;
   const day = todayKey();
@@ -17,8 +20,8 @@ function useDailyUsage(feature: AiFeature) {
     queryKey: userId
       ? queryKeys.aiUsage(userId, feature, day)
       : ['ai-usage', 'none'],
-    queryFn: () => countTodayAiUsage(userId!, feature),
-    enabled: !!userId,
+    queryFn: () => countTodayAiUsage(userId!, feature, { successOnly }),
+    enabled: !!userId && enabled,
     staleTime: 5_000,
   });
 }
@@ -39,4 +42,12 @@ export function useDailyOnboardingUsage() {
   const q = useDailyUsage('onboarding_plan');
   const used = q.data ?? 0;
   return { ...q, used, ...quotaState(used, DAILY_ONBOARDING_LIMIT, true) };
+}
+
+/** GN-05: gerações de treino entregues hoje + limite do plano. `enabled`
+ *  false para quem não gera (aluno) — nem consulta. */
+export function useDailyWorkoutUsage(enabled: boolean) {
+  const q = useDailyUsage('workout_generate', { successOnly: true, enabled });
+  const used = q.data ?? 0;
+  return { ...q, used, ...useAiQuotaState('workout', used) };
 }
