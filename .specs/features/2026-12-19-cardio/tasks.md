@@ -144,7 +144,7 @@
 ---
 
 ### T04 — Camada de dados do cárdio: tipos, service, hooks, chaves de cache e exportação
-**Onda:** 2 · **Visual:** não · **Depende de:** T01, T02, T03 · **Status:** pendente
+**Onda:** 2 · **Visual:** não · **Depende de:** T01, T02, T03 · **Status:** finalizado
 **O quê:** Tipos TypeScript da tabela, service Supabase (gravar pela RPC, listar os meus, último, detalhe, excluir, listar do aluno para o professor), hooks TanStack Query com as invalidações certas (sequência, atividade semanal, sessões de hoje) e inclusão do cárdio na exportação de dados (LGPD).
 **Arquivos:** `src/types/database.ts`, `src/services/cardio.ts`, `src/hooks/useCardio.ts`, `src/lib/queryKeys.ts`, `src/services/dataExport.ts`
 **Da spec:**
@@ -178,7 +178,7 @@
 ---
 
 ### T05 — Componentes de exibição do cárdio (mini-rota, card e corpo do detalhe)
-**Onda:** 2 · **Visual:** não · **Depende de:** T02, T03 · **Status:** pendente
+**Onda:** 2 · **Visual:** não · **Depende de:** T02, T03 · **Status:** bloqueado — implementação não fechou na onda
 **O quê:** Componentes reutilizados pela aba Treino, pelo histórico, pelo detalhe e pela ficha do aluno: a mini-rota em SVG, o card de um cárdio (ícone ou mini-rota, modalidade, selo GPS/MANUAL, "km · tempo · kcal", quando foi) e o corpo do detalhe (números, parciais, rota e notas, com botão de excluir opcional).
 **Arquivos:** `src/components/cardio/types.ts`, `src/components/cardio/MiniRota.tsx`, `src/components/cardio/CardioActivityCard.tsx`, `src/components/cardio/CardioDetailView.tsx`
 **Da spec:**
