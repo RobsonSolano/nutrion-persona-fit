@@ -32,7 +32,7 @@
 ---
 
 ### T01 — Banco: tabela `cardio_activities`, RLS e RPC `log_cardio_activity`
-**Onda:** 1 · **Visual:** não · **Depende de:** — · **Status:** pendente
+**Onda:** 1 · **Visual:** não · **Depende de:** — · **Status:** finalizado
 **O quê:** Criar a tabela que guarda cada cárdio (1:1 com uma `workout_sessions`), as políticas de acesso (dono lê e grava os seus, professor do aluno só lê) e a RPC idempotente que grava a sessão de treino e o cárdio na mesma transação, validando os números no servidor.
 **Arquivos:** `supabase/migrations/20261219120000_cardio_activities.sql`
 **Da spec:**
@@ -76,7 +76,7 @@
 ---
 
 ### T02 — Lógica pura: modalidades, calorias, validação e payload do lançamento manual
-**Onda:** 1 · **Visual:** não · **Depende de:** — · **Status:** pendente
+**Onda:** 1 · **Visual:** não · **Depende de:** — · **Status:** finalizado
 **O quê:** Concentrar em `src/lib` (testável com vitest, sem React Native) tudo o que o formulário manual calcula: catálogo de modalidades, estimativa de calorias (ACSM e MET), leitura dos campos digitados, validação com as mesmas regras do servidor, montagem do payload da RPC (com `client_id` uuid) e a tradução dos códigos de erro do servidor para mensagens amigáveis.
 **Arquivos:** `src/lib/cardioActivity.ts`, `src/lib/cardioActivity.test.ts`, `src/lib/friendlyError.ts`, `src/lib/friendlyError.test.ts`
 **Da spec:**
@@ -114,7 +114,7 @@
 ---
 
 ### T03 — Lógica pura: formatação de exibição e rota (encoded polyline)
-**Onda:** 1 · **Visual:** não · **Depende de:** — · **Status:** pendente
+**Onda:** 1 · **Visual:** não · **Depende de:** — · **Status:** finalizado
 **O quê:** Funções puras de exibição do cárdio em pt-BR (distância, tempo, ritmo, velocidade, calorias, "quando foi", rótulo de dia) e de rota (decodificar/codificar encoded polyline, bbox e transformar a rota em caminho SVG), usadas pelos cards, pelo detalhe, pelo formulário e, na fase 2, pelo GPS.
 **Arquivos:** `src/lib/cardioFormat.ts`, `src/lib/cardioFormat.test.ts`, `src/lib/polyline.ts`, `src/lib/polyline.test.ts`
 **Da spec:**
