@@ -1,12 +1,12 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import {
   deleteCardio,
   fetchCardio,
   fetchLastCardio,
   listCardio,
   logCardioActivity,
+  type PayloadCardio,
 } from '@/services/cardio';
-import type { PayloadCardioManual } from '@/lib/cardioActivity';
 import type { CardioActivity } from '@/types/database';
 import { queryKeys, todayKey } from '@/lib/queryKeys';
 import { useAuth } from './useAuth';
@@ -49,26 +49,42 @@ export function useStudentCardio(studentId: string | undefined) {
   });
 }
 
-function useInvalidarCardio() {
+/** Invalida as listas que mostram cárdio. Usável fora de React (fila de envio). */
+export function invalidarCardio(qc: QueryClient, userId: string) {
+  void qc.invalidateQueries({ queryKey: queryKeys.cardioLast(userId) });
+  void qc.invalidateQueries({ queryKey: queryKeys.cardioList(userId) });
+  void qc.invalidateQueries({
+    queryKey: queryKeys.todaySessions(userId, todayKey()),
+  });
+  void qc.invalidateQueries({
+    queryKey: queryKeys.weeklyActivity(userId, todayKey()),
+  });
+}
+
+/** Invalida a contagem de cárdios pendentes de envio. */
+export function invalidarPendentesCardio(qc: QueryClient, userId: string) {
+  void qc.invalidateQueries({ queryKey: queryKeys.cardioPendentes(userId) });
+}
+
+/** Invalida as listas de cárdio e a contagem de pendentes (após enviar um cárdio). */
+export function invalidarCardioEPendentes(qc: QueryClient, userId: string) {
+  invalidarCardio(qc, userId);
+  invalidarPendentesCardio(qc, userId);
+}
+
+export function useInvalidarCardio() {
   const { user } = useAuth();
   const qc = useQueryClient();
   return () => {
     if (!user?.id) return;
-    void qc.invalidateQueries({ queryKey: queryKeys.cardioLast(user.id) });
-    void qc.invalidateQueries({ queryKey: queryKeys.cardioList(user.id) });
-    void qc.invalidateQueries({
-      queryKey: queryKeys.todaySessions(user.id, todayKey()),
-    });
-    void qc.invalidateQueries({
-      queryKey: queryKeys.weeklyActivity(user.id, todayKey()),
-    });
+    invalidarCardio(qc, user.id);
   };
 }
 
 export function useLogCardio() {
   const invalidar = useInvalidarCardio();
   return useMutation({
-    mutationFn: (payload: PayloadCardioManual) => logCardioActivity(payload),
+    mutationFn: (payload: PayloadCardio) => logCardioActivity(payload),
     onSuccess: invalidar,
   });
 }

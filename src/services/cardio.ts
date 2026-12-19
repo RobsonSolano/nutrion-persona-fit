@@ -1,6 +1,8 @@
 import { supabase } from './supabase';
-import type { PayloadCardioManual } from '@/lib/cardioActivity';
+import type { PayloadCardioGps, PayloadCardioManual } from '@/lib/cardioActivity';
 import type { CardioActivity } from '@/types/database';
+
+export type PayloadCardio = PayloadCardioManual | PayloadCardioGps;
 
 export type ResultadoLogCardio = {
   cardio_id: string;
@@ -13,7 +15,7 @@ export type ResultadoLogCardio = {
  * por `client_id`). O dono vem de `auth.uid()` no servidor.
  */
 export async function logCardioActivity(
-  payload: PayloadCardioManual,
+  payload: PayloadCardio,
 ): Promise<ResultadoLogCardio> {
   const { data, error } = await supabase.rpc('log_cardio_activity', {
     p: payload,
