@@ -10,6 +10,7 @@
 //
 // Funções que dependem do relógio recebem `agora` por parâmetro.
 
+import { MAX_CADENCIA_SPM, MAX_PASSOS, type CadenciaSalva } from '@/lib/cardioCadencia';
 import {
   formatDistanciaKm,
   quandoFoiIso,
@@ -46,6 +47,8 @@ export type Modalidade = {
   temRpm: boolean;
   /** Bikes mostram km/h em vez de ritmo (min/km). */
   usaKmh: boolean;
+  /** Passos/min (pedômetro) só em corrida e caminhada. */
+  temCadencia: boolean;
   /** MET do Compendium. */
   met: number;
   /** Velocidade média máxima aceita, em m/s. null = não aceita distância. */
@@ -53,14 +56,14 @@ export type Modalidade = {
 };
 
 export const CARDIO_MODALIDADES: readonly Modalidade[] = [
-  { tipo: 'corrida', rotulo: 'Corrida', gps: true, temDistancia: true, temRpm: false, usaKmh: false, met: 9.8, tetoVelocidadeMps: 8 },
-  { tipo: 'caminhada', rotulo: 'Caminhada', gps: true, temDistancia: true, temRpm: false, usaKmh: false, met: 3.5, tetoVelocidadeMps: 4 },
-  { tipo: 'bike', rotulo: 'Bike', gps: true, temDistancia: true, temRpm: false, usaKmh: true, met: 8.0, tetoVelocidadeMps: 25 },
-  { tipo: 'esteira', rotulo: 'Esteira', gps: false, temDistancia: true, temRpm: false, usaKmh: false, met: 9.0, tetoVelocidadeMps: 8 },
-  { tipo: 'bike_ergometrica', rotulo: 'Bike ergométrica', gps: false, temDistancia: true, temRpm: true, usaKmh: true, met: 6.8, tetoVelocidadeMps: 25 },
-  { tipo: 'eliptico', rotulo: 'Elíptico', gps: false, temDistancia: true, temRpm: false, usaKmh: false, met: 5.0, tetoVelocidadeMps: 8 },
-  { tipo: 'remo', rotulo: 'Remo ergômetro', gps: false, temDistancia: true, temRpm: false, usaKmh: false, met: 7.0, tetoVelocidadeMps: 7 },
-  { tipo: 'outro', rotulo: 'Outro', gps: false, temDistancia: false, temRpm: false, usaKmh: false, met: 5.0, tetoVelocidadeMps: null },
+  { tipo: 'corrida', rotulo: 'Corrida', gps: true, temDistancia: true, temRpm: false, usaKmh: false, temCadencia: true, met: 9.8, tetoVelocidadeMps: 8 },
+  { tipo: 'caminhada', rotulo: 'Caminhada', gps: true, temDistancia: true, temRpm: false, usaKmh: false, temCadencia: true, met: 3.5, tetoVelocidadeMps: 4 },
+  { tipo: 'bike', rotulo: 'Bike', gps: true, temDistancia: true, temRpm: false, usaKmh: true, temCadencia: false, met: 8.0, tetoVelocidadeMps: 25 },
+  { tipo: 'esteira', rotulo: 'Esteira', gps: false, temDistancia: true, temRpm: false, usaKmh: false, temCadencia: false, met: 9.0, tetoVelocidadeMps: 8 },
+  { tipo: 'bike_ergometrica', rotulo: 'Bike ergométrica', gps: false, temDistancia: true, temRpm: true, usaKmh: true, temCadencia: false, met: 6.8, tetoVelocidadeMps: 25 },
+  { tipo: 'eliptico', rotulo: 'Elíptico', gps: false, temDistancia: true, temRpm: false, usaKmh: false, temCadencia: false, met: 5.0, tetoVelocidadeMps: 8 },
+  { tipo: 'remo', rotulo: 'Remo ergômetro', gps: false, temDistancia: true, temRpm: false, usaKmh: false, temCadencia: false, met: 7.0, tetoVelocidadeMps: 7 },
+  { tipo: 'outro', rotulo: 'Outro', gps: false, temDistancia: false, temRpm: false, usaKmh: false, temCadencia: false, met: 5.0, tetoVelocidadeMps: null },
 ];
 
 /** Única consulta ao catálogo; tipo desconhecido (dado antigo/futuro) → undefined. */
@@ -345,6 +348,8 @@ export type PayloadCardioGps = Omit<PayloadCardioManual, 'source' | 'avg_rpm'> &
   start_lng: number | null;
   splits: CardioSplit[];
   gps_quality: { points: number; discarded: number; avg_accuracy_m: number | null } | null;
+  steps: number | null;
+  avg_cadence_spm: number | null;
 };
 
 /** Monta o `p` da RPC para uma gravação por GPS. Recebe números prontos. */
@@ -363,6 +368,7 @@ export function montarPayloadGps(i: {
   notas: string;
   devicePlatform: 'ios' | 'android';
   appVersion: string | null;
+  cadencia?: CadenciaSalva | null;
 }): PayloadCardioGps {
   const mod = acharModalidade(i.tipo);
   if (!mod || !mod.gps) throw new Error('cardio_origem_invalida');
@@ -371,6 +377,10 @@ export function montarPayloadGps(i: {
   const moving = Math.min(elapsed, Math.max(1, Math.round(i.movingS)));
   const dist = Math.round(i.distanciaM);
   const distanceM = Number.isFinite(dist) && dist >= 1 ? dist : null;
+
+  const cadencia = mod.temCadencia ? (i.cadencia ?? null) : null;
+  const passos = cadencia ? Math.round(cadencia.passos) : null;
+  const media = cadencia ? Math.round(cadencia.mediaSpm) : null;
 
   return {
     ...camposComuns(i),
@@ -392,6 +402,8 @@ export function montarPayloadGps(i: {
     start_lng: i.rota?.startLng ?? null,
     splits: i.splits,
     gps_quality: i.qualidade,
+    steps: passos !== null && passos >= 0 && passos <= MAX_PASSOS ? passos : null,
+    avg_cadence_spm: media !== null && media >= 1 && media <= MAX_CADENCIA_SPM ? media : null,
   };
 }
 

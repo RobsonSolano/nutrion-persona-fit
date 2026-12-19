@@ -52,6 +52,10 @@ describe('catálogo de modalidades', () => {
     expect(CARDIO_MODALIDADES.filter((m) => m.usaKmh).map((m) => m.tipo)).toEqual(['bike', 'bike_ergometrica']);
   });
 
+  it('temCadencia só em corrida e caminhada', () => {
+    expect(CARDIO_MODALIDADES.filter((m) => m.temCadencia).map((m) => m.tipo)).toEqual(['corrida', 'caminhada']);
+  });
+
   it('MET e tetos conforme a spec', () => {
     expect(modalidade('corrida').met).toBe(9.8);
     expect(modalidade('bike_ergometrica').met).toBe(6.8);
@@ -383,7 +387,31 @@ describe('montarPayloadGps', () => {
       start_lng: -46.65,
       splits: base.splits,
       gps_quality: base.qualidade,
+      steps: null,
+      avg_cadence_spm: null,
     });
+  });
+
+  it('cadência: arredonda, limita e zera fora da faixa ou sem temCadencia', () => {
+    const c = montarPayloadGps({ ...base, cadencia: { passos: 5120.4, mediaSpm: 168.4 } });
+    expect(c.steps).toBe(5120);
+    expect(c.avg_cadence_spm).toBe(168);
+    const fora = montarPayloadGps({ ...base, cadencia: { passos: 200001, mediaSpm: 301 } });
+    expect(fora.steps).toBeNull();
+    expect(fora.avg_cadence_spm).toBeNull();
+    const baixa = montarPayloadGps({ ...base, cadencia: { passos: -1, mediaSpm: 0.2 } });
+    expect(baixa.steps).toBeNull();
+    expect(baixa.avg_cadence_spm).toBeNull();
+    const naoNum = montarPayloadGps({ ...base, cadencia: { passos: NaN, mediaSpm: NaN } });
+    expect(naoNum.steps).toBeNull();
+    expect(naoNum.avg_cadence_spm).toBeNull();
+    const bike = montarPayloadGps({ ...base, tipo: 'bike', cadencia: { passos: 100, mediaSpm: 100 } });
+    expect(bike.steps).toBeNull();
+    expect(bike.avg_cadence_spm).toBeNull();
+    const nula = montarPayloadGps({ ...base, cadencia: null });
+    expect(nula.steps).toBeNull();
+    expect(nula.avg_cadence_spm).toBeNull();
+    expect(montarPayloadGps({ ...base, tipo: 'caminhada', cadencia: { passos: 10, mediaSpm: 100 } }).steps).toBe(10);
   });
 
   it('limita moving_s ao elapsed_s e ao mínimo 1', () => {
