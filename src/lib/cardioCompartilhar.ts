@@ -5,7 +5,7 @@ import type { CardioActivityType } from '@/lib/cardioActivity';
 import { rotuloModalidade } from '@/lib/cardioActivity';
 import { formatDistanciaKmValor, dois, valido } from '@/lib/cardioFormat';
 import { haversineM } from '@/lib/cardioGps';
-import type { Ponto } from '@/lib/polyline';
+import { decodePolyline, type Ponto } from '@/lib/polyline';
 
 export type FormatoCard = 'story' | 'feed';
 export type FundoCard = 'foto' | 'mapa';
@@ -81,6 +81,20 @@ export function esconderPontas(
   }
   resultado.push(pontoEm(fim));
   return { pontos: resultado, cortado: true };
+}
+
+/** Decodifica a polyline com tolerância a texto inválido e, se pedido, corta as pontas. */
+export function pontosDoCard(
+  polyline: string | null | undefined,
+  esconderInicioFim: boolean,
+): { pontos: Ponto[]; cortado: boolean } {
+  let pontos: Ponto[] = [];
+  try {
+    pontos = polyline ? decodePolyline(polyline) : [];
+  } catch {
+    pontos = [];
+  }
+  return esconderInicioFim ? esconderPontas(pontos) : { pontos, cortado: false };
 }
 
 /** 1712 → "00:28:32" (sempre HH:MM:SS). */

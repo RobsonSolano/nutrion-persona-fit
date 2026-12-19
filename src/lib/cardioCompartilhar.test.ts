@@ -10,13 +10,14 @@ import {
   medidasCard,
   numerosCard,
   opcoesCaptura,
+  pontosDoCard,
   projetarNoMapa,
   rotuloAcessivelCard,
   tituloCard,
   type CardioParaCompartilhar,
 } from './cardioCompartilhar';
 import { haversineM } from './cardioGps';
-import type { Ponto } from './polyline';
+import { encodePolyline, type Ponto } from './polyline';
 
 // Reta para o norte: 1 grau de latitude ≈ 111.195 m. Pontos a cada `passoM` metros.
 const M_POR_GRAU = (Math.PI / 180) * 6371000;
@@ -277,5 +278,18 @@ describe('opcoesCaptura', () => {
   });
   it('pixelRatio inválido cai em 1', () => {
     expect(opcoesCaptura('story', 0)).toMatchObject({ width: 1080, height: 1920 });
+  });
+});
+
+describe('pontosDoCard', () => {
+  it('sem polyline devolve vazio sem cortar', () => {
+    expect(pontosDoCard(null, true)).toEqual({ pontos: [], cortado: false });
+    expect(pontosDoCard('', false)).toEqual({ pontos: [], cortado: false });
+  });
+  it('sem corte devolve os pontos decodificados', () => {
+    const enc = encodePolyline([{ lat: -23.5, lng: -46.6 }, { lat: -23.51, lng: -46.61 }]);
+    const r = pontosDoCard(enc, false);
+    expect(r.cortado).toBe(false);
+    expect(r.pontos).toHaveLength(2);
   });
 });

@@ -89,6 +89,11 @@ export function bboxDe(pontos: Ponto[]): Bbox | null {
 
 const arred = (n: number) => Math.round(n * 10) / 10;
 
+/** Caminho SVG ("M x y L x y ...") de pontos já projetados, com 1 casa decimal. */
+export function pontosParaPathSvg(xy: { x: number; y: number }[]): string {
+  return xy.map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${arred(p.x)} ${arred(p.y)}`).join(' ');
+}
+
 /**
  * Caminho SVG ("M x y L x y ...") da rota dentro de largura x altura, com margem.
  * Projeção equiretangular local: a longitude é corrigida por cos(latitude média),
@@ -118,13 +123,12 @@ export function rotaParaPathSvg(
   const offX = margem + (livreX - dx * escala) / 2;
   const offY = margem + (livreY - dy * escala) / 2;
 
-  return pontos
-    .map((p, idx) => {
-      const x = arred(offX + (p.lng - box.minLng) * cos * escala);
-      const y = arred(offY + (box.maxLat - p.lat) * escala);
-      return `${idx === 0 ? 'M' : 'L'} ${x} ${y}`;
-    })
-    .join(' ');
+  return pontosParaPathSvg(
+    pontos.map((p) => ({
+      x: offX + (p.lng - box.minLng) * cos * escala,
+      y: offY + (box.maxLat - p.lat) * escala,
+    })),
+  );
 }
 
 /**

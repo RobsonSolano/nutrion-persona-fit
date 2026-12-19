@@ -28,7 +28,7 @@ import { iniciarRastreio, pararRastreio } from '@/services/cardioTracking';
 export type FaseGps = 'ocioso' | 'gravando' | 'pausado' | 'finalizado' | 'recuperacao';
 export type ResultadoHidratar = 'nenhum' | 'recuperacao' | 'finalizado';
 
-type OrigemSessao = 'execucao' | 'rascunho';
+export type OrigemSessao = 'execucao' | 'rascunho';
 
 type EventoUi = { tipo: 'autoPausou' | 'autoRetomou'; em: number };
 
