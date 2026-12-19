@@ -675,7 +675,7 @@ Cobertura: CA-10 → T17 (textos do sistema na T10) · CA-11 → T18 (+ `gpsPron
 ---
 
 ### T17 — Entrada do GPS: folha "Iniciar cárdio", tela de permissão e conflito com musculação
-**Onda:** 8 · **Visual:** não · **Depende de:** T16 · **Status:** pendente
+**Onda:** 8 · **Visual:** não · **Depende de:** T16 · **Status:** finalizado
 **O quê:** Ligar o modo GPS na folha "Iniciar cárdio" (corrida, caminhada e bike), decidir o que acontece ao tocar (já há cárdio GPS → volta para ele; treino de musculação ativo → avisa e não inicia; sem permissão → tela que explica antes do pedido do sistema; negou → "Lançar manualmente" ou "Abrir Ajustes") e, no sentido contrário, impedir iniciar musculação com um cárdio GPS em andamento.
 **Arquivos:** `src/components/cardio/StartCardioSheet.tsx`, `app/(tabs)/treino.tsx`, `src/lib/cardioInicio.ts`, `src/lib/cardioInicio.test.ts`, `src/services/cardioPermissao.ts`, `src/hooks/useIniciarCardioGps.ts`, `app/cardio/permissao.tsx`, `src/hooks/useStartWorkoutFlow.ts`
 **Da spec:**
@@ -716,7 +716,7 @@ Cobertura: CA-10 → T17 (textos do sistema na T10) · CA-11 → T18 (+ `gpsPron
 ---
 
 ### T18 — Tela ao vivo: aguardar GPS, gravar, pausar, auto-pausa e parar com toque longo
-**Onda:** 8 · **Visual:** não · **Depende de:** T13, T15, T16 · **Status:** pendente
+**Onda:** 8 · **Visual:** não · **Depende de:** T13, T15, T16 · **Status:** finalizado
 **O quê:** A tela `app/cardio/ativo.tsx`: primeiro "procurando GPS" com a precisão ao vivo e "Iniciar" liberado a ≤ 20 m (ou "Começar assim mesmo"); depois mapa seguindo a pessoa com a linha percorrida, tempo em movimento e total, distância, ritmo atual e médio (km/h na bike), kcal e parciais por km, com pausar/retomar, toggle de auto-pausa (desligado por padrão) e parar segurando o botão. Sair da tela não para a gravação.
 **Arquivos:** `app/cardio/ativo.tsx`, `src/components/cardio/BotaoSegurar.tsx`, `src/components/cardio/MetricasAoVivo.tsx`, `src/hooks/useAguardarGps.ts`
 **Da spec:**
@@ -750,7 +750,7 @@ Cobertura: CA-10 → T17 (textos do sistema na T10) · CA-11 → T18 (+ `gpsPron
 ---
 
 ### T19 — Resumo da atividade e envio: salvar como treino, fila offline e descartar
-**Onda:** 8 · **Visual:** não · **Depende de:** T12, T13, T14, T15, T16 · **Status:** pendente
+**Onda:** 8 · **Visual:** não · **Depende de:** T12, T13, T14, T15, T16 · **Status:** finalizado
 **O quê:** A tela `app/cardio/resumo.tsx` depois de parar: mapa da rota simplificada, números, parciais e qualidade do GPS; "Salvar como treino" monta o payload GPS (rota Douglas-Peucker + encoded polyline + bbox, sem pontos brutos) e envia pela RPC idempotente; sem rede, o cárdio fica na fila e o app avisa; "Descartar" apaga o rascunho depois de confirmar.
 **Arquivos:** `app/cardio/resumo.tsx`, `src/components/cardio/ParciaisBarras.tsx`
 **Da spec:**
