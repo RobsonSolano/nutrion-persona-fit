@@ -3,7 +3,7 @@ import { Activity } from 'lucide-react-native';
 import { Card } from '@/components/ui';
 import { colors } from '@/lib/theme';
 import { rotuloModalidade } from '@/lib/cardioActivity';
-import { quandoFoi, resumoCardio } from '@/lib/cardioFormat';
+import { quandoFoiIso, resumoCardio } from '@/lib/cardioFormat';
 import MiniRota from './MiniRota';
 import type { CardioExibivel } from './types';
 
@@ -18,10 +18,7 @@ export default function CardioActivityCard({ cardio, onPress, agora, testID }: P
   const gps = cardio.source === 'gps';
   const temRota = gps && !!cardio.route_polyline;
   const resumo = resumoCardio(cardio);
-  const inicio = new Date(cardio.started_at);
-  const quando = Number.isNaN(inicio.getTime())
-    ? ''
-    : quandoFoi(inicio, agora ?? new Date());
+  const quando = quandoFoiIso(cardio.started_at, agora ?? new Date());
 
   const conteudo = (
     <Card padding="md">

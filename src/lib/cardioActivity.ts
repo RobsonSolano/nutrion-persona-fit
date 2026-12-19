@@ -10,7 +10,13 @@
 //
 // Funções que dependem do relógio recebem `agora` por parâmetro.
 
-import { formatDistanciaKm, valido, virgula } from '@/lib/cardioFormat';
+import {
+  formatDistanciaKm,
+  quandoFoiIso,
+  resumoCardio,
+  valido,
+  virgula,
+} from '@/lib/cardioFormat';
 import { formatDuracao } from '@/lib/cardioMetrics';
 import { diaLocalIso } from '@/lib/diaLocal';
 
@@ -68,6 +74,20 @@ export function modalidade(tipo: CardioActivityType): Modalidade {
 /** Rótulo para exibição; chave desconhecida (dado antigo/futuro) vira "Cárdio". */
 export function rotuloModalidade(tipo: string): string {
   return acharModalidade(tipo)?.rotulo ?? 'Cárdio';
+}
+
+/** "Último: Corrida · 6,50 km · Hoje · 07:30" ou "Nenhum cárdio registrado". */
+export function subtituloUltimoCardio(
+  c: { activity_type: string; distance_m: number | null; started_at: string } | null | undefined,
+  agora: Date,
+): string {
+  if (!c) return 'Nenhum cárdio registrado';
+  const partes = [
+    rotuloModalidade(c.activity_type),
+    resumoCardio({ distance_m: c.distance_m }),
+    quandoFoiIso(c.started_at, agora),
+  ].filter(Boolean);
+  return `Último: ${partes.join(' · ')}`;
 }
 
 // ---------------------------------------------------------------- limites

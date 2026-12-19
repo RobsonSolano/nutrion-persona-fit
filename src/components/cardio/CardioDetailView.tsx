@@ -5,6 +5,7 @@ import { colors } from '@/lib/theme';
 import { modalidade, rotuloModalidade } from '@/lib/cardioActivity';
 import {
   formatDistanciaKm,
+  formatHora,
   formatRitmo,
   formatSplit,
   formatTempo,
@@ -21,12 +22,11 @@ type Props = {
 };
 
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
-const dois = (n: number) => String(n).padStart(2, '0');
 
 function dataHora(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
-  return `${d.getDate()} ${MESES[d.getMonth()]} ${d.getFullYear()} · ${dois(d.getHours())}:${dois(d.getMinutes())}`;
+  return `${d.getDate()} ${MESES[d.getMonth()]} ${d.getFullYear()} · ${formatHora(d)}`;
 }
 
 function Numero({ rotulo, valor, nota }: { rotulo: string; valor: string; nota?: string }) {

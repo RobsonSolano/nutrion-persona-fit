@@ -23,7 +23,10 @@ const MS_DIA = 86_400_000;
 export const valido = (n: number | null | undefined): n is number =>
   typeof n === 'number' && Number.isFinite(n);
 
-const dois = (n: number) => String(n).padStart(2, '0');
+export const dois = (n: number) => String(n).padStart(2, '0');
+
+/** Hora local como "HH:MM". */
+export const formatHora = (d: Date) => `${dois(d.getHours())}:${dois(d.getMinutes())}`;
 export const virgula = (n: number, casas: number) => n.toFixed(casas).replace('.', ',');
 
 /** 6500 → "6,50 km". */
@@ -98,7 +101,7 @@ function diffDias(a: Date, b: Date): number {
 
 /** "Hoje · 07:30", "Ontem · 18:10", "Seg · 07:30" (até 6 dias), "12 dez", "12 dez 2025". */
 export function quandoFoi(inicio: Date, agora: Date): string {
-  const hora = `${dois(inicio.getHours())}:${dois(inicio.getMinutes())}`;
+  const hora = formatHora(inicio);
   const dias = diffDias(agora, inicio);
   if (dias === 0) return `Hoje · ${hora}`;
   if (dias === 1) return `Ontem · ${hora}`;
@@ -107,6 +110,12 @@ export function quandoFoi(inicio: Date, agora: Date): string {
   return inicio.getFullYear() === agora.getFullYear()
     ? data
     : `${data} ${inicio.getFullYear()}`;
+}
+
+/** Como `quandoFoi`, a partir de um ISO; data inválida → "". */
+export function quandoFoiIso(iso: string, agora: Date): string {
+  const inicio = new Date(iso);
+  return Number.isNaN(inicio.getTime()) ? '' : quandoFoi(inicio, agora);
 }
 
 function partesIso(iso: string): { a: number; m: number; d: number } {
