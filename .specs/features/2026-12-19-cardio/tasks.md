@@ -987,7 +987,7 @@ Cobertura: CA-20 → T21 (dependências e foto), T22 (corte de 200 m, números, 
 ---
 
 ### T24 — Pedômetro e cadência ao vivo na tela da atividade
-**Onda:** 11 · **Visual:** não · **Depende de:** T21, T23 · **Status:** pendente
+**Onda:** 11 · **Visual:** não · **Depende de:** T21, T23 · **Status:** finalizado
 **O quê:** Ligar o pedômetro do `expo-sensors` à gravação GPS: ao iniciar corrida ou caminhada, pedir a permissão (Android "Atividade física"; iOS o diálogo de Movimento); enquanto a atividade está em andamento e o app em primeiro plano, contar os passos; na tela ao vivo, mostrar "passos/min" na grade de métricas. Negou ou sem sensor → a célula não aparece. Bike nunca mostra cadência.
 **Arquivos:** `src/services/cardioPedometro.ts`, `src/stores/useCadenciaStore.ts`, `app/cardio/ativo.tsx`, `src/components/cardio/MetricasAoVivo.tsx`
 **Da spec:**
@@ -1024,7 +1024,7 @@ Cobertura: CA-20 → T21 (dependências e foto), T22 (corte de 200 m, números, 
 ---
 
 ### T25 — Arte do card de compartilhar (Foto e Mapa, Story e Feed) e store de entrada
-**Onda:** 11 · **Visual:** não · **Depende de:** T21, T22 · **Status:** pendente
+**Onda:** 11 · **Visual:** não · **Depende de:** T21, T22 · **Status:** finalizado
 **O quê:** O card visual que vira a imagem: fundo Foto (asset embutido, ampliado no Story) ou Mapa (snapshot real do mapa com a rota verde por cima; se o snapshot falhar, a rota em SVG sobre fundo escuro), logo do Persona Fit no canto superior esquerdo, nome da atividade em caixa alta, 3 números grandes com rótulos pequenos numa faixa escurecida/desfocada embaixo, e no modo Foto a rota em traço branco fino no canto inferior direito. Mais o store mínimo que leva os dados do resumo/detalhe até a tela de compartilhar.
 **Arquivos:** `src/components/cardio/compartilhar/CardCompartilhar.tsx`, `src/components/cardio/compartilhar/MapaSnapshot.tsx`, `src/components/cardio/compartilhar/RotaCard.tsx`, `src/stores/useCompartilharCardioStore.ts`
 **Da spec:**
