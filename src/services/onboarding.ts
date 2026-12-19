@@ -179,19 +179,44 @@ export async function saveOnboardingResult(params: {
 
   // 1.5) Arquiva rotinas existentes do usuário antes de criar as novas.
   // Senão, refazer onboarding empilha rotinas antigas (musculação) com as
-  // novas (calistenia/crossfit/etc), poluindo a lista. is_archived=true
-  // preserva o histórico (sessions antigas continuam funcionando) mas tira
-  // da listagem ativa.
-  const { error: archiveErr } = await supabase
+  // novas (calistenia/crossfit/etc), poluindo a lista.
+  await archiveActiveRoutines(userId);
+
+  // 2) Rotinas sugeridas (+ exercícios prescritos)
+  const createdRoutines = await insertPlanRoutines(userId, plan.routines);
+
+  return { profile: profile as Profile, routines: createdRoutines };
+}
+
+/**
+ * Arquiva as rotinas ativas do usuário. is_archived=true preserva o histórico
+ * (sessões antigas continuam funcionando) mas tira da listagem ativa.
+ */
+export async function archiveActiveRoutines(
+  userId: string,
+  /** Rotinas que ficam ativas (as recém-criadas, quando arquiva depois). */
+  keepIds: string[] = [],
+): Promise<void> {
+  let query = supabase
     .from('workout_routines')
     .update({ is_archived: true })
     .eq('user_id', userId)
     .eq('is_archived', false);
-  if (archiveErr) throw archiveErr;
+  if (keepIds.length > 0) query = query.not('id', 'in', `(${keepIds.join(',')})`);
+  const { error } = await query;
+  if (error) throw error;
+}
 
-  // 2) Rotinas — precisa resolver group_slug → group_id
+/**
+ * Grava as rotinas de um plano gerado pela IA (onboarding ou "Gerar novo
+ * treino") com os exercícios prescritos. Resolve group_slug → group_id.
+ */
+export async function insertPlanRoutines(
+  userId: string,
+  routines: PlanRoutine[],
+): Promise<WorkoutRoutine[]> {
   const slugs = Array.from(
-    new Set(plan.routines.map((r) => r.group_slug).filter((s): s is string => !!s)),
+    new Set(routines.map((r) => r.group_slug).filter((s): s is string => !!s)),
   );
   const groupIdBySlug = new Map<string, string>();
   if (slugs.length > 0) {
@@ -205,8 +230,8 @@ export async function saveOnboardingResult(params: {
     }
   }
 
-  const createdRoutines = await Promise.all(
-    plan.routines.map(async (r) => {
+  return Promise.all(
+    routines.map(async (r) => {
       const { data: routine, error: rErr } = await supabase
         .from('workout_routines')
         .insert({
@@ -242,7 +267,7 @@ export async function saveOnboardingResult(params: {
             distance_min_m: null,
             distance_max_m: null,
             cadence_rpm: null,
-            // O plano gerado no onboarding não prescreve série conjunta — o
+            // O plano gerado pela IA não prescreve série conjunta — o
             // professor monta o bi-set depois, no editor.
             pair_key: null,
             pair_role: null,
@@ -257,8 +282,6 @@ export async function saveOnboardingResult(params: {
       return routine as WorkoutRoutine;
     }),
   );
-
-  return { profile: profile as Profile, routines: createdRoutines };
 }
 
 export type ResetOnboardingMode = 'merge' | 'discard';

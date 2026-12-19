@@ -3,13 +3,13 @@ import { dailyAiQuota, quotaState } from './aiQuota';
 
 describe('aiQuota (cliente)', () => {
   it.each([
-    ['free', 10, 8],
-    ['pro', 10, 8],
-    ['premium', 20, 15],
-    ['elite', 20, 15],
-    [undefined, 10, 8],
-  ] as const)('PREM-03 own_tier %s: chat %i, sanity %i', (own_tier, chat, sanity) => {
-    expect(dailyAiQuota(own_tier)).toEqual({ chat, sanity });
+    ['free', 10, 8, 1],
+    ['pro', 10, 8, 1],
+    ['premium', 20, 15, 2],
+    ['elite', 20, 15, 2],
+    [undefined, 10, 8, 1],
+  ] as const)('PREM-03 GN05 own_tier %s: chat %i, sanity %i, treino %i', (own_tier, chat, sanity, workout) => {
+    expect(dailyAiQuota(own_tier)).toEqual({ chat, sanity, workout });
   });
 
   it('PREM-03 aluno que herda do professor fica na cota base', () => {
@@ -17,6 +17,7 @@ describe('aiQuota (cliente)', () => {
     expect(dailyAiQuota('free')).toEqual({
       chat: 10,
       sanity: 8,
+      workout: 1,
     });
   });
 
@@ -44,7 +45,7 @@ describe('aiQuota (cliente)', () => {
     // Caminho em variável: o tsc não analisa supabase/ (imports .ts do Deno); o vitest resolve.
     const serverPath = '../../supabase/functions/_shared/aiQuota.ts';
     const { dailyAiQuota: serverQuota } = (await import(/* @vite-ignore */ serverPath)) as {
-      dailyAiQuota: (e: { own_tier?: string | null }) => { chat: number; sanity: number };
+      dailyAiQuota: (e: { own_tier?: string | null }) => { chat: number; sanity: number; workout: number };
     };
     for (const own_tier of ['free', 'pro', 'premium', 'elite', undefined, null, 'x']) {
       expect(dailyAiQuota(own_tier)).toEqual(

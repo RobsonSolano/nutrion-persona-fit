@@ -484,3 +484,106 @@ export function buildSkeleton(input: SkeletonInput): Skeleton {
     beginner: input.practices_sport === false,
   };
 }
+
+// ---------------------------------------------------------------------------
+// Alvo específico ("Gerar novo treino" → 1 rotina focada). ESPELHA
+// src/lib/workoutTargets.ts (o teste planTarget.test.ts confere).
+
+export const WORKOUT_TARGETS = [
+  'peito',
+  'costas',
+  'pernas',
+  'gluteo',
+  'ombros',
+  'bracos',
+  'core',
+  'full_body',
+  'corrida',
+  'aerobico',
+  'casa',
+  'hiit',
+] as const;
+
+export type WorkoutTarget = (typeof WORKOUT_TARGETS)[number];
+
+export function isWorkoutTarget(v: unknown): v is WorkoutTarget {
+  return typeof v === 'string' && (WORKOUT_TARGETS as readonly string[]).includes(v);
+}
+
+/** Alvos que não existem sem perna: recusados com restrição de membro inferior. */
+const PRECISA_PERNA = new Set<WorkoutTarget>(['pernas', 'gluteo', 'corrida']);
+
+/**
+ * Esqueleto de 1 rotina focada no alvo. Mesmas regras do plano completo:
+ * cárdio de finalização para quem quer perder gordura (alvos de força), foco
+ * de glúteo para mulher, troca de perna por superiores com restrição.
+ * Devolve null quando o alvo é impossível com a restrição declarada.
+ */
+export function buildTargetSkeleton(
+  target: WorkoutTarget,
+  input: SkeletonInput,
+): Skeleton | null {
+  const block = input.restrictions.blockLowerLimbs;
+  if (block && PRECISA_PERNA.has(target)) return null;
+
+  return {
+    slots: [targetSlot(target, input)],
+    external: [],
+    complementary: false,
+    noGym: target === 'casa',
+    beginner: input.practices_sport === false,
+  };
+}
+
+function targetSlot(target: WorkoutTarget, input: SkeletonInput): RoutineSlot {
+  const block = input.restrictions.blockLowerLimbs;
+  const requireCardio = QUER_PERDER_GORDURA.has(input.goal_type as GoalType);
+  const forca = (
+    name: string,
+    group_slug: GroupSlug | null,
+    required: Partial<Record<GroupSlug, number>>,
+    allowed: GroupSlug[],
+    focus: RoutineSlot['focus'] = {},
+  ) => slot('musculacao', name, group_slug, required, allowed, { focus, requireCardio });
+
+  switch (target) {
+    case 'peito':
+      return forca('Peito', 'chest', { chest: 4, triceps: 1 }, ['chest', 'triceps', 'core']);
+    case 'costas':
+      return forca('Costas', 'back', { back: 4, biceps: 1 }, ['back', 'biceps', 'core']);
+    case 'pernas':
+      return forca(
+        'Pernas',
+        'legs',
+        { legs: 4 },
+        ['legs', 'core'],
+        input.sex === 'f' ? { quadriceps: 2, gluteo: 2 } : { quadriceps: 2, posterior: 1 },
+      );
+    case 'gluteo':
+      return forca('Glúteo', 'legs', { legs: 4 }, ['legs', 'core'], { gluteo: 3 });
+    case 'ombros':
+      return forca('Ombros', 'shoulders', { shoulders: 4 }, ['shoulders', 'triceps', 'core']);
+    case 'bracos':
+      return forca('Braços', 'biceps', { biceps: 2, triceps: 2 }, ['biceps', 'triceps', 'core']);
+    case 'core':
+      return {
+        ...forca('Abdômen e Core', 'core', { core: 4 }, ['core']),
+        minExercises: 4,
+        maxExercises: 6,
+      };
+    case 'full_body':
+      return muscSlots(1, input.sex, block, requireCardio)[0];
+    case 'corrida':
+      return { ...corridaSlots(1)[0], name: 'Corrida ao ar livre' };
+    case 'aerobico':
+      return slot('musculacao', 'Aeróbico', 'cardio', { cardio: 2 }, ['cardio'], {
+        cardioIsMain: true,
+        minExercises: 2,
+        maxExercises: 3,
+      });
+    case 'casa':
+      return { ...calisteniaSlots(1, block)[0], name: 'Treino em casa' };
+    case 'hiit':
+      return { ...crossfitSlots(1)[0], name: 'HIIT / Funcional' };
+  }
+}
