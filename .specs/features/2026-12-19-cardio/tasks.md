@@ -1069,7 +1069,7 @@ Cobertura: CA-20 → T21 (dependências e foto), T22 (corte de 200 m, números, 
 ---
 
 ### T26 — Tela "Compartilhar": prévia, opções, captura em 1080 px e envio pelo sistema
-**Onda:** 12 · **Visual:** não · **Depende de:** T21, T22, T25 · **Status:** pendente
+**Onda:** 12 · **Visual:** não · **Depende de:** T21, T22, T25 · **Status:** finalizado
 **O quê:** A tela `app/cardio/compartilhar.tsx` com a prévia do card, os chips de fundo (Foto/Mapa) e de formato (Story 9:16/Feed 4:5), o switch "Esconder início e fim" ligado por padrão e o botão "Compartilhar". O botão captura o card em PNG de 1080×1920 ou 1080×1350 no aparelho, com o card renderizado na resolução real e só reduzido na tela, e abre o menu de compartilhamento do sistema. Os botões de entrada ("Compartilhar imagem" no resumo e no detalhe) são da T27.
 **Arquivos:** `app/cardio/compartilhar.tsx`, `src/services/cardioCompartilhar.ts`
 **Da spec:**
@@ -1114,7 +1114,7 @@ Cobertura: CA-20 → T21 (dependências e foto), T22 (corte de 200 m, números, 
 ---
 
 ### T27 — Resumo e detalhe: cadência média e botões "Compartilhar imagem"
-**Onda:** 12 · **Visual:** não · **Depende de:** T22, T23, T24, T25 · **Status:** pendente
+**Onda:** 12 · **Visual:** não · **Depende de:** T22, T23, T24, T25 · **Status:** finalizado
 **O quê:** No resumo pós-atividade: calcular a cadência média (iOS pelo total de passos da janela; Android pelos passos contados quando a cobertura foi de pelo menos 80%), mostrar "passos/min" e enviá-la no payload, sem perder a cadência se a pessoa salvar antes de o cálculo terminar. Incluir o botão "Compartilhar imagem" que abre a tela de compartilhar com os números da atividade. No detalhe do cárdio (dono e professor), mostrar "Cadência média" quando houver; para o dono, botão "Compartilhar imagem" antes de "Excluir cárdio".
 **Arquivos:** `app/cardio/resumo.tsx`, `src/lib/cardioResumo.ts`, `src/lib/cardioResumo.test.ts`, `src/components/cardio/CardioDetailView.tsx`, `src/components/cardio/CardioDetalheScreen.tsx`, `src/components/cardio/types.ts`, `app/cardio/[id].tsx`
 **Da spec:**
