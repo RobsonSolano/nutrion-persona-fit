@@ -2,6 +2,7 @@
 
 - **Spec de origem:** `.specs/features/2026-12-19-cardio/spec.md`
 - **Escopo deste plano:** Fase 1 — Cárdio manual (CA-01 a CA-05). Fases 2 (GPS) e 3 (compartilhar e cadência) ficam para outro plano.
+- **Fase 2 (GPS, CA-10 a CA-16):** planejada na seção "Fase 2 — GPS" no fim deste arquivo (T10 a T20, ondas 5 a 9).
 - **Data:** 2026-12-19
 - **Branch:** `feature/cardio`
 - **Pesquisa técnica:** `.specs/research/cardio-gps.md` (seções 1, 4.6, 6.2, 6.3 e 9 "Fase 1")
@@ -314,3 +315,511 @@
 **Notas:**
 - Só `treino.tsx` muda. Não altere o botão "Iniciar cárdio" nem a folha da T06 além do necessário para encaixar a seção.
 - Não use paywall nem cota: o cárdio é gratuito para todos.
+
+---
+---
+
+# Fase 2 — GPS (build nativo novo)
+
+- **Spec de origem:** `.specs/features/2026-12-19-cardio/spec.md`, seção "Fase 2 — GPS (build nativo novo)"
+- **Escopo deste plano:** CA-10 a CA-16 (permissão, aguardar GPS, gravação com tela bloqueada e rascunho local, tela ao vivo, cálculo, resumo e envio com fila offline, conflito com musculação). A Fase 3 (compartilhar e cadência, CA-20 e CA-21) **não** entra.
+- **Data:** 2026-12-19
+- **Branch:** `feature/cardio`
+- **Pesquisa técnica:** `.specs/research/cardio-gps.md` (seções 2, 3, 4, 6.1, 8 e 9 "Fase 2")
+- **Referência visual:** `.specs/features/2026-12-19-cardio/assets/cardio-poc-celular.html` (telas "Permissão", "Ao vivo", "Resumo", "Recuperação") e `assets/poc-cardio.html` (mesmas telas + simulação; a rota real do Ibirapuera está na linha 220, `const ROTA_POLY = "..."`).
+
+## Ondas da Fase 2
+
+| Onda | Tarefas |
+|---|---|
+| 5 | T10 — Base nativa: dependências, `app.config.ts` e versão 1.6.0 · T11 — Lógica pura do trajeto GPS (filtro, distância, parciais, ritmo) + fixture do Ibirapuera · T12 — Banco e contrato: RPC aceita os campos de GPS, payload GPS e mensagens de erro |
+| 6 | T13 — Lógica pura da sessão GPS (cronômetro, pausa, auto-pausa, lote, rota final) · T14 — Rascunho local (SQLite) e fila de envio offline · T15 — Componentes de mapa e detalhe do cárdio com mapa |
+| 7 | T16 — Motor de gravação: task de localização, rastreio e store |
+| 8 | T17 — Entrada do GPS: folha, permissão e conflito com musculação · T18 — Tela ao vivo (aguardar GPS, gravar, pausar, auto-pausa, parar segurando) · T19 — Resumo da atividade e envio (salvar, fila, descartar) |
+| 9 | T20 — Recuperação do rascunho ao reabrir e cárdio em andamento na aba Treino |
+
+Cobertura: CA-10 → T17 (textos do sistema na T10) · CA-11 → T18 (+ `gpsPronto` da T11) · CA-12 → T10, T14, T16, T20 · CA-13 → T13, T15, T18 · CA-14 → T11, T13, T12 · CA-15 → T19, T14, T12 · CA-16 → T17.
+
+## Regras que valem para todas as tarefas da Fase 2
+
+- App Expo SDK 54 / RN 0.81.5 New Architecture, dev client (`expo-dev-client`) + EAS. **Não roda na web**: nada de Playwright nem servidor web. Todas as tarefas têm Visual = não; o teste de tela é feito depois pelo chat principal no Simulador iOS com Maestro e um build nativo novo (rota simulada pelo Simulador: Features → Location → City Run, ou `xcrun simctl location`). Mantenha os textos de tela exatamente como estão aqui (o Maestro procura por texto) e coloque os `testID` citados.
+- **Dependências nativas só na T10** (`npx expo install`). Nenhuma outra tarefa instala pacote. **Ninguém** roda `expo prebuild`, `pod install`, `expo run:*`, `eas build` nem `eas update`: o chat principal faz. As pastas `ios/` e `android/` são geradas e estão no `.gitignore`: não edite.
+- Suíte: `npx vitest run` (só pega `src/lib/**/*.test.ts`; não importe `react-native`, `expo-*` nem Supabase em `src/lib`). Qualidade: `npx tsc --noEmit` e `npx eslint <arquivos da tarefa>`.
+- Supabase remoto e único (produção): escreva a migration idempotente em `supabase/migrations/`, mas **nunca** rode `supabase db push`, deploy, nem altere dados.
+- Tudo em pt-BR com acentuação (textos de tela, comentários, mensagens). Commits em Conventional Commits pt-BR com scope `cardio` (ex.: `feat(cardio): ...`).
+- Gratuito para todos os planos: **não** usar `useEntitlement`, `needsUpgrade`, paywall nem cota.
+- Localização **só "durante o uso"**: só `requestForegroundPermissionsAsync`; **nunca** `requestBackgroundPermissionsAsync`, nunca `ACCESS_BACKGROUND_LOCATION`. O rastreio só pode **iniciar com o app em primeiro plano** (Android 14+ lança `ForegroundServiceStartNotAllowedException` se iniciar em segundo plano).
+- GPS só em corrida, caminhada e bike (`modalidade(tipo).gps === true` em `src/lib/cardioActivity.ts`). Bike mostra km/h (`usaKmh`).
+- Auto-pausa **desligada** por padrão (toggle na tela). Parar é por **toque longo**. Cadência e compartilhar são da Fase 3: não implementar.
+- Toda falha mostrada ao usuário passa por `alert.showError(err)` (`useAlert` de `src/components/GlobalAlertProvider.tsx`); nunca montar alerta com `err.message`.
+- Rotas novas desta fase: `/cardio/permissao?tipo=<chave>` (T17), `/cardio/ativo` e `/cardio/ativo?tipo=<chave>` (T18), `/cardio/resumo` (T19). Use `as Href` ao navegar (typedRoutes).
+
+### Contratos entre tarefas (resumo; cada tarefa repete o que usa)
+
+- **T11 `src/lib/cardioGps.ts`:** `PontoGps = { ts: number; lat: number; lng: number; acc: number; alt: number | null; speed: number | null; segment: number }` (ts em epoch ms); `Trajeto` (serializável em JSON); `trajetoVazio()`, `acumularPontos(t, pontos, tipo)`, `avaliarPonto(...)`, `haversineM`, `gpsPronto(acc)`, `ritmoAtualSegKm`, `velocidadeAtualMps`, `ritmoMedioSegKm`, `qualidadeGps`, `segmentosParaDesenho`.
+- **T12:** `PayloadCardioGps`, `PayloadCardio = PayloadCardioManual | PayloadCardioGps`, `montarPayloadGps(...)` em `src/lib/cardioActivity.ts`; RPC `log_cardio_activity` passa a gravar `moving_s`, rota, bbox, início, parciais e qualidade.
+- **T13 `src/lib/cardioSessao.ts`:** `LeituraGps = { ts; lat; lng; acc; alt; speed }` (sem segmento), `SessaoGps` (serializável), `iniciarSessao`, `pausar`, `retomar`, `alternarAutoPausa`, `processarLote`, `finalizar`, `congelarParaRecuperacao`, `tempoTotalMs`, `tempoMovimentoMs`, `metricasAoVivo`, `finalizarRota`; `simplificarRota` em `src/lib/polyline.ts`.
+- **T14 `src/services/cardioDraft.ts`:** tabelas SQLite `cardio_draft` / `cardio_draft_points`, status `'aberto' | 'finalizado' | 'pendente_envio'`, estado opaco (`unknown` em JSON); `src/hooks/useCardioEnvio.ts`: `processarFilaCardio(userId)` (função de módulo com trava única), `useEnviarCardioGps()`, `useCardioFila()` (só no `app/(tabs)/_layout.tsx`), `useCardioPendentes()`.
+- **T16:** `CARDIO_TASK = 'cardio-location'` e helpers em `src/services/cardioTracking.ts`; store `useCardioGpsStore` em `src/stores/useCardioGpsStore.ts` (API na T16), com fase `'recuperacao'` para rascunho aberto de execução anterior (congelado; o `receberLote` num processo novo nunca segue gravando).
+- **T20:** `decidirRecuperacao` por "processo novo + rascunho aberto + `ultimoVivoEm` velho (> 45 s)", nunca por "rastreio ativo".
+
+---
+
+### T10 — Base nativa: dependências de GPS, mapa e SQLite, `app.config.ts` e versão 1.6.0
+**Onda:** 5 · **Visual:** não · **Depende de:** — · **Status:** pendente
+**O quê:** Instalar os módulos nativos da Fase 2 e configurar o app para gravar localização com a tela bloqueada pedindo só "durante o uso" (foreground service tipo `location` no Android, `UIBackgroundModes: location` no iOS), com a chave do Google Maps (Android) vinda de variável de ambiente e `version` 1.6.0 (runtime novo).
+**Arquivos:** `package.json`, `package-lock.json`, `app.config.ts`
+**Da spec:**
+- Decisões: "Localização só "durante o uso" (nunca "sempre"); a gravação continua com a tela bloqueada via foreground service (Android) e `UIBackgroundModes: location` (iOS)."
+- CA-12: "Continua gravando com a tela bloqueada e o app em segundo plano (notificação persistente no Android). Pontos vão para um rascunho local (SQLite)."
+- Pendências manuais do dev: "Chave do Google Maps (Android) restrita por pacote e SHA-1, em variável do EAS." "Bump de `version` (runtime novo: módulos nativos). Build de loja; não sai por OTA."
+- Pesquisa: versões do SDK 54 na seção "2.1 Versões para o SDK 54"; config do `expo-location` na seção "2.4 Configuração recomendada"; mapa na seção "3.3 Chave do Google Maps (Android)"; impacto em build na seção "8. Impacto em build e configuração".
+**Ler antes:**
+- `app.config.ts` inteiro: array `plugins` (padrão de plugin com opções e comentário em pt-BR), `android` (sem `config` hoje), `ios.infoPlist` (já tem `CFBundleDevelopmentRegion: 'pt-BR'`), `version: '1.5.0'` e o comentário do `runtimeVersion: { policy: 'appVersion' }`.
+- `.specs/research/cardio-gps.md` seções 2.1, 2.3 (armadilhas), 2.4, 3.3 e 8.
+- `package.json` (dependências atuais; não há `expo-location`, `expo-task-manager`, `react-native-maps`, `expo-sqlite`).
+**Pronto quando:**
+- `npx expo install expo-location expo-task-manager react-native-maps expo-sqlite` rodado: o `package.json` fica com as versões do SDK 54 (esperado: `expo-location ~19.0.8`, `expo-task-manager ~14.0.9`, `react-native-maps 1.20.1`, `expo-sqlite ~16.0.10`) e o `package-lock.json` atualizado. Nenhum outro pacote entra (nada de `expo-sensors`, `react-native-view-shot`, `expo-sharing`, NetInfo: são da Fase 3 ou não foram pedidos).
+- `app.config.ts`:
+  - `version: '1.6.0'` (comentário: módulos nativos novos, runtime novo; o binário 1.5.0 não recebe este JS por OTA).
+  - Plugin `['expo-location', { ... }]` com exatamente:
+    - `locationWhenInUsePermission: 'O Persona Fit usa sua localização para desenhar o trajeto e medir distância e ritmo das suas corridas, caminhadas e pedaladas enquanto você registra a atividade.'` (vira o `NSLocationWhenInUseUsageDescription`);
+    - `locationAlwaysAndWhenInUsePermission: 'O Persona Fit usa sua localização apenas durante uma atividade que você iniciou, inclusive com a tela bloqueada, para registrar o trajeto.'`;
+    - `locationAlwaysPermission: 'O Persona Fit usa sua localização apenas durante uma atividade que você iniciou.'`;
+    - `isIosBackgroundLocationEnabled: true`, `isAndroidBackgroundLocationEnabled: false`, `isAndroidForegroundServiceEnabled: true`;
+    - comentário explicando que nunca pedimos "sempre" e que as strings de "always" existem só porque a Apple pode cobrá-las (ITMS-90683).
+  - `android.blockedPermissions: ['android.permission.ACCESS_BACKGROUND_LOCATION']` (defesa: nenhuma lib traz a permissão por tabela).
+  - `android.config.googleMaps.apiKey` lido de `process.env.GOOGLE_MAPS_ANDROID_KEY`, incluído **só quando a variável existir** (sem chave o build passa; o mapa do Android fica em branco até o dev configurar a variável no EAS). Nunca escrever chave no repositório.
+  - iOS usa Apple Maps (sem chave). Nada de `ios.config.googleMapsApiKey`.
+  - Se `node_modules/expo-task-manager/app.plugin.js` ou `node_modules/expo-sqlite/app.plugin.js` existirem, **não** é preciso registrá-los para este uso (confira e registre a conclusão no commit). `releaseNotes` do `extra` fica como está.
+- `npx expo config --type public` roda sem erro e mostra `version: '1.6.0'` e o plugin. `npx expo config --type introspect` (não grava arquivos) mostra `UIBackgroundModes` contendo `location`, `NSLocationWhenInUseUsageDescription` em pt-BR, e no Android `FOREGROUND_SERVICE_LOCATION` presente e `ACCESS_BACKGROUND_LOCATION` ausente. Se o `introspect` falhar por motivo alheio (ex.: credencial), registre a saída e confira pelo `public`.
+- `npx tsc --noEmit` limpo e `npx vitest run` verde.
+**Verificar:** `npx expo install --check` (sem aviso para os 4 pacotes), `npx expo config --type public`, `npx expo config --type introspect | grep -n -i "UIBackgroundModes\|location\|FOREGROUND_SERVICE"`, `npx tsc --noEmit`, `npx vitest run`.
+**Notas:**
+- Não rode `expo prebuild`, `pod install` nem build: o chat principal gera o dev client novo depois.
+- `react-native-maps 1.20.1` roda no Fabric pela camada de interop (pesquisa 3.2). Se o `expo install` sugerir outra versão, aceite a do SDK 54 e anote; subir de versão é decisão do chat principal depois do teste no Simulador.
+- O `expo-location` já declara o serviço com `android:foregroundServiceType="location"` no manifesto dele; o plugin com `isAndroidForegroundServiceEnabled` adiciona `FOREGROUND_SERVICE` e `FOREGROUND_SERVICE_LOCATION`.
+- Em Expo Go nada disso funciona (o app já não usa Expo Go para build): não precisa de guarda.
+
+---
+
+### T11 — Lógica pura do trajeto GPS: filtro, haversine, distância, parciais e ritmo atual (+ fixture do Ibirapuera)
+**Onda:** 5 · **Visual:** não · **Depende de:** — · **Status:** pendente
+**O quê:** Funções puras (sem I/O, testadas com vitest) que decidem se um ponto de GPS entra, somam a distância só com movimento real, interpolam as parciais por km, calculam ritmo atual e médio e a qualidade do GPS, mais uma fixture com a rota real do Ibirapuera (~5,08 km) e um gerador determinístico de pontos simulados para os testes desta tarefa e da T13.
+**Arquivos:** `src/lib/cardioGps.ts`, `src/lib/cardioGps.test.ts`, `src/lib/cardioGps.fixture.ts`
+**Da spec:**
+- CA-14: "Filtro: precisão > 25 m descartada, salto/velocidade impossível por modalidade, jitter parado." "Distância por haversine, parciais por km interpoladas, auto-pausa (quando ligada) após ~8 s parado." "Lógica pura em `src/lib/` com testes (casos da simulação real do Ibirapuera da POC servem de fixture)."
+- CA-11: "Mostra "procurando GPS" até a precisão chegar a ≤ 20 m; dá para "começar assim mesmo"."
+- CA-13: "Tempo em movimento e total, distância, ritmo atual e médio (km/h na bike), [...] kcal e parciais por km."
+- Pesquisa seção "4.1 Filtro de ruído", "4.2 Distância", "4.4 Ritmo, velocidade e splits".
+**Ler antes:**
+- `.specs/research/cardio-gps.md` seções 4.1 a 4.4.
+- `.specs/features/2026-12-19-cardio/assets/poc-cardio.html`: linha 220 (`const ROTA_POLY = "..."`, a rota real), linhas 242-246 (`haversine` com R = 6371008.8), linha 325 (`gauss`, Box-Muller), linhas 356-358 (modelo de ruído: precisão 3–8 m nas boas e 26–46 m nas ~6% ruins; deriva lenta por eixo `n = 0.96·n + gauss()·min(acc, 8)·0.07`; deslocamento extra `gauss()·acc` só nas ruins), linhas 322-397 (`SEMAFOROS = [1065, 3536]`, `TETO_MPS`, função `passo`: filtro de precisão, de tempo, de velocidade e de jitter com âncora `Math.max(3, (ancora.acc + acc) / 4)`, splits interpolados entre âncora e ponto; `ritmoAtual` com janela de 30 s) e linhas 986-1012 (`TS_GPS`, esboço de `aceitarPonto`).
+- `src/lib/polyline.ts` (tipo `Ponto = { lat; lng }` e `decodePolyline`: use para decodificar a fixture).
+- `src/lib/cardioActivity.ts` (`CardioActivityType`, `modalidade(tipo).tetoVelocidadeMps`: corrida 8, caminhada 4, bike 25 m/s).
+- `src/lib/cardioFormat.ts` (tipo `CardioSplit = { km; duration_s; elevation_delta_m? }`).
+- `src/lib/workoutTimer.test.ts` e `src/lib/polyline.test.ts` (estilo de teste, nomes em pt-BR).
+**Pronto quando:**
+- `src/lib/cardioGps.fixture.ts` exporta:
+  - `ROTA_IBIRAPUERA`: a string da linha 220 do POC copiada **como literal** (mantendo os `\\` do original, que no JS viram uma barra). Conferência: `decodePolyline(ROTA_IBIRAPUERA)` tem **240 pontos**, começa e termina em `(-23.58025, -46.66101)` e mede **5078 m ± 1** por haversine.
+  - `gerarLeiturasSimuladas({ velocidadeMps, intervaloS = 2, ruidoM = 8, fracaoRuins = 0.06, paradas = [], semente = 1, inicioTs = 0, maxLeituras })` → `Array<{ ts; lat; lng; acc; alt: null; speed: number | null }>` ao longo da rota, com PRNG próprio com semente (ex.: mulberry32; nada de `Math.random`; `gauss` por Box-Muller sobre esse PRNG) e paradas `{ emM, duracaoS }` (velocidade zero, leituras continuam chegando). Termina ao fim da rota ou ao chegar a `maxLeituras` (obrigatório parar por ele quando `velocidadeMps = 0`). Determinístico: mesma semente, mesmas leituras.
+  - **Modelo de ruído obrigatório = o do POC (linhas 356-358)**, não ruído independente por leitura: cada leitura sorteia se é ruim (`fracaoRuins`); `acc` = 3 a 8 m nas boas e 26 a 46 m nas ruins; deriva lenta por eixo, com estado que passa de uma leitura para a outra: `nx = 0.96·nx + gauss()·min(acc, ruidoM)·0.07` e o mesmo para `ny` (o `ruidoM` é a **escala da deriva**, o teto do `acc` na fórmula; padrão 8 como no POC); deslocamento da leitura em metros = `(nx, ny)` mais `gauss()·acc` em cada eixo **só nas ruins**; converte para graus com `lat += ey / 110540`, `lng += ex / (111320·cos(lat))`. Motivo: com ruído independente de ~4 m por leitura a diferença entre duas leituras passa do limiar de jitter `max(3, (acc_a + acc_p) / 4)` ≈ 3 m quase sempre, e os testes "60 leituras paradas somam < 10 m" e "distância ±3% de 5078 m" ficam impossíveis.
+- `src/lib/cardioGps.ts` exporta:
+  - `type PontoGps = { ts: number; lat: number; lng: number; acc: number; alt: number | null; speed: number | null; segment: number }`.
+  - `PRECISAO_MAX_M = 25`, `PRECISAO_PRONTO_M = 20`, `gpsPronto(acc: number | null | undefined): boolean` (≤ 20 m).
+  - `haversineM(a: { lat; lng }, b: { lat; lng }): number` (R = 6.371.008,8 m).
+  - `tetoGpsMps(tipo)` = `modalidade(tipo).tetoVelocidadeMps ?? 25`.
+  - `avaliarPonto(ultimoAceito: PontoGps | null, ancora: PontoGps | null, p: PontoGps, tipo)` → `{ aceito: false; motivo: 'precisao' | 'tempo' | 'velocidade' } | { aceito: true; somaM: number; novaAncora: boolean }`, nesta ordem: precisão > 25 m → `precisao`; `p.ts <= ultimoAceito.ts` → `tempo`; mesmo segmento do último aceito e `dist/dt` acima do teto → `velocidade` (entre segmentos diferentes **não** checa velocidade: o buraco de uma pausa ou queda do app não é salto); segmento diferente da âncora → aceito, `somaM = 0`, vira nova âncora; senão jitter: soma a distância até a âncora só se `d > max(3, (ancora.acc + p.acc) / 4)` (e aí vira nova âncora).
+  - `type Trajeto` serializável em JSON (sem `Map`, `Date` ou classe): `distanciaM`, `tempoAtivoS` (soma de `dt` entre aceitos consecutivos **do mesmo segmento**), `splits: CardioSplit[]`, `ultimoAceito`, `ancora`, `ancoraTempoAtivoS`, `maxVelocidadeMps`, `recebidos`, `descartados`, `somaPrecisao`, `aceitos`, `historico: Array<{ t: number; d: number }>` (tempo ativo e distância, limitado aos últimos ~120 s para o estado não crescer).
+  - `trajetoVazio(): Trajeto` e `acumularPontos(t: Trajeto, pontos: PontoGps[], tipo): { trajeto: Trajeto; aceitos: PontoGps[] }` (não muta a entrada). Parciais: ao cruzar cada múltiplo de 1000 m, interpola o tempo ativo do cruzamento entre a âncora anterior e o ponto (como `passo` do POC) e grava `{ km, duration_s }` (inteiro, segundos daquele km). `maxVelocidadeMps` usa `speed` do aparelho quando ≥ 0 e ≤ teto (senão ignora).
+  - `ritmoAtualSegKm(t, janelaS = 30): number | null` (null com menos de 5 s ou 5 m na janela), `velocidadeAtualMps(t, janelaS = 10): number | null`, `ritmoMedioSegKm(movingS, distanceM): number | null`.
+  - `qualidadeGps(t): { points: number; discarded: number; avg_accuracy_m: number | null }` (nomes do comentário da coluna `gps_quality`).
+  - `segmentosParaDesenho(pontos: PontoGps[]): Ponto[][]` (um array por segmento, na ordem; segmentos com menos de 2 pontos ficam de fora).
+- Testes (`cardioGps.test.ts`), com números conferidos:
+  - fixture: 240 pontos, 5078 m ± 1, início = fim;
+  - cada motivo de descarte (precisão 26 m, timestamp repetido, salto de 200 m em 2 s em caminhada) e a regra "segmento novo não checa velocidade";
+  - jitter: as 60 leituras de `gerarLeiturasSimuladas({ velocidadeMps: 0, fracaoRuins: 0, maxLeituras: 60 })` (pessoa parada, deriva padrão do POC) somam menos de 10 m no trajeto;
+  - corrida simulada a 3,05 m/s com paradas em 1065 m e 3536 m de 45 s: distância dentro de ±3% de 5078 m, 5 parciais, descartados > 0, `avg_accuracy_m` ≤ 8;
+  - parciais: duração de cada km coerente com a velocidade (≈ 328 s a 3,05 m/s, ± 10%);
+  - `ritmoAtualSegKm` ≈ 328 s/km no meio da corrida; `segmentosParaDesenho` separa segmentos;
+  - `JSON.parse(JSON.stringify(trajeto))` equivale ao original.
+**Verificar:** `npx vitest run src/lib/cardioGps.test.ts`, `npx tsc --noEmit`, `npx eslint src/lib/cardioGps.ts src/lib/cardioGps.test.ts src/lib/cardioGps.fixture.ts`.
+**Notas:**
+- Nada de `react-native`, `expo-location` nem Supabase aqui (vitest roda em node). O conversor `LocationObject → leitura` fica no store (T16).
+- `cardioGps.fixture.ts` não termina em `.test.ts`, então o vitest não o executa; a T13 também vai importá-lo.
+- O `Trajeto` vai para o SQLite como JSON (T14/T16) a cada lote: mantenha-o pequeno (histórico limitado; nada de guardar todos os pontos nele).
+- Elevação/ganho de subida fica fora (vai `null`).
+
+---
+
+### T12 — Banco e contrato de gravação GPS: RPC aceita os campos de GPS, payload GPS e mensagens de erro
+**Onda:** 5 · **Visual:** não · **Depende de:** — · **Status:** pendente
+**O quê:** Hoje a RPC `log_cardio_activity` ignora tudo que é de GPS (grava `moving_s = elapsed_s` e nenhuma rota). Esta tarefa substitui a função por uma versão que valida e grava tempo em movimento, rota (encoded polyline), bbox, ponto de início, parciais, qualidade do GPS e velocidade máxima, calcula ritmo e velocidade médios pelo tempo em movimento, e cria no app o tipo e o montador do payload GPS, com as mensagens amigáveis dos novos códigos de erro.
+**Arquivos:** `supabase/migrations/20261219130000_cardio_gps.sql`, `src/lib/cardioActivity.ts`, `src/lib/cardioActivity.test.ts`, `src/lib/friendlyError.ts`, `src/lib/friendlyError.test.ts`
+**Da spec:**
+- CA-14: "No fim: simplificação Douglas-Peucker + encoded polyline + bbox. Pontos brutos e imagem de mapa **não** vão ao banco."
+- CA-15: "Salvar usa a mesma RPC idempotente (`source = 'gps'`); sem rede, fica na fila e envia depois."
+- CA-01: "**GPS** (só corrida, caminhada e bike)".
+- CA-05: "RLS: dono lê e grava os seus; o professor do aluno só lê." (não muda)
+**Ler antes:**
+- `supabase/migrations/20261219120000_cardio_activities.sql` inteiro: a tabela já tem todas as colunas de GPS (`moving_s`, `max_speed_mps numeric(6,3)`, `elevation_gain_m`, `route_polyline text`, `route_bbox jsonb`, `start_lat`, `start_lng`, `splits jsonb`, `gps_quality jsonb`); a seção 3 é a função a substituir (leitura tolerante de cada campo com `begin ... exception`, códigos `raise exception '<código>' using errcode = '22023'`, advisory lock por `client_id`, idempotência, `grant`/`revoke` no fim).
+- `src/lib/cardioActivity.ts`: `PayloadCardioManual` (linha ~277), `nomeDoLancamento` (privada, linha ~295), `montarPayloadManual`, `MSG_CARDIO` (linha ~217), `diaLocalIso`.
+- `src/lib/friendlyError.ts` linhas 26-27 (`parseError`: hoje `const raw = err instanceof Error ? err.message : String(err)`), linhas 86-99 (lista `cardio` de `[código, mensagem]` com título "Confira os números"), linhas 148-158 (bloco "Sem conexão") e `src/lib/friendlyError.test.ts`.
+- `src/services/cardio.ts` linha 21 (`if (error) throw error;`: o `error` do supabase-js é um **objeto simples** `PostgrestError` `{ message, details, hint, code }`, não uma instância de `Error`).
+- `src/lib/cardioActivity.test.ts` (como os testes do payload manual são montados, datas locais com `new Date(2026, 11, 19, 7, 30)`).
+- `src/lib/polyline.ts` (tipo `Bbox = { minLat; minLng; maxLat; maxLng }`) e `src/lib/cardioFormat.ts` (`CardioSplit`).
+**Pronto quando:**
+- Migration `20261219130000_cardio_gps.sql` (timestamp maior que o da Fase 1), idempotente, com cabeçalho em pt-BR explicando que substitui a função criada em `20261219120000` para aceitar os campos de GPS. Só `create or replace function public.log_cardio_activity(p jsonb)` + `comment on function` + `revoke`/`grant` iguais aos atuais. Tabela e RLS não mudam.
+- Comportamento do manual **idêntico** ao de hoje (payload manual sem campos de GPS produz exatamente as mesmas linhas). Acréscimos, validados antes de qualquer insert:
+  - `source = 'gps'` com `activity_type` fora de `corrida`, `caminhada`, `bike` → `cardio_origem_invalida`.
+  - `moving_s` (opcional): se vier, precisa ser número > 0 e ≤ `elapsed_s` → senão `cardio_tempo_movimento_invalido`. Ausente → `moving_s = elapsed_s` (como hoje).
+  - `route_polyline`, `route_bbox`, `start_lat`, `start_lng`: só aceitos com `source = 'gps'` (no manual → `cardio_rota_invalida`); `route_polyline` texto com até 200.000 caracteres; `route_bbox` objeto jsonb com `minLat`, `minLng`, `maxLat`, `maxLng` numéricos dentro de −90..90 / −180..180; `start_lat`/`start_lng` nas mesmas faixas. Violação → `cardio_rota_invalida`.
+  - `splits` (opcional): array jsonb com até 1.000 itens, cada um objeto com `km` e `duration_s` numéricos > 0 → senão `cardio_parciais_invalidas`.
+  - `gps_quality` (opcional): gravado se for objeto jsonb; outro tipo vira `null` (não recusa).
+  - `max_speed_mps` (opcional): número entre 0 e 100 é gravado; fora disso vira `null` (não recusa). `elevation_gain_m` (opcional): inteiro 0..20000, senão `null`.
+  - Com distância > 0: `avg_speed_mps = distance_m / moving_s` e `avg_pace_s_km = round(moving_s / (distance_m / 1000.0))` (pelo tempo em movimento; no manual dá o mesmo de hoje porque `moving_s = elapsed_s`). O teto de velocidade continua checado com `distance_m / elapsed_s` (como hoje).
+  - O insert em `cardio_activities` passa a incluir `moving_s`, `max_speed_mps`, `elevation_gain_m`, `route_polyline`, `route_bbox`, `start_lat`, `start_lng`, `splits`, `gps_quality`. `workout_sessions` continua igual (`duration_min` pelo `elapsed_s`).
+- `src/lib/cardioActivity.ts`:
+  - Exporta `nomeDoLancamento` (sem mudar o comportamento).
+  - `type PayloadCardioGps` = os campos de `PayloadCardioManual` com `source: 'gps'`, `avg_rpm: null`, mais `moving_s: number`, `max_speed_mps: number | null`, `elevation_gain_m: number | null`, `route_polyline: string | null`, `route_bbox: Bbox | null`, `start_lat: number | null`, `start_lng: number | null`, `splits: CardioSplit[]`, `gps_quality: { points: number; discarded: number; avg_accuracy_m: number | null } | null`. E `type PayloadCardio = PayloadCardioManual | PayloadCardioGps`.
+  - `montarPayloadGps(i: { clientId; tipo; inicio: Date; elapsedS; movingS; distanciaM; maxVelocidadeMps: number | null; calorias: number | null; rota: { polyline: string; bbox: Bbox; startLat: number; startLng: number } | null; splits: CardioSplit[]; qualidade: {...} | null; notas: string; devicePlatform: 'ios' | 'android'; appVersion: string | null }): PayloadCardioGps`: `elapsed_s` inteiro ≥ 1; `moving_s` inteiro entre 1 e `elapsed_s`; `distance_m` inteiro ou `null` quando < 1; `calories_source = 'estimated'` quando há calorias, senão `null`; `day = diaLocalIso(inicio)`; `started_at = inicio.toISOString()`; `routine_name = nomeDoLancamento(...)` (ex.: "Corrida · 5,08 km"); `max_speed_mps` com 3 casas; tipo sem GPS lança `Error('cardio_origem_invalida')`.
+  - `MSG_CARDIO` ganha `tempoMovimento: 'O tempo em movimento não combina com a duração total.'`, `rota: 'Não foi possível ler o trajeto gravado. Tente salvar de novo.'`, `parciais: 'As parciais por km vieram inválidas. Tente salvar de novo.'`.
+- `src/lib/friendlyError.ts`:
+  - `parseError` passa a ler `.message` de objetos simples: `Error` → `err.message`; objeto não nulo com `message` do tipo string → essa `message`; resto → `String(err)` (como hoje). Sem isso os códigos `cardio_*` do servidor (os da Fase 1 e os 3 novos) chegam ao `showError` como `'[object Object]'` e caem na mensagem genérica.
+  - A lista `cardio` reconhece `cardio_tempo_movimento_invalido`, `cardio_rota_invalida` e `cardio_parciais_invalidas` (título "Confira os números", mensagens acima).
+- Testes: payload GPS completo (campos e arredondamentos), `moving_s` limitado ao `elapsed_s`, distância 0 → `null`, rota `null`, `routine_name` "Corrida · 5,08 km" e "Bike · 12,40 km", `day` local perto da meia-noite, tipo "esteira" lança erro; os 3 códigos novos no `friendlyError`; `parseError` com o formato exato do supabase-js: `{ message: 'cardio_rota_invalida', details: null, hint: null, code: '22023' }` → título "Confira os números" e a mensagem de `MSG_CARDIO.rota`; um código da Fase 1 no mesmo formato de objeto também; `{ message: 'TypeError: Network request failed', details: 'TypeError: Network request failed', hint: '', code: '' }` → título "Sem conexão"; objeto sem `message` e `null` continuam caindo no caminho antigo sem lançar; os testes antigos continuam verdes.
+**Verificar:** revise o SQL de ponta a ponta (rodar duas vezes não quebra; nenhuma instrução destrutiva; o caminho manual não mudou: compare com a função da Fase 1). `npx vitest run src/lib/cardioActivity.test.ts src/lib/friendlyError.test.ts`, `npx tsc --noEmit`, `npx eslint src/lib/cardioActivity.ts src/lib/cardioActivity.test.ts src/lib/friendlyError.ts src/lib/friendlyError.test.ts`. Não aplicar a migration.
+**Notas:**
+- Mantenha a grafia exata dos códigos: o app os procura com `lower.includes(...)`.
+- A migration da Fase 1 pode ainda não estar em produção: o dev aplica as duas em ordem. Não junte as duas.
+- O `client_id` do GPS é gerado uma vez por atividade (no início da gravação) e guardado no rascunho: reenvios pela fila reaproveitam e a RPC não duplica.
+- Não importe nada de `cardioGps.ts` (T11 roda em paralelo): o montador recebe números prontos.
+
+---
+
+### T13 — Lógica pura da sessão GPS: cronômetro, pausa, auto-pausa, processamento do lote e rota final
+**Onda:** 6 · **Visual:** não · **Depende de:** T11 · **Status:** pendente
+**O quê:** O "cérebro" da gravação, puro e testável: estado da sessão (tempo total e em movimento por timestamps, pausa manual, auto-pausa opcional com segmento novo a cada retomada), o processamento de cada lote de leituras do GPS (filtra, acumula o trajeto, decide auto-pausa e diz quais pontos gravar), métricas ao vivo, congelamento para a recuperação e a rota final simplificada por Douglas-Peucker pronta para o banco.
+**Arquivos:** `src/lib/cardioSessao.ts`, `src/lib/cardioSessao.test.ts`, `src/lib/polyline.ts`, `src/lib/polyline.test.ts`
+**Da spec:**
+- CA-13: "Tempo em movimento e total, distância, ritmo atual e médio (km/h na bike), cadência (CA-21), kcal e parciais por km." "Pausar/retomar; **parar com toque longo**; botão para ligar/desligar a auto-pausa (padrão desligada)."
+- CA-14: "auto-pausa (quando ligada) após ~8 s parado." "No fim: simplificação Douglas-Peucker + encoded polyline + bbox. Pontos brutos e imagem de mapa **não** vão ao banco."
+- CA-12: "QUANDO o app é fechado ou morto no meio, ENTÃO ao reabrir oferece continuar, salvar ou descartar."
+- Pesquisa "4.3 Tempo, pausa e auto-pausa" e "4.5 Simplificação da rota para salvar".
+**Ler antes:**
+- `src/lib/cardioGps.ts` e `src/lib/cardioGps.fixture.ts` (T11: `PontoGps`, `Trajeto`, `trajetoVazio`, `acumularPontos`, `haversineM`, `ritmoAtualSegKm`, `velocidadeAtualMps`, `ritmoMedioSegKm`, `qualidadeGps`, `ROTA_IBIRAPUERA`, `gerarLeiturasSimuladas`).
+- `src/lib/workoutTimer.ts` (modelo `accumulatedMs + runningSince` com `now` por parâmetro, `pause`/`resume` idempotentes, `freezeForPending` usando `lastSeenAt`) e `src/lib/workoutTimer.test.ts`.
+- `src/lib/polyline.ts` (`Ponto`, `encodePolyline`, `bboxDe`) e `src/lib/polyline.test.ts`.
+- `src/lib/cardioActivity.ts` (`estimarCalorias({ tipo, elapsedS, distanceM, pesoKg })`, `modalidade(tipo).usaKmh`).
+- `.specs/features/2026-12-19-cardio/assets/poc-cardio.html` linhas 266-279 (`simplifica`: Douglas-Peucker iterativo em metros com `x = lng·111320·cos(lat0)`, `y = lat·110540`) e 282-292 (`rotaFinal` com tolerância 4 m).
+- `.specs/research/cardio-gps.md` seções 4.3 e 4.5.
+**Pronto quando:**
+- `src/lib/polyline.ts` ganha `simplificarRota(pontos: Ponto[], toleranciaM: number): Ponto[]` (Douglas-Peucker iterativo, mantém primeiro e último, < 3 pontos volta cópia). Teste: a rota do Ibirapuera (240 pontos) com 4 m fica com menos pontos, mesmo início e fim, e distância total dentro de 1% da original.
+- `src/lib/cardioSessao.ts` exporta:
+  - `type LeituraGps = { ts: number; lat: number; lng: number; acc: number; alt: number | null; speed: number | null }`.
+  - `type SessaoGps` (serializável em JSON): `tipo`, `iniciadoEm`, `finalizadoEm: number | null`, `movimentoAcumuladoMs`, `movimentoDesde: number | null` (null = parado), `pausa: 'manual' | 'auto' | null`, `segmento`, `autoPausaLigada`, `autoPausa: { abaixoDesde: number | null; acimaDesde: number | null }`, `janela: LeituraGps[]` (últimos ~10 s), `ultimaLeitura: LeituraGps | null`, `ultimoVivoEm`, `trajeto: Trajeto`.
+  - `iniciarSessao(tipo, agora, autoPausaLigada = false)`; `tempoTotalMs(s, agora)` = `(finalizadoEm ?? agora) − iniciadoEm`; `tempoMovimentoMs(s, agora)` = acumulado + trecho atual.
+  - `pausar(s, agora)` (pausa manual; idempotente), `retomar(s, agora)` (sai de pausa manual ou automática, `segmento + 1`), `alternarAutoPausa(s, ligada, agora)` (desligar estando em auto-pausa retoma na hora com segmento novo).
+  - `processarLote(s, leituras: LeituraGps[], agora) → { sessao; gravar: PontoGps[]; evento: 'autoPausou' | 'autoRetomou' | null }`: ordena por `ts`; toda leitura atualiza `ultimaLeitura`, `ultimoVivoEm` e a janela; em pausa manual nada vai ao trajeto; com auto-pausa ligada, velocidade suavizada da janela (distância entre a leitura mais antiga e a atual, só leituras com precisão ≤ 25 m, dividida pelo tempo) abaixo do limiar por ≥ 8 s → auto-pausa (pontos seguintes não vão ao trajeto), acima do limiar por ≥ 3 s → retoma com segmento novo; limiares: caminhada 0,6 m/s, corrida 1,0 m/s, bike 1,5 m/s. Leituras que vão ao trajeto ganham `segment = s.segmento` e passam por `acumularPontos`; `gravar` = os aceitos. Finalizada → ignora o lote.
+  - `finalizar(s, agora)` (congela tempos; `finalizadoEm = agora`).
+  - `congelarParaRecuperacao(s)`: se estava em movimento, acumula até `ultimoVivoEm` e fica em pausa manual (o tempo morto depois da queda não conta como movimento). Para "Finalizar e salvar" depois de uma queda usa-se `finalizar(congelado, congelado.ultimoVivoEm)` (o total não inclui as horas em que o app ficou morto).
+  - `metricasAoVivo(s, agora, pesoKg: number | null)` → `{ totalS, movimentoS, distanciaM, ritmoAtualSegKm, ritmoMedioSegKm, velocidadeAtualMps, velocidadeMediaMps, kcal, splits, kmFechados, precisaoM, pontoDescartado }` (kcal por `estimarCalorias` com `elapsedS = movimentoS`; `pontoDescartado` = última leitura com precisão > 25 m).
+  - `finalizarRota(pontos: PontoGps[], toleranciaM = 4)` → `{ polyline: string; bbox: Bbox; startLat: number; startLng: number; brutos: number; simplificados: number } | null` (null com menos de 2 pontos): simplifica cada segmento com `simplificarRota`, concatena na ordem, codifica com `encodePolyline`, bbox com `bboxDe`, início = primeiro ponto.
+- Testes (`cardioSessao.test.ts`), com a fixture da T11:
+  - tempos: total x movimento com pausa manual de 60 s; `pausar`/`retomar` idempotentes; `retomar` incrementa o segmento; leituras em pausa manual não entram em `gravar`;
+  - corrida simulada (3,05 m/s, paradas de 45 s em 1065 m e 3536 m): com auto-pausa **desligada** movimento = total e nenhum evento; **ligada** o movimento fica entre 50 s e 90 s menor que o total, há 2 eventos `autoPausou` e 2 `autoRetomou`, e a distância continua dentro de ±3% de 5078 m;
+  - `congelarParaRecuperacao` usa `ultimoVivoEm`; `finalizar` congela; `finalizarRota` da corrida simulada decodifica de volta com início igual ao primeiro ponto e bbox contendo todos os pontos;
+  - `JSON.parse(JSON.stringify(sessao))` equivale ao original e continua processando lotes.
+**Verificar:** `npx vitest run src/lib/cardioSessao.test.ts src/lib/polyline.test.ts`, `npx tsc --noEmit`, `npx eslint src/lib/cardioSessao.ts src/lib/cardioSessao.test.ts src/lib/polyline.ts src/lib/polyline.test.ts`.
+**Notas:**
+- Tudo recebe `agora` por parâmetro (nada de `Date.now()` escondido). Nada de `react-native`/`expo-*`.
+- A sessão vai inteira para o SQLite a cada lote (T16): sem campos que crescem sem limite (a janela fica em ~10 s; o trajeto da T11 já limita o histórico).
+- Não mude o comportamento das funções existentes de `polyline.ts` (usadas pela mini-rota da Fase 1).
+- Auto-pausa é opcional: com `autoPausaLigada = false` nenhuma regra de velocidade pausa a sessão.
+
+---
+
+### T14 — Rascunho local (SQLite) e fila de envio offline
+**Onda:** 6 · **Visual:** não · **Depende de:** T10, T11, T12 · **Status:** pendente
+**O quê:** Guardar a atividade em andamento num banco SQLite do aparelho (rascunho + pontos, escrita em lote numa transação), enviar o cárdio GPS pela RPC com uma função que, sem rede, deixa o rascunho na fila, e uma fila que re-tenta ao abrir o app e ao voltar ao primeiro plano, sem duplicar (mesmo `client_id`).
+**Arquivos:** `src/services/cardioDraft.ts`, `src/lib/cardioFila.ts`, `src/lib/cardioFila.test.ts`, `src/hooks/useCardioEnvio.ts`, `src/services/cardio.ts`, `src/hooks/useCardio.ts`, `src/lib/queryKeys.ts`, `app/(tabs)/_layout.tsx`
+**Da spec:**
+- CA-12: "Pontos vão para um rascunho local (SQLite). QUANDO o app é fechado ou morto no meio, ENTÃO ao reabrir oferece continuar, salvar ou descartar."
+- CA-15: "Salvar usa a mesma RPC idempotente (`source = 'gps'`); sem rede, fica na fila e envia depois."
+- CA-14: "Pontos brutos e imagem de mapa **não** vão ao banco."
+- Pesquisa "6.1 Durante a atividade (no aparelho)" (schema `cardio_draft` e `cardio_draft_points`, `pending_upload`, re-tentativa, idempotência).
+**Ler antes:**
+- `.specs/research/cardio-gps.md` seção 6.1.
+- API do `expo-sqlite` 16 instalada pela T10: `node_modules/expo-sqlite/build/SQLiteDatabase.d.ts` (`openDatabaseAsync`, `execAsync`, `runAsync`, `getAllAsync`, `getFirstAsync`, `withExclusiveTransactionAsync`/`withTransactionAsync`).
+- `src/services/activeWorkout.ts` (padrão de persistência local best-effort com parse defensivo).
+- `src/services/cardio.ts` (`logCardioActivity(payload: PayloadCardioManual)`; linha 21 `if (error) throw error;` lança o `PostgrestError` do supabase-js, que é um **objeto simples**, não `Error`) e `src/hooks/useCardio.ts` linhas 52-66 (`useInvalidarCardio` privado: invalida `cardioLast`, `cardioList`, `todaySessions(user.id, todayKey())`, `weeklyActivity(user.id, todayKey())`).
+- `src/lib/queryClient.ts` (instância única `queryClient`, importável fora de React: é o que a função de módulo da fila usa para invalidar).
+- `src/lib/cardioActivity.ts` (T12: `PayloadCardio`, `PayloadCardioGps`) e `src/lib/cardioGps.ts` (T11: `PontoGps`).
+- `src/lib/friendlyError.ts` linhas 148-158 (marcadores de erro de rede: `network request failed`, `fetch failed`, `failed to fetch`) e linha 211 (`friendlyMessage(err)`: é com ela que se monta o texto guardado em `ultimo_erro`; nunca use `err.message`). A T12 (onda 5) já fez o `parseError` ler `.message` de objetos simples.
+- `src/hooks/useActiveWorkoutHeartbeat.ts` (padrão de `AppState.addEventListener('change', ...)` com limpeza) e `app/(tabs)/_layout.tsx` (onde os hooks globais do usuário logado são chamados: `useActiveWorkoutHeartbeat()`).
+- `src/lib/queryKeys.ts` (chaves `cardio*`).
+**Pronto quando:**
+- `src/services/cardioDraft.ts` (banco `cardio.db`, aberto uma vez por processo com promessa memorizada, `PRAGMA journal_mode = WAL`, `create table if not exists`):
+  - `cardio_draft(id text primary key, user_id text not null, client_id text not null, activity_type text not null, status text not null check (status in ('aberto','finalizado','pendente_envio')), started_at integer not null, state_json text not null, payload_json text, ultimo_erro text, tentativas integer not null default 0, created_at integer not null, updated_at integer not null)`;
+  - `cardio_draft_points(draft_id text not null, seq integer not null, ts integer not null, lat real not null, lng real not null, alt real, acc real not null, speed real, segment integer not null, primary key (draft_id, seq))`.
+  - Funções: `criarRascunho({ id, userId, clientId, tipo, startedAt, estado })`, `anexarPontos(draftId, pontos: PontoGps[])` (uma transação, `seq` continuando do maior), `salvarEstado(draftId, estado: unknown)`, `lerRascunhoAtual(userId?: string)` → o mais recente com status `aberto` ou `finalizado` (sem `userId`: de qualquer usuário, para a task em segundo plano) com `estado` já parseado (`unknown`), `lerPontos(draftId): Promise<PontoGps[]>` (ordem de `seq`), `marcarFinalizado(draftId, estado, ultimoErro?: string | null)`, `marcarPendenteEnvio(draftId, payload)`, `listarPendentes(userId)`, `registrarFalha(draftId, erro)` (tentativas + 1), `apagarRascunho(draftId)` (rascunho e pontos), `contarPendentes(userId)`.
+- `src/lib/cardioFila.ts` (puro): `ehErroDeRede(err: unknown): boolean`.
+  - **Formato real do erro de rede:** o supabase-js (postgrest-js 2.103) **não lança `Error`** em falha de rede; devolve o objeto simples `{ message: 'TypeError: Network request failed', details: '...', hint: '', code: '' }`, e o `logCardioActivity` faz `throw error` dele. Portanto **não** use o padrão `err instanceof Error ? err.message : String(err)` (daria `'[object Object]'`, o envio nunca iria para a fila e o CA-15 offline quebraria).
+  - Leitura da mensagem: `Error` → `err.message`; objeto não nulo com `message` string → essa `message`; string → ela mesma; resto → `''`.
+  - `code`: se o objeto tem `code` string **não vazia** (código do Postgres/PostgREST, ex.: `'22023'`, `'PGRST202'`) → `false`. `code` ausente ou `''` = "sem código do Postgres" e não decide nada.
+  - Mensagem contendo `cardio_` → `false`. Senão `true` se a mensagem (minúsculas) contém `network request failed`, `fetch failed`, `failed to fetch`, `network error`, `timeout`, `timed out` ou `aborted`.
+  - Testes com cada caso, incluindo **exatamente** `{ message: 'TypeError: Network request failed', details: 'TypeError: Network request failed', hint: '', code: '' }` → `true`; `{ message: 'cardio_rota_invalida', details: null, hint: null, code: '22023' }` → `false`; `{ message: 'Network request failed', code: 'PGRST301' }` → `false`; `new Error('Network request failed')` → `true`; `new TypeError('Failed to fetch')` → `true`; `'timeout'` → `true`; `null`, `undefined`, `{}` → `false`.
+- `src/services/cardio.ts` e `src/hooks/useCardio.ts`: `logCardioActivity` e `useLogCardio` aceitam `PayloadCardio` (manual ou GPS). O corpo do `useInvalidarCardio` vira a função de módulo exportada `invalidarCardio(qc: QueryClient, userId: string)` (mesmas 4 chaves), e `useInvalidarCardio` (também exportado) passa a chamá-la. O lançamento manual da Fase 1 continua compilando sem mudança.
+- `src/lib/queryKeys.ts`: `cardioPendentes(userId)`.
+- `src/hooks/useCardioEnvio.ts`:
+  - `processarFilaCardio(userId: string): Promise<void>` — **função de módulo exportada** (não hook), com a trava em nível de módulo: `let emAndamento: Promise<void> | null`; chamada enquanto outra roda devolve a mesma promessa (nunca dois laços ao mesmo tempo, não importa quantos chamadores). Envia `listarPendentes(userId)` do mais antigo ao mais novo; sucesso → `apagarRascunho` + `invalidarCardio(queryClient, userId)` + invalida `cardioPendentes(userId)`; erro de rede (`ehErroDeRede`) → `registrarFalha` e para o laço; outro erro → `marcarFinalizado(draftId, estado, friendlyMessage(err))` e segue para o próximo. Nunca lança (falha inesperada vai para o console). Usa o `queryClient` de `src/lib/queryClient.ts`.
+  - `useEnviarCardioGps()` → `{ enviar(draftId, payload: PayloadCardioGps): Promise<'enviado' | 'enfileirado'>; enviando: boolean }`: chama a RPC; sucesso → `apagarRascunho`, invalida cárdio, sessões e pendentes → `'enviado'`; erro de rede (`ehErroDeRede`) → `marcarPendenteEnvio` → `'enfileirado'`; outro erro → relança (o rascunho fica `finalizado` para a pessoa corrigir ou descartar).
+  - `useCardioFila(): void` — montado **só** no `app/(tabs)/_layout.tsx`: com usuário logado chama `processarFilaCardio(user.id)` ao montar e quando o `AppState` volta a `active` (com limpeza do listener). Não expõe nada: quem quiser "tentar agora" (T20) chama `processarFilaCardio(userId)` direto, nunca o hook.
+  - `useCardioPendentes()` → contagem (React Query na chave `cardioPendentes`).
+- `app/(tabs)/_layout.tsx`: chama `useCardioFila()` junto de `useActiveWorkoutHeartbeat()` (só isso muda no arquivo).
+- Nenhum texto de erro guardado em `ultimo_erro` é montado com `err.message`: sempre `friendlyMessage(err)`.
+- `npx tsc --noEmit` limpo.
+**Verificar:** `npx vitest run src/lib/cardioFila.test.ts`, `npx tsc --noEmit`, `npx eslint src/services/cardioDraft.ts src/lib/cardioFila.ts src/lib/cardioFila.test.ts src/hooks/useCardioEnvio.ts src/services/cardio.ts src/hooks/useCardio.ts src/lib/queryKeys.ts "app/(tabs)/_layout.tsx"`, `npx vitest run` verde. O SQLite só roda no aparelho: o teste de verdade é do chat principal (T19/T20 no Simulador, com o modo avião do Mac ligado para forçar a fila).
+**Notas:**
+- O estado da sessão é opaco aqui (`unknown`, JSON): quem valida é o store (T16). Não importe `cardioSessao.ts` (T13 roda em paralelo).
+- `user_id` no rascunho evita que a fila envie a atividade de outra conta depois de trocar de usuário (a RPC usa `auth.uid()`): a fila só envia os do usuário logado.
+- Sem NetInfo (não foi pedido e é módulo nativo): a re-tentativa é ao abrir o app, ao voltar ao primeiro plano e pelo "Tentar agora" da T20 (que chama `processarFilaCardio`).
+- Por que a trava é de módulo: se ficasse num `useRef` do hook, uma segunda instância do hook rodaria o laço junto e o `registrarFalha` contaria tentativas em dobro.
+- A task de localização (T16) chama estas funções em segundo plano: nada de hook ou React no `cardioDraft.ts`.
+
+---
+
+### T15 — Componentes de mapa (rota e ao vivo) e detalhe do cárdio com mapa
+**Onda:** 6 · **Visual:** não · **Depende de:** T10 · **Status:** pendente
+**O quê:** Dois componentes com `react-native-maps` no tema escuro do app: o mapa de uma rota pronta (enquadrada, com início e fim) para o resumo e o detalhe, e o mapa ao vivo (segue a pessoa, desenha a linha por segmento, mostra a precisão enquanto procura GPS, botão de recentrar). O detalhe do cárdio (dono e professor) passa a mostrar a rota no mapa e o tempo em movimento.
+**Arquivos:** `src/components/cardio/MapaRota.tsx`, `src/components/cardio/MapaAoVivo.tsx`, `src/components/cardio/mapaEstilo.ts`, `src/components/cardio/CardioDetailView.tsx`
+**Da spec:**
+- CA-13: "Mapa com a posição e a linha percorrida, seguindo a pessoa."
+- CA-15: "Resumo com mapa da rota, números e parciais".
+- CA-04: "Tocar num cárdio abre o detalhe (números, splits e mapa quando houver)".
+- CA-05: "o histórico mostra os cárdios do aluno (números e, quando houver, a rota no mapa)".
+- Pesquisa "3.1 Opções" (Apple Maps no iOS sem chave, Google no Android), "3.4 Desenho em tempo real" (polyline com throttle, seguir com recentrar, `fitToCoordinates` no resumo, `userInterfaceStyle="dark"` no iOS e `customMapStyle` no Android).
+**Ler antes:**
+- `.specs/research/cardio-gps.md` seções 3.1, 3.2 e 3.4.
+- Tipos do `react-native-maps` instalado pela T10: `node_modules/react-native-maps/lib/MapView.d.ts` (`userInterfaceStyle`, `customMapStyle`, `scrollEnabled`, `zoomEnabled`, `onMapReady`, `onPanDrag`, `fitToCoordinates`, `animateCamera`), `Polyline`, `Marker` (`tracksViewChanges`), `Circle`.
+- `src/components/cardio/CardioDetailView.tsx` (seção "Rota" com `MiniRota` grande, grade `Numero`, `Secao`; fallback de ritmo por `elapsed_s`) e `src/components/cardio/MiniRota.tsx` (decodificação defensiva com `try/catch`).
+- `src/lib/polyline.ts` (`decodePolyline`, `Ponto`) e `src/lib/theme.ts` (`colors.accent` `#39FF14`, `colors.info` `#38BDF8`, `colors.bg`, `colors.surfaceMuted`, `colors.border`).
+- Visual: `.specs/features/2026-12-19-cardio/assets/cardio-poc-celular.html`, telas "Ao vivo" e "Resumo" (linha verde com halo `rgba(57,255,20,.25)`, início branco com borda verde, ponto atual verde, círculo azul de precisão enquanto procura).
+**Pronto quando:**
+- `mapaEstilo.ts`: estilo escuro do Google Maps (JSON `customMapStyle`) em tons de `colors.bg`/`surface`, com ruas discretas e rótulos legíveis.
+- `MapaRota`: props `{ polyline?: string | null; segmentos?: Ponto[][]; altura?: number (padrão 220); interativo?: boolean (padrão false: sem scroll/zoom, para não roubar o scroll da tela); testID?: string }`. Decodifica a polyline (falha → não renderiza mapa), desenha halo + linha verde (largura ~9 e ~4), marcador de início (branco com borda verde) e fim (verde), enquadra com `fitToCoordinates` (padding ~40) no `onMapReady`; cantos arredondados (`overflow: hidden`); tema escuro (`userInterfaceStyle="dark"` no iOS, `customMapStyle` no Android). Sem pontos → `null`.
+- `MapaAoVivo`: props `{ posicao: { lat: number; lng: number; acc: number | null } | null; segmentos: Ponto[][]; aguardando?: boolean; altura?: number; testID?: string }`. Uma `Polyline` por segmento (pausa não liga a linha); marcador próprio (verde gravando; azul com `Circle` de raio = precisão enquanto `aguardando`); segue a posição com `animateCamera` (no máximo a cada ~2 s); arrastar o mapa (`onPanDrag`) desliga o seguir e mostra o botão "Recentrar" (ícone `LocateFixed` do lucide, `testID="mapa-recentrar"`), que volta a seguir. Sem posição ainda → mapa centrado no último ponto da rota ou num zoom amplo, sem quebrar.
+- `CardioDetailView`: a seção "Rota" usa `MapaRota` (não interativo) no lugar da `MiniRota` grande; quando `source === 'gps'` e `moving_s` existe e é menor que `elapsed_s`, a grade mostra também "Em movimento" (`formatTempo(moving_s)`); o ritmo de fallback usa `moving_s` quando existir. O resto (cards, professor sem excluir) não muda.
+- Nenhum componente chama Supabase, store ou hooks de dados (só props).
+**Verificar:** `npx tsc --noEmit`, `npx eslint src/components/cardio/MapaRota.tsx src/components/cardio/MapaAoVivo.tsx src/components/cardio/mapaEstilo.ts src/components/cardio/CardioDetailView.tsx`, `npx vitest run` verde. Tela conferida pelo chat principal no Simulador iOS depois das T18/T19 (mapa ao vivo e resumo) e no detalhe de um cárdio GPS salvo (dono e professor), comparando com `assets/cardio-poc-celular.html`.
+**Notas:**
+- Não use mapa em listas (card do último cárdio, histórico): lá continua a `MiniRota` em SVG (barata).
+- `react-native-maps 1.20.1` roda no Fabric por interop: se `Marker` com filho customizado der problema, use `Circle` para os pontos (anote no commit).
+- O Android só mostra o mapa com a chave (`GOOGLE_MAPS_ANDROID_KEY`, pendência do dev); no iOS é Apple Maps sem chave.
+- Não aplique `followsUserLocation`/`showsUserLocation` (o primeiro é só iOS e briga com o seguir manual; o ponto é desenhado por nós).
+
+---
+
+### T16 — Motor de gravação: task de localização, rastreio em segundo plano e store do cárdio GPS
+**Onda:** 7 · **Visual:** não · **Depende de:** T10, T11, T13, T14 · **Status:** pendente
+**O quê:** A peça que grava de verdade: a task do `TaskManager` (definida no escopo de módulo e importada no layout raiz) recebe os lotes de localização mesmo com a tela bloqueada e os entrega ao store; o serviço de rastreio liga e desliga o `startLocationUpdatesAsync` com as opções certas (foreground service no Android, `pausesUpdatesAutomatically: false` no iOS); o store zustand mantém a sessão viva, grava pontos e estado no SQLite a cada lote e expõe as ações para as telas.
+**Arquivos:** `src/services/cardioTracking.ts`, `src/tasks/cardioLocationTask.ts`, `src/stores/useCardioGpsStore.ts`, `app/_layout.tsx`
+**Da spec:**
+- CA-12: "Continua gravando com a tela bloqueada e o app em segundo plano (notificação persistente no Android). Pontos vão para um rascunho local (SQLite)."
+- CA-13: "Pausar/retomar; **parar com toque longo**; botão para ligar/desligar a auto-pausa (padrão desligada)."
+- CA-14: "Pontos brutos e imagem de mapa **não** vão ao banco."
+- CA-12: "QUANDO o app é fechado ou morto no meio, ENTÃO ao reabrir oferece continuar, salvar ou descartar." (a decisão e o modal são da T20; aqui o store não pode seguir gravando um rascunho de uma execução anterior)
+- Pesquisa "2.2 Foreground x background", "2.3" (armadilha do iOS `pausesUpdatesAutomatically`), "2.4" (chamada `startLocationUpdatesAsync` pronta), "2.5", "6.1" (task só filtra, anexa e avisa o store; cold start com `hasStartedLocationUpdatesAsync`) e "8" (`TaskManager.defineTask` importado no entry antes do expo-router montar).
+**Ler antes:**
+- `.specs/research/cardio-gps.md` seções 2.2 a 2.6, 6.1 e 8.
+- `src/stores/useActiveWorkoutStore.ts` (padrão de store zustand com ações que persistem a cada mudança, `void` em promessas best-effort).
+- `src/lib/cardioSessao.ts` (T13: `LeituraGps`, `SessaoGps`, `iniciarSessao`, `pausar`, `retomar`, `alternarAutoPausa`, `processarLote`, `finalizar`, `congelarParaRecuperacao`) e `src/lib/cardioGps.ts` (T11: `PontoGps`, `segmentosParaDesenho`); `simplificarRota` em `src/lib/polyline.ts`.
+- `src/services/cardioDraft.ts` (T14: `criarRascunho`, `anexarPontos`, `salvarEstado`, `lerRascunhoAtual(userId?)`, `lerPontos`, `marcarFinalizado`, `apagarRascunho`).
+- `src/lib/cardioActivity.ts` (`novoUuidV4`, `rotuloModalidade`) e `src/lib/idLocal.ts`.
+- `app/_layout.tsx` (imports no topo, `MODAL_OPTIONS`, lista de `<Stack.Screen>`).
+- API instalada: `node_modules/expo-location/build/Location.d.ts` (`startLocationUpdatesAsync`, `stopLocationUpdatesAsync`, `hasStartedLocationUpdatesAsync`, `watchPositionAsync`, `Accuracy.BestForNavigation`, `ActivityType.Fitness`, `LocationObject`) e `node_modules/expo-task-manager/build/TaskManager.d.ts` (`defineTask`, `isTaskDefined`).
+**Pronto quando:**
+- `src/services/cardioTracking.ts`:
+  - `CARDIO_TASK = 'cardio-location'`.
+  - `iniciarRastreio(tipo)` → `Location.startLocationUpdatesAsync(CARDIO_TASK, { accuracy: Location.Accuracy.BestForNavigation, timeInterval: 2000, distanceInterval: 5, activityType: Location.ActivityType.Fitness, pausesUpdatesAutomatically: false, showsBackgroundLocationIndicator: true, foregroundService: { notificationTitle: '<Rótulo> em andamento', notificationBody: 'Registrando seu trajeto. Toque para voltar.', notificationColor: colors.accent, killServiceOnDestroy: false } })`.
+  - `pararRastreio()` (só para se `hasStartedLocationUpdatesAsync` for true; nunca lança), `rastreioAtivo(): Promise<boolean>` (falha → false), `observarPosicao(cb: (l: LeituraGps) => void): Promise<{ remove(): void }>` com `watchPositionAsync({ accuracy: BestForNavigation, timeInterval: 1000, distanceInterval: 0 })` (só para o "aguardando GPS", em primeiro plano), e `deLocationObject(loc): LeituraGps` (`ts = loc.timestamp`, `acc = coords.accuracy ?? 999`, `alt = coords.altitude ?? null`, `speed` só se ≥ 0).
+- `src/tasks/cardioLocationTask.ts`: `TaskManager.defineTask(CARDIO_TASK, ...)` no escopo de módulo; com erro, só registra (Sentry/console) e sai; com `data.locations`, converte com `deLocationObject` e chama `useCardioGpsStore.getState().receberLote(leituras)`; nunca lança.
+- `src/stores/useCardioGpsStore.ts` (zustand), API que as T17 a T20 usam:
+  - estado: `fase: 'ocioso' | 'gravando' | 'pausado' | 'finalizado' | 'recuperacao'` (`recuperacao` = rascunho aberto de uma execução anterior do app, já congelado, rastreio parado, esperando a pessoa escolher na T20), `tipo`, `draftId`, `clientId`, `userId`, `sessao: SessaoGps | null`, `ultimoErro: string | null` (o `ultimo_erro` do rascunho, para o modal da T20), `rotaDesenho: Ponto[][]` (por segmento, atualizada no máximo a cada ~3 s; segmento com mais de 500 pontos é simplificado com `simplificarRota(…, 2)`), `ultimaLeitura: LeituraGps | null`, `ultimoEvento: { tipo: 'autoPausou' | 'autoRetomou'; em: number } | null`;
+  - `iniciar({ tipo, autoPausa, userId })`: cria `draftId`/`clientId` (`novoUuidV4`), `criarRascunho`, `iniciarSessao`, `iniciarRastreio`; se o rastreio falhar, apaga o rascunho, volta a `ocioso` e relança (a tela mostra o erro);
+  - `pausar()`, `retomar()`, `alternarAutoPausa(ligada)`: atualizam a sessão e chamam `salvarEstado`;
+  - `parar()`: `finalizar`, `pararRastreio`, `marcarFinalizado` → `fase = 'finalizado'`;
+  - `descartar()`: `pararRastreio`, `apagarRascunho`, zera tudo;
+  - `receberLote(leituras)` (serializa lotes concorrentes com promessa encadeada):
+    - só processa quando a fase é `gravando` ou `pausado` **e** a sessão foi criada ou retomada por `iniciar`/`continuarAposQueda` **nesta execução** do processo: `processarLote` → `anexarPontos(gravar)` + `salvarEstado(sessao)` → atualiza `ultimaLeitura`, `rotaDesenho`, `ultimoEvento`;
+    - fase `recuperacao` → `pararRastreio()` e ignora as leituras;
+    - **sem sessão em memória (processo novo)** → `hidratar()` (sem `userId`, a task pode rodar sem UI); resultado `'recuperacao'`, `'finalizado'` ou `'nenhum'` → `pararRastreio()` e **descarta o lote** (não chama `processarLote`; o `ultimoVivoEm` salvo continua sendo o de antes da queda). Motivo: o `expo-task-manager` registra a task de novo quando o processo volta (inclusive ao reabrir o app) e as atualizações de localização religam sozinhas; se o lote fosse processado, o tempo com o app morto entraria como movimento e o primeiro ponto depois do buraco somaria uma reta no mesmo segmento, e o modal "Continuar / Finalizar e salvar / Descartar" da T20 nunca apareceria;
+  - `hidratar(userId?)` → `'nenhum' | 'recuperacao' | 'finalizado'`: se a memória já tem uma sessão desta execução não relê nada: fase `finalizado` → devolve `'finalizado'`; fase `gravando`/`pausado` → devolve `'nenhum'` sem mexer em nada (quem chama confere `fase` antes; sessão viva desta execução não se hidrata). Senão lê `lerRascunhoAtual(userId)`, valida o estado (forma mínima de `SessaoGps`; inválido → trata como nenhum), recompõe `rotaDesenho` com `lerPontos` + `segmentosParaDesenho` e guarda `ultimoErro`; status `finalizado` → fase `finalizado`; status `aberto` → aplica `congelarParaRecuperacao(sessao)` (acumula movimento só até `ultimoVivoEm` e fica em pausa manual; idempotente), `salvarEstado` e fase **`recuperacao`** (nunca `gravando`/`pausado`). Já em `recuperacao` com o mesmo rascunho → devolve `'recuperacao'` sem reler;
+  - `continuarAposQueda()` (só a partir de `recuperacao`; senão não faz nada): `iniciarRastreio(tipo)` (a pessoa tocou "Continuar", app em primeiro plano), fase `pausado` (segmento novo na retomada, pelo `retomar` da T13), `salvarEstado`; marca a sessão como "desta execução". Se o rastreio falhar, fica em `recuperacao` e relança;
+  - `finalizarAposQueda()` (a partir de `recuperacao`): `finalizar(s, s.ultimoVivoEm)` + `marcarFinalizado`, fase `finalizado`, sem ligar rastreio;
+  - `lerPontosDoRascunho(): Promise<PontoGps[]>` e `limpar()` (zera a memória sem tocar no SQLite; usado depois do envio);
+  - seletor exportado `gpsEmAndamento(s) = s.fase === 'gravando' || s.fase === 'pausado'` (`recuperacao` **não** conta: quem decide é o modal da T20);
+  - `iniciar(...)` com fase `recuperacao` não cria outro rascunho: lança `Error('cardio_recuperacao_pendente')` (o modal da T20 está na frente; é só defesa).
+- `app/_layout.tsx`: `import '@/tasks/cardioLocationTask';` logo após os imports de polyfill, no topo (antes do `Stack` montar), e `<Stack.Screen name="cardio/ativo" options={{ gestureEnabled: false }} />` e `<Stack.Screen name="cardio/resumo" options={{ gestureEnabled: false }} />` (as telas chegam na onda 8; até lá o expo-router só avisa no console).
+- `npx tsc --noEmit` limpo.
+**Verificar:** `npx tsc --noEmit`, `npx eslint src/services/cardioTracking.ts src/tasks/cardioLocationTask.ts src/stores/useCardioGpsStore.ts app/_layout.tsx`, `npx vitest run` verde. O teste com GPS real (tela bloqueada, notificação no Android, indicador azul no iPhone) é do chat principal no Simulador/aparelho depois da T18.
+**Notas:**
+- **Rastreio só inicia com o app em primeiro plano** (`iniciar` e `continuarAposQueda` só são chamados pela UI com `AppState` em `active`: toque na tela ou o `retomar_direto` da T20, que confere o primeiro plano). Nunca chame `iniciarRastreio` dentro da task ou do `receberLote`.
+- Sempre `pausesUpdatesAutomatically: false` (com true o iOS pausa no semáforo e, com permissão "Ao usar", não retoma em segundo plano). `activityType: Fitness`.
+- Na pausa manual e na auto-pausa o rastreio **continua ligado** (mantém o foreground service e alimenta a detecção de retomada); só os pontos não entram no trajeto.
+- A task roda no mesmo runtime JS quando o app está vivo em segundo plano. Se o processo morrer, o `expo-task-manager` registra a task de novo quando o processo volta e o `expo-location` religa as atualizações sozinho (`hasStartedLocationUpdatesAsync` dá `true` depois do kill): por isso "rastreio ativo" **não** prova que a gravação continuou, e o `receberLote` num processo novo congela e para em vez de gravar. A decisão de continuar, salvar ou descartar é da T20.
+- Para distinguir "sessão desta execução" de "sessão hidratada", guarde no store um campo interno (ex.: `origem: 'execucao' | 'rascunho'`), sem persistir no SQLite.
+- Não toque em `useActiveWorkoutStore` nem em `useStartWorkoutFlow` (conflito com musculação é a T17).
+- Sem teto automático de duração nesta fase; a RPC recusa mais de 24 h (`cardio_duracao_invalida`).
+
+---
+
+### T17 — Entrada do GPS: folha "Iniciar cárdio", tela de permissão e conflito com musculação
+**Onda:** 8 · **Visual:** não · **Depende de:** T16 · **Status:** pendente
+**O quê:** Ligar o modo GPS na folha "Iniciar cárdio" (corrida, caminhada e bike), decidir o que acontece ao tocar (já há cárdio GPS → volta para ele; treino de musculação ativo → avisa e não inicia; sem permissão → tela que explica antes do pedido do sistema; negou → "Lançar manualmente" ou "Abrir Ajustes") e, no sentido contrário, impedir iniciar musculação com um cárdio GPS em andamento.
+**Arquivos:** `src/components/cardio/StartCardioSheet.tsx`, `app/(tabs)/treino.tsx`, `src/lib/cardioInicio.ts`, `src/lib/cardioInicio.test.ts`, `src/services/cardioPermissao.ts`, `src/hooks/useIniciarCardioGps.ts`, `app/cardio/permissao.tsx`, `src/hooks/useStartWorkoutFlow.ts`
+**Da spec:**
+- CA-10: "Antes do pedido do sistema, uma tela explica por que precisa da localização e que ela só é usada durante a atividade." "Pede só "durante o uso". Negou → oferece "Lançar manualmente" e "Abrir ajustes"."
+- CA-16: "QUANDO há treino de musculação ativo, ENTÃO "Iniciar cárdio" com GPS avisa e não inicia (e vice-versa)."
+- CA-01: "o modo: **GPS** (só corrida, caminhada e bike) ou **Lançar manualmente**." (na Fase 1 o GPS ficou "em breve"; agora funciona)
+- Decisões: "Não dá para rastrear cárdio com um treino de musculação aberto (e vice-versa)." "Localização só "durante o uso" (nunca "sempre")".
+- Textos do POC (tela "Permissão"): título "<Modalidade> com GPS"; "Precisamos da sua localização durante a atividade"; itens "Só enquanto você registra" — "Começa quando você toca em Iniciar e para quando toca em Parar."; "Funciona com a tela bloqueada" — "Uma notificação fica fixa enquanto o trajeto é gravado."; "Sua rota é sua" — "Não aparece para outras pessoas. Seu professor vê os números e o trajeto."; botão "Continuar"; rodapé "Pedimos só "durante o uso do app". Nunca "sempre"." Negado: "Sem localização não dá para medir o trajeto"; "Você pode liberar nos Ajustes do aparelho ou lançar a atividade à mão com tempo e distância."; botões "Abrir Ajustes" e "Lançar manualmente".
+**Ler antes:**
+- `src/components/cardio/StartCardioSheet.tsx` inteiro (opção GPS hoje com `selo="em breve"` e `desabilitada`; textos `gpsTexto` por `mod.gps`; componente `Opcao`).
+- `app/(tabs)/treino.tsx` linhas 51-110 (`openCardio`, `cardioOpen`) e 325-332 (`<StartCardioSheet onManual=...>` com `router.push('/cardio/manual?tipo=...')`).
+- `src/hooks/useStartWorkoutFlow.ts` (padrão de `Alert.alert` com "Cancelar" e ação, `startAction`) e `src/hooks/useActiveWorkout.ts` (`active` = treino de musculação ativo).
+- `src/stores/useCardioGpsStore.ts` (T16: `fase`, seletor `gpsEmAndamento`).
+- `app/cardio/manual.tsx` (cabeçalho de tela empilhada, `Screen`, `Button`, `useLocalSearchParams<{ tipo?: string }>` com fallback para `corrida`).
+- `src/lib/cardioActivity.ts` (`modalidade(tipo).gps`, `rotuloModalidade`).
+- API: `node_modules/expo-location/build/Location.d.ts` (`getForegroundPermissionsAsync`, `requestForegroundPermissionsAsync`, `LocationPermissionResponse` com `canAskAgain`, `android.accuracy` `'fine' | 'coarse'`, `ios.accuracy` `'full' | 'reduced'`).
+- Visual: `.specs/features/2026-12-19-cardio/assets/cardio-poc-celular.html`, telas "Iniciar cárdio" e "Permissão" (ícone de pino, cartão com 3 itens, estado negado com ícone de alerta amarelo `colors.warn`).
+**Pronto quando:**
+- `src/lib/cardioInicio.ts` (puro): `decidirInicioGps({ gpsAtivo, musculacaoAtiva, permissao: 'concedida' | 'nao_perguntada' | 'negada' })` → `'abrir_gps_ativo' | 'bloquear_musculacao' | 'iniciar' | 'explicar_permissao' | 'permissao_negada'` (nessa prioridade) e `decidirInicioMusculacao({ gpsAtivo })` → `'bloquear_gps' | 'seguir'`. Testes de todas as combinações.
+- `src/services/cardioPermissao.ts`: `statusPermissaoLocalizacao()` e `pedirPermissaoLocalizacao()` → `{ estado: 'concedida' | 'nao_perguntada' | 'negada'; precisa: boolean }` (`precisa`: Android `android.accuracy === 'fine'`, iOS `ios.accuracy === 'full'`; `undetermined` ou `canAskAgain` → `nao_perguntada`); `abrirAjustes()` → `Linking.openSettings()`. Nunca `requestBackgroundPermissionsAsync`.
+- `StartCardioSheet`: nova prop `onGps(tipo)`; a opção "Iniciar com GPS" (`testID="cardio-iniciar-gps"`) fica habilitada, sem selo, nas modalidades com GPS e chama `onGps`; nas demais continua desabilitada com "Em ambiente fechado o GPS não mede. Lance manualmente.".
+- `useIniciarCardioGps()` → `iniciar(tipo)`: aplica `decidirInicioGps` com o store do GPS, `useActiveWorkout().active` e `statusPermissaoLocalizacao()`:
+  - `abrir_gps_ativo` → `router.push('/cardio/ativo')`;
+  - `bloquear_musculacao` → `Alert.alert('Treino em andamento', 'Finalize ou descarte o treino de musculação antes de iniciar um cárdio com GPS.', [{ text: 'Cancelar', style: 'cancel' }, { text: 'Ver treino', onPress: → '/treino-ativo' }])`;
+  - `iniciar` → `router.push('/cardio/ativo?tipo=<chave>')`;
+  - `explicar_permissao` e `permissao_negada` → `router.push('/cardio/permissao?tipo=<chave>')`.
+- `app/(tabs)/treino.tsx`: a folha recebe `onGps={(tipo) => { setCardioOpen(false); iniciarGps(tipo); }}`. Nada mais muda neste arquivo.
+- `app/cardio/permissao.tsx`: tela empilhada com os textos do POC acima (o item da tela bloqueada no iOS pode dizer "O iPhone mostra o indicador de localização enquanto o trajeto é gravado."); "Continuar" (`testID="cardio-permissao-continuar"`) chama `pedirPermissaoLocalizacao()`: concedida → se `precisa` for false avisa ("Localização precisa desligada" / "Sem a localização precisa, a distância e o ritmo podem ficar imprecisos. Você pode ligar nos Ajustes.") e segue; segue = `router.replace('/cardio/ativo?tipo=<chave>')`; negada → estado negado. Abre direto no estado negado se a permissão já estiver negada sem poder perguntar. Negado: "Abrir Ajustes" (`testID="cardio-permissao-ajustes"`) e "Lançar manualmente" (`testID="cardio-permissao-manual"`, vai para `/cardio/manual?tipo=<chave>` saindo desta tela). Ao voltar ao app (`AppState` → `active`) reconfere a permissão; concedida → segue para `/cardio/ativo`.
+- `src/hooks/useStartWorkoutFlow.ts`: antes de iniciar musculação, se `gpsEmAndamento` → `Alert.alert('Cárdio em andamento', 'Finalize o cárdio com GPS antes de iniciar um treino de musculação.', [{ text: 'Cancelar', style: 'cancel' }, { text: 'Ver cárdio', onPress: → '/cardio/ativo' }])` e não inicia (vale também para o "Iniciar <outro>" do alerta de treino em andamento).
+- `npx tsc --noEmit` limpo.
+**Verificar:** `npx vitest run src/lib/cardioInicio.test.ts`, `npx tsc --noEmit`, `npx eslint src/components/cardio/StartCardioSheet.tsx "app/(tabs)/treino.tsx" src/lib/cardioInicio.ts src/lib/cardioInicio.test.ts src/services/cardioPermissao.ts src/hooks/useIniciarCardioGps.ts app/cardio/permissao.tsx src/hooks/useStartWorkoutFlow.ts`, `npx vitest run` verde. Roteiro para o chat principal no Simulador iOS (Maestro), comparando com `assets/cardio-poc-celular.html` telas "Iniciar cárdio" e "Permissão": app sem permissão (`xcrun simctl privacy booted reset location br.com.personafit`) → aba Treino → "Iniciar cárdio" → Corrida → "Iniciar com GPS" → tela "Corrida com GPS" com os 3 itens → "Continuar" → diálogo do sistema sem opção "Sempre" → "Não permitir" → "Sem localização não dá para medir o trajeto" → "Lançar manualmente" abre o formulário de corrida; Esteira mostra GPS desabilitado; com um treino de musculação ativo, "Iniciar com GPS" mostra "Treino em andamento" e não inicia.
+**Notas:**
+- O `requestForegroundPermissionsAsync` só é chamado no toque em "Continuar" (contexto claro; App Store 5.1.1). No iOS o diálogo mostra "Permitir uma vez" / "Permitir durante o uso do app" / "Não permitir": as duas primeiras contam como concedida.
+- O lançamento manual (`/cardio/manual`) continua sem bloqueio por musculação (decisão da Fase 1).
+- A tela ao vivo (`/cardio/ativo`) é da T18, na mesma onda: só navegue para ela.
+- O banner "em andamento" na aba Treino é da T20 (onda 9): não o faça aqui.
+
+---
+
+### T18 — Tela ao vivo: aguardar GPS, gravar, pausar, auto-pausa e parar com toque longo
+**Onda:** 8 · **Visual:** não · **Depende de:** T13, T15, T16 · **Status:** pendente
+**O quê:** A tela `app/cardio/ativo.tsx`: primeiro "procurando GPS" com a precisão ao vivo e "Iniciar" liberado a ≤ 20 m (ou "Começar assim mesmo"); depois mapa seguindo a pessoa com a linha percorrida, tempo em movimento e total, distância, ritmo atual e médio (km/h na bike), kcal e parciais por km, com pausar/retomar, toggle de auto-pausa (desligado por padrão) e parar segurando o botão. Sair da tela não para a gravação.
+**Arquivos:** `app/cardio/ativo.tsx`, `src/components/cardio/BotaoSegurar.tsx`, `src/components/cardio/MetricasAoVivo.tsx`, `src/hooks/useAguardarGps.ts`
+**Da spec:**
+- CA-11: "Mostra "procurando GPS" até a precisão chegar a ≤ 20 m; dá para "começar assim mesmo"."
+- CA-13: "Mapa com a posição e a linha percorrida, seguindo a pessoa." "Tempo em movimento e total, distância, ritmo atual e médio (km/h na bike), cadência (CA-21), kcal e parciais por km." "Pausar/retomar; **parar com toque longo**; botão para ligar/desligar a auto-pausa (padrão desligada)."
+- CA-12: "Continua gravando com a tela bloqueada e o app em segundo plano (notificação persistente no Android)."
+- CA-14: "auto-pausa (quando ligada) após ~8 s parado."
+- Textos do POC (tela "Ao vivo"): subtítulos "Aguardando GPS", "Gravando trajeto", "Pausada", "Auto-pausa: parado"; selo "GPS procurando · 34 m" / "GPS pronto · 8 m" (aguardando) e "GPS 6 m" / "GPS 31 m · ponto descartado" (gravando), selo "AUTO-PAUSA"; "Procurando satélites. Fique em local aberto." / "Sinal bom. Pode começar."; botão "Iniciar"; "Iniciar libera com precisão de até 20 m."; "Tempo em movimento", "total 1:02:03"; métricas "km", "ritmo atual" / "km/h agora", "ritmo médio" / "km/h média", "≈ kcal", "km fechados"; parciais "km 1 5'31""; dicas "Pause para ver o botão Parar." e "Segure o quadrado para parar (evita toque acidental no bolso)."; soltar antes do tempo: "Segure o botão para parar".
+**Ler antes:**
+- `app/treino-ativo.tsx` (tela de cronômetro: tick de 1 s só para re-render, volta quando não há sessão, haptics) e `app/cardio/manual.tsx` (cabeçalho, `Screen`, `useLocalSearchParams<{ tipo?: string }>`).
+- `src/stores/useCardioGpsStore.ts` (T16: `fase`, `tipo`, `sessao`, `rotaDesenho`, `ultimaLeitura`, `ultimoEvento`, `iniciar`, `pausar`, `retomar`, `alternarAutoPausa`, `parar`) e `src/services/cardioTracking.ts` (`observarPosicao`).
+- `src/lib/cardioSessao.ts` (T13: `metricasAoVivo(sessao, agora, pesoKg)`), `src/lib/cardioGps.ts` (T11: `gpsPronto`, `PRECISAO_MAX_M`), `src/lib/cardioFormat.ts` (`formatTempo`, `formatRitmo`, `formatVelocidade`, `formatDistanciaKm`, `formatSplit`), `src/lib/cardioActivity.ts` (`modalidade(tipo).usaKmh`, `rotuloModalidade`).
+- `src/components/cardio/MapaAoVivo.tsx` (T15: props `posicao`, `segmentos`, `aguardando`).
+- `src/hooks/useProfile.ts` (`weight_kg`), `src/hooks/useAuth.ts` (`user.id`), `src/components/GlobalAlertProvider.tsx` (`showAlert`, `showError`).
+- Visual: `.specs/features/2026-12-19-cardio/assets/cardio-poc-celular.html`, tela "Ao vivo" (layout: mapa em cima, tempo grande, grade 3×2, chips de parciais, botão redondo de pausar, quadrado de parar com preenchimento enquanto segura).
+**Pronto quando:**
+- Abertura: `fase` `gravando`/`pausado` → mostra a gravação; `finalizado` → `router.replace('/cardio/resumo')`; `recuperacao` (rascunho de uma execução anterior esperando o modal da T20) → `router.replace('/(tabs)/treino')`; `ocioso` com `tipo` GPS válido → modo aguardando; `ocioso` sem `tipo` → "Nenhuma atividade em andamento." com "Voltar".
+- `useAguardarGps(ativo)`: enquanto aguardando, `observarPosicao` alimenta a última leitura; remove a inscrição ao sair do modo ou desmontar.
+- Aguardando (CA-11): `MapaAoVivo` com `aguardando`, selo de precisão, texto de satélites, toggle "Auto-pausa" (`Switch`, `testID="cardio-auto-pausa"`, desligado, descrição "Pausa sozinho quando você para por alguns segundos"), "Iniciar" (`testID="cardio-gps-iniciar"`) habilitado só com `gpsPronto`, e "Começar assim mesmo" (`testID="cardio-gps-comecar-assim"`) enquanto não está pronto. Iniciar/começar: remove o observador e chama `iniciar({ tipo, autoPausa, userId })`; erro → `alert.showError(err)` e continua aguardando.
+- Gravando/pausado (CA-13): cabeçalho com o rótulo e o subtítulo do estado, botão de minimizar (volta para a aba Treino sem parar; `testID="cardio-gps-minimizar"`); `MapaAoVivo` com `rotaDesenho` e `ultimaLeitura`; `MetricasAoVivo` com os números de `metricasAoVivo` (tick de 1 s), bike em km/h; chips de parciais; toggle de auto-pausa também durante a gravação.
+- Controles: gravando → "Pausar" (`testID="cardio-gps-pausar"`); pausado → "Retomar" (`testID="cardio-gps-retomar"`) + `BotaoSegurar` "Parar" (`testID="cardio-gps-parar"`, ~900 ms segurando, preenchimento animado, `accessibilityLabel="Parar (segure)"`); soltar antes mostra "Segure o botão para parar". Concluir → `parar()` → haptic → `router.replace('/cardio/resumo')`.
+- `ultimoEvento` novo → haptic leve e aviso curto ("Auto-pausa" / "Retomado").
+- `npx tsc --noEmit` limpo.
+**Verificar:** `npx tsc --noEmit`, `npx eslint app/cardio/ativo.tsx src/components/cardio/BotaoSegurar.tsx src/components/cardio/MetricasAoVivo.tsx src/hooks/useAguardarGps.ts`, `npx vitest run` verde. Roteiro para o chat principal no Simulador iOS (Maestro, dev client novo), comparando com `assets/cardio-poc-celular.html` tela "Ao vivo": permissão concedida → "Iniciar cárdio" → Corrida → "Iniciar com GPS" → "GPS procurando"/"GPS pronto" → Features → Location → City Run → "Iniciar" → tempo andando e km subindo, linha no mapa → bloquear a tela 1 min e voltar: distância continuou → "Pausar" → aparece "Retomar" e "Parar" → toque curto em "Parar" mostra "Segure o botão para parar" → `longPressOn` em "Parar" abre o resumo. Ligar "Auto-pausa" e trocar a localização para um ponto fixo: em ~10 s aparece "AUTO-PAUSA".
+**Notas:**
+- Não chame `pararRastreio` ao desmontar a tela: minimizar não para a gravação.
+- Cadência (CA-21) é da Fase 3: a grade não mostra passos/min agora (POC mostra; aqui fica "km fechados" e "≈ kcal").
+- Nada de `expo-keep-awake` (bateria; pesquisa 2.6).
+- O rastreio só pode iniciar com o app aberto: "Iniciar" é sempre um toque na tela.
+
+---
+
+### T19 — Resumo da atividade e envio: salvar como treino, fila offline e descartar
+**Onda:** 8 · **Visual:** não · **Depende de:** T12, T13, T14, T15, T16 · **Status:** pendente
+**O quê:** A tela `app/cardio/resumo.tsx` depois de parar: mapa da rota simplificada, números, parciais e qualidade do GPS; "Salvar como treino" monta o payload GPS (rota Douglas-Peucker + encoded polyline + bbox, sem pontos brutos) e envia pela RPC idempotente; sem rede, o cárdio fica na fila e o app avisa; "Descartar" apaga o rascunho depois de confirmar.
+**Arquivos:** `app/cardio/resumo.tsx`, `src/components/cardio/ParciaisBarras.tsx`
+**Da spec:**
+- CA-15: "Resumo com mapa da rota, números e parciais; salvar ou descartar." "Salvar usa a mesma RPC idempotente (`source = 'gps'`); sem rede, fica na fila e envia depois."
+- CA-14: "No fim: simplificação Douglas-Peucker + encoded polyline + bbox. Pontos brutos e imagem de mapa **não** vão ao banco."
+- CA-02 (vale para o GPS): "vira uma sessão de treino (entra na sequência, na atividade semanal e no histórico como hoje)".
+- Textos do POC (tela "Resumo"): título "Resumo da corrida" (rótulo em minúsculas), subtítulo "Hoje · 07:12"; "Distância" grande; "Ritmo" (ou "Média" em km/h na bike); grade "em movimento", "tempo total", "≈ kcal", "km/h máx."; "Parciais por km" com barras (a mais rápida em destaque) e "Instante de cada km interpolado entre dois pontos de GPS."; "GPS: N pontos aceitos · M descartados (precisão pior que 25 m) · precisão média X m."; botões "Salvar como treino" e "Descartar".
+**Ler antes:**
+- `app/cardio/manual.tsx` linhas 100-175 (`salvar()`: trava com `useRef`, `Platform.OS`, `Constants.expoConfig?.version`, haptic de sucesso, `alert.showAlert({ title: 'Cárdio salvo 💪', message: 'Conta como treino de hoje e entra na sua sequência.', type: 'success' })`, `alert.showError(err)`).
+- `app/(tabs)/treino.tsx` função `confirmDelete` (confirmação destrutiva com `Alert.alert`).
+- `src/stores/useCardioGpsStore.ts` (T16: `fase`, `tipo`, `draftId`, `clientId`, `sessao`, `hidratar`, `lerPontosDoRascunho`, `descartar`, `limpar`).
+- `src/lib/cardioSessao.ts` (T13: `metricasAoVivo`, `finalizarRota`, `tempoTotalMs`, `tempoMovimentoMs`), `src/lib/cardioGps.ts` (T11: `qualidadeGps`), `src/lib/cardioActivity.ts` (T12: `montarPayloadGps`, `estimarCalorias`), `src/lib/cardioFormat.ts` (`formatTempo`, `formatRitmo`, `formatVelocidade`, `formatDistanciaKm`, `formatSplit`, `quandoFoi`).
+- `src/hooks/useCardioEnvio.ts` (T14: `useEnviarCardioGps().enviar(draftId, payload)` → `'enviado' | 'enfileirado'`, relança erro definitivo).
+- `src/components/cardio/MapaRota.tsx` (T15) e `src/components/cardio/CardioDetailView.tsx` (grade `Numero`, seção "Parciais").
+- `src/hooks/useProfile.ts` (`weight_kg`) e `src/hooks/useAuth.ts`.
+- Visual: `.specs/features/2026-12-19-cardio/assets/cardio-poc-celular.html`, tela "Resumo".
+**Pronto quando:**
+- Abertura: com `fase === 'finalizado'` usa o store; senão tenta `hidratar(user.id)` e, se não for `'finalizado'`, volta para a aba Treino (`router.replace('/(tabs)/treino')`). Carrega os pontos com `lerPontosDoRascunho()` e calcula `finalizarRota(pontos)` uma vez (`useMemo`).
+- Mostra `MapaRota` (polyline final, a mesma que vai ao banco), os números (`metricasAoVivo` com `agora = finalizadoEm`), "km/h máx." de `trajeto.maxVelocidadeMps`, `ParciaisBarras` (barra proporcional, a mais rápida em verde; bike mostra km/h), a linha de qualidade do GPS e um campo "Notas" (placeholder "Opcional"). Sem distância (0 m) mostra só tempo e kcal.
+- "Salvar como treino" (`testID="cardio-gps-salvar"`, trava contra duplo toque): `montarPayloadGps({ clientId (do rascunho), tipo, inicio: new Date(sessao.iniciadoEm), elapsedS, movingS, distanciaM, maxVelocidadeMps, calorias: estimarCalorias({ tipo, elapsedS: movingS, distanceM, pesoKg }).kcal, rota, splits, qualidade: qualidadeGps(trajeto), notas, devicePlatform, appVersion })` → `enviar(draftId, payload)`:
+  - `'enviado'` → haptic de sucesso, "Cárdio salvo 💪" / "Conta como treino de hoje e entra na sua sequência.", `limpar()` e `router.replace('/(tabs)/treino')`;
+  - `'enfileirado'` → alerta `type: 'warning'` "Sem conexão" / "Seu cárdio ficou salvo no aparelho e será enviado quando a internet voltar.", `limpar()` e volta para a aba Treino;
+  - erro → `alert.showError(err)` e continua na tela (o rascunho segue `finalizado`).
+- "Descartar" (`testID="cardio-gps-descartar"`): `Alert.alert('Descartar esta atividade?', 'O trajeto gravado será apagado do aparelho. Essa ação não pode ser desfeita.', [Cancelar, Descartar (destrutivo)])` → `descartar()` → volta para a aba Treino com aviso "Atividade descartada".
+- Depois de salvar, o card "Último cárdio" da aba Treino mostra o cárdio com selo "GPS" e mini-rota (as invalidações da T14 cuidam disso).
+- `npx tsc --noEmit` limpo.
+**Verificar:** `npx tsc --noEmit`, `npx eslint app/cardio/resumo.tsx src/components/cardio/ParciaisBarras.tsx`, `npx vitest run` verde. Roteiro para o chat principal no Simulador iOS (Maestro), comparando com `assets/cardio-poc-celular.html` tela "Resumo": depois da T18 → resumo com mapa, distância, parciais → "Salvar como treino" → "Cárdio salvo 💪" → aba Treino com "Último cárdio" selo "GPS" → tocar abre o detalhe com mapa e "Em movimento". Fila: gravar outro, desligar a rede do Mac, "Salvar como treino" → "Sem conexão" → religar a rede e voltar ao app (segundo plano → primeiro plano) → o cárdio aparece sem duplicar. Descartar: "Descartar" → confirmar → volta sem salvar nada.
+**Notas:**
+- O `client_id` é o do rascunho (gerado no início): reenviar nunca duplica.
+- Pontos brutos ficam só no SQLite e são apagados depois do envio (T14). Imagem de mapa não é gerada aqui.
+- "Compartilhar imagem" é da Fase 3: não coloque o botão.
+- Se o total passar de 24 h a RPC recusa (`cardio_duracao_invalida`): mostre o erro normalmente; descartar continua possível.
+
+---
+
+### T20 — Recuperação do rascunho ao reabrir e cárdio em andamento na aba Treino
+**Onda:** 9 · **Visual:** não · **Depende de:** T14, T16, T17, T18, T19 · **Status:** pendente
+**O quê:** Ao abrir o app (processo novo) com um rascunho aberto no aparelho: se o último ponto foi recebido há pouco (≤ 45 s, ex.: reabriu logo depois de o sistema matar o app) retoma direto na tela ao vivo, pausada e num segmento novo; se o último ponto é velho, pergunta "Continuar", "Finalizar e salvar" ou "Descartar"; se a atividade terminou e não foi salva, oferece ver o resumo ou descartar. Na aba Treino, um card "<Modalidade> em andamento" leva de volta à gravação e uma linha mostra os cárdios aguardando envio.
+**Arquivos:** `src/lib/cardioRecuperacao.ts`, `src/lib/cardioRecuperacao.test.ts`, `src/hooks/useCardioRecuperacao.ts`, `src/components/cardio/CardioRecuperacaoModal.tsx`, `app/(tabs)/_layout.tsx`, `app/(tabs)/treino.tsx`
+**Da spec:**
+- CA-12: "QUANDO o app é fechado ou morto no meio, ENTÃO ao reabrir oferece continuar, salvar ou descartar."
+- CA-15: "sem rede, fica na fila e envia depois."
+- Textos do POC (tela "Recuperação"): título "Corrida não finalizada"; subtítulo "3,20 km · 18:04 · começou às 07:12"; "O app foi fechado durante a atividade e o rastreio parou. Os pontos até ali estão salvos no aparelho."; botões "Continuar", "Finalizar e salvar", "Descartar"; aviso ao continuar "Rastreio retomado num segmento novo". Aba Treinos: card "Corrida em andamento" com "3,20 km · 18:04" (e " · pausada").
+- Pesquisa "6.1", parágrafo "Cold start". **Atenção:** a pesquisa sugere decidir por `hasStartedLocationUpdatesAsync`, mas isso não serve: o `expo-task-manager` registra a task de novo quando o app reabre e as atualizações voltam sozinhas, então o rastreio dá `true` mesmo depois de o app ter sido morto. Esta tarefa decide pelo "processo novo com rascunho aberto e `ultimoVivoEm` velho" (T16 já congela o rascunho e põe o store em `recuperacao`).
+**Ler antes:**
+- `src/hooks/usePendingWorkout.ts` e `src/components/workout/PendingWorkoutModal.tsx` (mesmo espírito: roda uma vez no cold start, só se o store em memória estiver vazio; modal transparente com `Card`; some com `useAppUpdate().blocked`).
+- `app/(tabs)/_layout.tsx` (onde `<PendingWorkoutModal />` é montado e `useCardioFila()` da T14 é chamado).
+- `app/(tabs)/treino.tsx` (bloco do botão "Iniciar cárdio" com `testID="iniciar-cardio"`, seção "Último cárdio", `onRefresh`; a T17 ligou `onGps` na folha).
+- `src/stores/useCardioGpsStore.ts` (T16: `fase` com `'recuperacao'`, `sessao` (com `ultimoVivoEm`), `tipo`, `ultimoErro`, `hidratar(userId)` → `'nenhum' | 'recuperacao' | 'finalizado'` (rascunho aberto já sai congelado por `congelarParaRecuperacao`), `continuarAposQueda`, `finalizarAposQueda`, `descartar`, `gpsEmAndamento`; o `receberLote` num processo novo também hidrata e põe em `recuperacao`), `src/services/cardioTracking.ts` (`pararRastreio`).
+- `src/hooks/useCardioEnvio.ts` (T14: `useCardioPendentes()` e a função de módulo `processarFilaCardio(userId)`, que tem a trava única da fila; **não** use `useCardioFila()` aqui: ele só pode ser montado no `app/(tabs)/_layout.tsx`).
+- `src/lib/cardioSessao.ts` (T13: `congelarParaRecuperacao`, `tempoMovimentoMs`), `src/lib/cardioFormat.ts` (`formatDistanciaKm`, `formatTempo`, `formatHora`), `src/lib/cardioActivity.ts` (`rotuloModalidade`).
+- Visual: `.specs/features/2026-12-19-cardio/assets/cardio-poc-celular.html`, telas "Recuperação" e "Aba Treinos" (card "em andamento" com brilho verde e ícone de navegação acima do "Iniciar cárdio").
+**Pronto quando:**
+- `src/lib/cardioRecuperacao.ts` (puro):
+  - `LIMITE_QUEDA_MS = 45_000`.
+  - `decidirRecuperacao({ sessaoNestaExecucao: boolean; rascunho: { status: 'aberto' | 'finalizado'; ultimoVivoEm: number | null } | null; agora: number; primeiroPlano: boolean; limiteMs?: number })` → `'nada' | 'retomar_direto' | 'perguntar_aberto' | 'perguntar_finalizado'`, nesta ordem: sessão criada/retomada nesta execução (store em `gravando`/`pausado`/`finalizado` por `iniciar`/`continuarAposQueda`/`parar`) → `nada`; sem rascunho → `nada`; `finalizado` → `perguntar_finalizado`; `aberto` com `ultimoVivoEm` nulo, ou `agora − ultimoVivoEm > limiteMs`, ou fora do primeiro plano → `perguntar_aberto`; `aberto` com `ultimoVivoEm` recente e app em primeiro plano → `retomar_direto`. **Não** recebe `fase === 'ocioso'` nem "rastreio ativo" como critério.
+  - `resumoRascunho(sessao, tipo)` → "3,20 km · 18:04 · começou às 07:12" (tempo em movimento congelado; sem distância omite o km).
+  - Testes de todas as combinações e do texto, incluindo **o caso do kill**: processo novo, store em `recuperacao` porque o `receberLote` hidratou antes do hook (logo `sessaoNestaExecucao = false`), rascunho `aberto` com `ultimoVivoEm` 10 min atrás e atualizações de localização religadas sozinhas → `perguntar_aberto` (e não `nada` nem `retomar_direto`); o mesmo com `ultimoVivoEm` 20 s atrás e primeiro plano → `retomar_direto`; com 20 s atrás e `primeiroPlano = false` → `perguntar_aberto`; limite exato (`= limiteMs`) → `retomar_direto`, `limiteMs + 1` → `perguntar_aberto`.
+- `useCardioRecuperacao()` (uma vez por processo, com trava de módulo, com usuário logado): se o store está numa sessão desta execução → nada; senão `const r = await hidratar(user.id)` (aberto sai congelado e em `recuperacao`; idempotente se o `receberLote` já tiver hidratado) e chama `decidirRecuperacao` com `ultimoVivoEm` da sessão hidratada (o `congelarParaRecuperacao` não o altera e o `receberLote` em `recuperacao` não processa leituras), `agora = Date.now()` e `primeiroPlano = AppState.currentState === 'active'`:
+  - `retomar_direto` → `continuarAposQueda()` + `router.push('/cardio/ativo')` + aviso "Rastreio retomado num segmento novo" (erro → `alert.showError(err)` e cai no modal de `perguntar_aberto`);
+  - `perguntar_aberto` → `pararRastreio()` (as atualizações podem ter religado sozinhas; a notificação/indicador não deve ficar ligado enquanto a pessoa decide) e expõe os dados para o modal;
+  - `perguntar_finalizado` → expõe os dados (com `ultimoErro`) para o modal.
+  - Ações: `continuar()` → `continuarAposQueda()` + `router.push('/cardio/ativo')` + aviso "Rastreio retomado num segmento novo"; `finalizarESalvar()` → `finalizarAposQueda()` + `router.push('/cardio/resumo')`; `verResumo()` (finalizado) → `router.push('/cardio/resumo')`; `descartar()` → confirmação "Descartar esta atividade?" / "O trajeto gravado será apagado do aparelho. Essa ação não pode ser desfeita." → `descartar()` do store. Erros → `alert.showError(err)`.
+- `CardioRecuperacaoModal` (montado em `app/(tabs)/_layout.tsx` ao lado do `<PendingWorkoutModal />`; some quando `useAppUpdate().blocked`): aberto → título "<Rótulo> não finalizada", subtítulo `resumoRascunho`, texto do POC, botões "Continuar" (`testID="cardio-recuperar-continuar"`), "Finalizar e salvar" (`testID="cardio-recuperar-salvar"`), "Descartar" (`testID="cardio-recuperar-descartar"`); finalizado → título "<Rótulo> não salva", texto "Você terminou esta atividade, mas ela ainda não foi salva." (+ a mensagem de `ultimo_erro`, se houver), botões "Ver resumo e salvar" (`testID="cardio-recuperar-resumo"`) e "Descartar".
+- `app/(tabs)/treino.tsx`, no bloco acima do botão "Iniciar cárdio": com `gpsEmAndamento`, card "<Rótulo> em andamento" + "3,20 km · 18:04" (+ " · pausada") que abre `/cardio/ativo` (`testID="cardio-em-andamento"`, atualiza a cada segundo só enquanto visível); com pendentes > 0, linha "1 cárdio aguardando envio" / "N cárdios aguardando envio" com "Tentar agora" (`testID="cardio-pendentes"`), que chama `processarFilaCardio(user.id)` (função de módulo da T14; **não** monte `useCardioFila()` nesta tela). Nada mais muda no arquivo.
+- `npx tsc --noEmit` limpo.
+**Verificar:** `npx vitest run src/lib/cardioRecuperacao.test.ts`, `npx tsc --noEmit`, `npx eslint src/lib/cardioRecuperacao.ts src/lib/cardioRecuperacao.test.ts src/hooks/useCardioRecuperacao.ts src/components/cardio/CardioRecuperacaoModal.tsx "app/(tabs)/_layout.tsx" "app/(tabs)/treino.tsx"`, `npx vitest run` verde. Roteiro completo da Fase 2 para o chat principal no Simulador iOS (Maestro), comparando com `assets/cardio-poc-celular.html` telas "Recuperação" e "Aba Treinos": iniciar uma corrida com GPS (City Run) → minimizar → aba Treino mostra "Corrida em andamento" → tocar volta à tela ao vivo → matar o app (`xcrun simctl terminate booted br.com.personafit`) → **esperar mais de 1 min** com a City Run ligada → reabrir → modal "Corrida não finalizada" com km e tempo (o tempo e a distância são os de antes do kill: não cresceram com o app morto) → "Continuar" → tela ao vivo pausada, "Retomar" grava num segmento novo → parar e salvar; repetir e escolher "Finalizar e salvar" (abre o resumo) e "Descartar" (nada salvo). Kill rápido: matar e reabrir em menos de 45 s → abre direto a tela ao vivo pausada com "Rastreio retomado num segmento novo". Fila: salvar sem rede → aba Treino mostra "1 cárdio aguardando envio" → religar a rede → "Tentar agora" ou voltar ao app → a linha some e o "Último cárdio" mostra o novo.
+**Notas:**
+- "Continuar" e `retomar_direto` ligam o rastreio de novo: só funciona com o app em primeiro plano (por isso `primeiroPlano` entra na decisão). O buraco vira segmento novo (a linha não liga e a distância não soma) e o tempo com o app morto não conta como movimento (congelado até `ultimoVivoEm`).
+- Não decida por `rastreioAtivo()`/`hasStartedLocationUpdatesAsync`: depois de um kill ele volta `true` sozinho.
+- Não confunda com o treino de musculação pendente (`PendingWorkoutModal`): são modais independentes; não mexa nele.
+- "Finalizar e salvar" depois de uma queda usa o tempo até o último ponto recebido (não conta as horas com o app morto).
