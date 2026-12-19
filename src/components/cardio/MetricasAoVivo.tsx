@@ -12,11 +12,13 @@ import type { MetricasAoVivo as Metricas } from '@/lib/cardioSessao';
 type Props = {
   metricas: Metricas;
   usaKmh: boolean;
+  /** Passos/min ao vivo. `undefined` = sem cadência (célula some); `null` = aquecendo. */
+  cadenciaSpm?: number | null;
 };
 
-function Celula({ valor, rotulo }: { valor: string; rotulo: string }) {
+function Celula({ valor, rotulo, testID }: { valor: string; rotulo: string; testID?: string }) {
   return (
-    <View className="flex-1 items-center py-2">
+    <View className="flex-1 items-center py-2" testID={testID}>
       <Text className="text-text text-xl font-bold tabular-nums" numberOfLines={1}>
         {valor}
       </Text>
@@ -26,7 +28,7 @@ function Celula({ valor, rotulo }: { valor: string; rotulo: string }) {
 }
 
 /** Tempo grande, grade de métricas e chips de parciais por km. */
-export default function MetricasAoVivo({ metricas: m, usaKmh }: Props) {
+export default function MetricasAoVivo({ metricas: m, usaKmh, cadenciaSpm }: Props) {
   const km = formatDistanciaKmValor(m.distanciaM);
   const atual = usaKmh
     ? formatVelocidadeValor(m.velocidadeAtualMps)
@@ -57,6 +59,13 @@ export default function MetricasAoVivo({ metricas: m, usaKmh }: Props) {
       </View>
       <View className="flex-row border-t border-border-subtle">
         <Celula valor={kcal} rotulo="≈ kcal" />
+        {cadenciaSpm !== undefined ? (
+          <Celula
+            testID="cardio-cadencia-ao-vivo"
+            valor={cadenciaSpm === null ? '—' : String(cadenciaSpm)}
+            rotulo="passos/min"
+          />
+        ) : null}
         <Celula valor={String(m.kmFechados)} rotulo="km fechados" />
       </View>
 

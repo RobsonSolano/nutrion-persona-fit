@@ -23,6 +23,7 @@ import {
 import { PRECISAO_MAX_M, gpsPronto } from '@/lib/cardioGps';
 import { metricasAoVivo, type SessaoGps } from '@/lib/cardioSessao';
 import { colors } from '@/lib/theme';
+import { useCadenciaAoVivo, useCadenciaStore } from '@/stores/useCadenciaStore';
 import { gpsEmAndamento, useCardioGpsStore } from '@/stores/useCardioGpsStore';
 
 const TREINO = '/(tabs)/treino' as Href;
@@ -57,7 +58,15 @@ function MetricasComTick({
     const id = setInterval(() => setTick((t) => t + 1), 1000);
     return () => clearInterval(id);
   }, []);
-  return <MetricasAoVivo metricas={metricasAoVivo(sessao, Date.now(), pesoKg)} usaKmh={usaKmh} />;
+  const agora = Date.now();
+  const cadenciaSpm = useCadenciaAoVivo(agora);
+  return (
+    <MetricasAoVivo
+      metricas={metricasAoVivo(sessao, agora, pesoKg)}
+      usaKmh={usaKmh}
+      cadenciaSpm={cadenciaSpm}
+    />
+  );
 }
 
 function LinhaAutoPausa({ valor, onChange }: { valor: boolean; onChange: (v: boolean) => void }) {
@@ -106,6 +115,11 @@ export default function CardioAtivoScreen() {
 
   const leitura = useAguardarGps(aguardando && !iniciando);
 
+  // Liga a observação do pedômetro (idempotente).
+  useEffect(() => {
+    useCadenciaStore.getState().ligarCadencia();
+  }, []);
+
   // Roteamento por fase.
   useEffect(() => {
     if (fase === 'finalizado') router.replace(RESUMO);
@@ -135,6 +149,8 @@ export default function CardioAtivoScreen() {
     iniciandoRef.current = true;
     setIniciando(true); // desliga o observador antes de iniciar o rastreio
     try {
+      // Pede a permissão de movimento no toque em "Iniciar"; não lança nem bloqueia.
+      await useCadenciaStore.getState().prepararCadencia(tipoParam);
       await useCardioGpsStore.getState().iniciar({ tipo: tipoParam, autoPausa, userId: user.id });
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } catch (err) {
