@@ -104,3 +104,43 @@ describe('parseError — cárdio', () => {
     expect(r.title).toBe('Confira os números');
   });
 });
+
+describe('parseError (GPS e objetos simples)', () => {
+  it.each([
+    ['cardio_tempo_movimento_invalido', MSG_CARDIO.tempoMovimento],
+    ['cardio_rota_invalida', MSG_CARDIO.rota],
+    ['cardio_parciais_invalidas', MSG_CARDIO.parciais],
+  ])('traduz %s', (codigo, mensagem) => {
+    const r = parseError(new Error(codigo));
+    expect(r.title).toBe('Confira os números');
+    expect(r.message).toBe(mensagem);
+  });
+
+  it('lê message de objeto simples do supabase-js', () => {
+    const r = parseError({ message: 'cardio_rota_invalida', details: null, hint: null, code: '22023' });
+    expect(r.title).toBe('Confira os números');
+    expect(r.message).toBe(MSG_CARDIO.rota);
+  });
+
+  it('código da Fase 1 em objeto simples', () => {
+    const r = parseError({ message: 'cardio_data_futura', details: null, hint: null, code: '22023' });
+    expect(r.title).toBe('Confira os números');
+    expect(r.message).toBe(MSG_CARDIO.futuro);
+  });
+
+  it('erro de rede em objeto simples vira Sem conexão', () => {
+    const r = parseError({
+      message: 'TypeError: Network request failed',
+      details: 'TypeError: Network request failed',
+      hint: '',
+      code: '',
+    });
+    expect(r.title).toBe('Sem conexão');
+  });
+
+  it('objeto sem message e null não lançam', () => {
+    expect(() => parseError({ code: '1' })).not.toThrow();
+    expect(() => parseError(null)).not.toThrow();
+    expect(() => parseError(undefined)).not.toThrow();
+  });
+});

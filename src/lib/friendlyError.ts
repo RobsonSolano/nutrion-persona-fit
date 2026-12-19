@@ -17,6 +17,16 @@ export const INSTABILIDADE =
 const TECHNICAL_MARKERS =
   /\bjson\b|failed_generation|failed to validate|violates|constraint|row-level security|undefined|cannot read|is not a function|non-2xx|stack trace|exception/i;
 
+/** PostgrestError do supabase-js é objeto simples { message, ... }, não Error. */
+function mensagemDoErro(err: unknown): string {
+  if (err instanceof Error) return err.message;
+  if (typeof err === 'object' && err !== null) {
+    const { message } = err as { message?: unknown };
+    if (typeof message === 'string') return message;
+  }
+  return String(err);
+}
+
 /**
  * Traduz mensagem técnica de erro em algo amigável pra mostrar pro user.
  * Erros 4xx/5xx genéricos viram "Tivemos uma instabilidade...". Erros
@@ -24,7 +34,7 @@ const TECHNICAL_MARKERS =
  * mensagem específica.
  */
 export function parseError(err: unknown): { title: string; message: string } {
-  const raw = err instanceof Error ? err.message : String(err);
+  const raw = mensagemDoErro(err);
   const lower = raw.toLowerCase();
 
   // Casos conhecidos com mensagem própria.
@@ -94,6 +104,9 @@ export function parseError(err: unknown): { title: string; message: string } {
     ['cardio_rpm_invalido', MSG_CARDIO.rpm],
     ['cardio_calorias_invalidas', MSG_CARDIO.calorias],
     ['cardio_data_futura', MSG_CARDIO.futuro],
+    ['cardio_tempo_movimento_invalido', MSG_CARDIO.tempoMovimento],
+    ['cardio_rota_invalida', MSG_CARDIO.rota],
+    ['cardio_parciais_invalidas', MSG_CARDIO.parciais],
   ];
   for (const [codigo, message] of cardio) {
     if (lower.includes(codigo)) return { title: 'Confira os números', message };
