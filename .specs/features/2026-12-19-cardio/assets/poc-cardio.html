@@ -1,0 +1,1323 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&display=swap" />
+<title>Cárdio com GPS no Persona Fit</title>
+<meta name="claude:search" content="Plano técnico da funcionalidade Iniciar cárdio do app Persona Fit: lançamento manual ou rastreio por GPS com mapa, tempo, distância, ritmo e cadência, resumo com parciais por km, imagem compartilhável da rota e como a rota é guardada (texto curto, sem imagem de mapa no banco). Traz uma POC interativa em moldura de celular com mapa simulado, fluxos clicáveis, arquitetura, modelo de dados Supabase, cálculos, permissões, fases e riscos. Parecido com Strava ou Nike Run Club.">
+<style>
+/* ---------- POC: design system do Persona Fit (tailwind.config.js / theme.ts) ---------- */
+.pf-wrap{display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start}
+.pf-side{flex:1 1 220px;display:flex;flex-direction:column;gap:8px;min-width:200px}
+.pf-side button{all:unset;cursor:pointer;display:block;padding:10px 12px;border-radius:10px;border:1px solid var(--nc-line);background:var(--nc-surface);font-size:14px;line-height:1.35}
+.pf-side button:focus-visible{outline:2px solid var(--nc-accent);outline-offset:2px}
+.pf-side button.on{border-color:var(--nc-fg)}
+.pf-side small{display:block;color:var(--nc-muted);font-size:13px;margin-top:2px}
+.pf-side .ctl{display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:10px;border:1px dashed var(--nc-line);margin-top:4px}
+.pf-phone{--bg:#07080B;--bgd:#040507;--bge:#0F1115;--sf:#12141A;--sfr:#1A1D25;--sfm:#0B0D12;--bd:#1F232B;--bds:#2B313C;--tx:#F4F5F7;--td:#A1A6B2;--tm:#6B7180;--ti:#0A0B0E;--ac:#39FF14;--acs:#7BFF5C;--acd:#1DB954;--vi:#8B5CF6;--vis:#A78BFA;--dg:#F43F5E;--wn:#F59E0B;--in:#38BDF8;
+  flex:none;width:360px;max-width:100%;height:740px;border-radius:46px;border:10px solid #1A1D25;background:var(--bg);position:relative;overflow:hidden;color:var(--tx);font:15px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text",Roboto,"Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.pf-phone *{box-sizing:border-box}
+.pf-phone button{font:inherit;color:inherit;cursor:pointer}
+.pf-phone button:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.pf-scroll{position:absolute;inset:0;overflow-y:auto;padding:44px 0 96px;background:radial-gradient(120% 40% at 50% 0%,rgba(57,255,20,.16),rgba(29,185,84,.04) 55%,rgba(7,8,11,0) 75%),var(--bg);scrollbar-width:none}
+.pf-scroll.full{padding-bottom:24px}
+.pf-scroll::-webkit-scrollbar{display:none}
+.pf-status{position:absolute;top:0;left:0;right:0;height:40px;display:flex;justify-content:space-between;align-items:center;padding:0 26px;font-size:13px;font-weight:600;z-index:5}
+.pf-status .loc{display:inline-flex;align-items:center;gap:4px;background:#0A84FF;color:#fff;border-radius:999px;padding:1px 8px}
+.pf-px{padding:0 20px}
+.pf-row{display:flex;align-items:center;gap:12px}
+.pf-col{display:flex;flex-direction:column;gap:12px}
+.pf-f1{flex:1;min-width:0}
+.pf-h1{font-size:24px;font-weight:700;margin:0}
+.pf-h2{font-size:18px;font-weight:700;margin:0}
+.pf-dim{color:var(--td);font-size:12px}
+.pf-mut{color:var(--tm);font-size:12px}
+.pf-lbl{color:var(--td);font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.2em}
+.pf-ib{height:44px;width:44px;flex:none;border-radius:16px;background:rgba(57,255,20,.1);border:1px solid rgba(57,255,20,.3);display:grid;place-items:center;color:var(--ac)}
+.pf-ib.v{background:rgba(139,92,246,.1);border-color:rgba(139,92,246,.35);color:var(--vis)}
+.pf-ib.b{background:rgba(56,189,248,.1);border-color:rgba(56,189,248,.35);color:var(--in)}
+.pf-ib.sm{height:36px;width:36px;border-radius:12px}
+.pf-card{border-radius:24px;border:1px solid var(--bd);background:var(--sf);padding:16px}
+.pf-card.glow{box-shadow:0 0 22px rgba(57,255,20,.22);background:linear-gradient(135deg,rgba(57,255,20,.10),rgba(57,255,20,0) 60%),var(--sf)}
+.pf-card.opt{display:flex;align-items:center;gap:12px;width:100%;text-align:left}
+.pf-card.opt[disabled]{opacity:.45;cursor:not-allowed}
+.pf-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;border-radius:16px;border:1px solid var(--ac);background:var(--ac);color:var(--ti)!important;font-weight:600;font-size:15px;padding:13px 18px;box-shadow:0 6px 16px rgba(57,255,20,.45)}
+.pf-btn.sec{background:var(--sfr);border-color:var(--bds);color:var(--tx)!important;box-shadow:none}
+.pf-btn.gh{background:transparent;border-color:var(--bd);color:var(--td)!important;box-shadow:none}
+.pf-btn.dg{background:transparent;border-color:rgba(244,63,94,.5);color:var(--dg)!important;box-shadow:none}
+.pf-btn.sm{padding:9px 14px;font-size:13px;width:auto}
+.pf-btn[disabled]{background:var(--sfm);border-color:var(--bd);color:var(--tm)!important;box-shadow:none;cursor:not-allowed}
+.pf-gen{display:inline-flex;align-items:center;gap:6px;border-radius:999px;border:1px solid rgba(139,92,246,.4);background:rgba(139,92,246,.1);padding:8px 12px;font-size:12px;font-weight:600;color:var(--vis)}
+.pf-play{height:40px;width:40px;flex:none;border-radius:999px;background:rgba(57,255,20,.15);border:1px solid rgba(57,255,20,.4);display:grid;place-items:center;color:var(--ac)}
+.pf-pill{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:2px 8px;font-size:10px;font-weight:700;letter-spacing:.04em;border:1px solid}
+.pf-pill.v{background:rgba(139,92,246,.18);border-color:rgba(139,92,246,.6);color:var(--vis)}
+.pf-pill.g{background:rgba(57,255,20,.1);border-color:rgba(57,255,20,.4);color:var(--ac)}
+.pf-pill.w{background:rgba(245,158,11,.12);border-color:rgba(245,158,11,.5);color:var(--wn)}
+.pf-pill.b{background:rgba(56,189,248,.12);border-color:rgba(56,189,248,.5);color:var(--in)}
+.pf-chips{display:flex;flex-wrap:wrap;gap:8px}
+.pf-chip{border-radius:999px;border:1px solid var(--bd);background:var(--sfm);padding:8px 12px;font-size:13px;font-weight:600;color:var(--td)}
+.pf-chip.on{border-color:rgba(57,255,20,.6);background:rgba(57,255,20,.1);color:var(--ac)}
+.pf-in{width:100%;border-radius:16px;border:1px solid var(--bd);background:var(--sfm);color:var(--tx);font:16px/1.3 inherit;font-family:inherit;padding:12px 14px}
+.pf-in:focus{outline:none;border-color:rgba(57,255,20,.6)}
+.pf-field{display:flex;flex-direction:column;gap:6px}
+.pf-field>span{color:var(--td);font-size:12px;font-weight:600}
+.pf-grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.pf-grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.pf-top{display:flex;align-items:center;gap:10px;padding:6px 20px 10px}
+.pf-back{height:38px;width:38px;flex:none;border-radius:14px;border:1px solid var(--bd);background:var(--sf);display:grid;place-items:center;color:var(--tx)}
+.pf-tabs{position:absolute;left:0;right:0;bottom:0;height:78px;background:rgba(7,8,11,.96);border-top:1px solid #151921;display:flex;justify-content:space-around;padding-top:10px;z-index:7}
+.pf-tabs div{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--tm)}
+.pf-tabs div.on{color:var(--ac)}
+.pf-sheet-bg{position:absolute;inset:0;background:rgba(4,5,7,.72);z-index:8}
+.pf-sheet{position:absolute;left:0;right:0;bottom:0;max-height:92%;overflow-y:auto;background:var(--bge);border-top-left-radius:28px;border-top-right-radius:28px;border:1px solid var(--bds);padding:10px 20px 24px;z-index:9;scrollbar-width:none}
+.pf-grab{width:40px;height:4px;border-radius:4px;background:var(--bds);margin:0 auto 12px}
+.pf-toast{position:absolute;left:20px;right:20px;top:52px;z-index:12;border-radius:16px;background:var(--sfr);border:1px solid rgba(57,255,20,.5);padding:12px 14px;font-size:13px;font-weight:600;color:var(--ac);box-shadow:0 0 18px rgba(57,255,20,.25)}
+.pf-sw{position:relative;width:44px;height:26px;flex:none;border-radius:999px;border:1px solid var(--bds);background:var(--sfm)}
+.pf-sw::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:999px;background:var(--tm);transition:left .15s}
+.pf-sw.on{background:rgba(57,255,20,.2);border-color:rgba(57,255,20,.6)}
+.pf-sw.on::after{left:21px;background:var(--ac)}
+.pf-div{height:1px;background:var(--bd);margin:4px 0}
+/* cárdio */
+.pf-map{display:block;width:100%;height:auto;border-radius:22px;border:1px solid var(--bd);background:#1C222D}
+.pf-mapbox{position:relative}
+.pf-mapa{position:relative}
+.pf-mapa .attr,.pf-shr .attr{position:absolute;left:8px;bottom:6px;font-size:9px;line-height:1.3;color:#d6d9df;background:rgba(0,0,0,.5);padding:1px 6px;border-radius:6px;pointer-events:none}
+.pf-shr .attr{left:auto;right:10px;top:12px;bottom:auto}
+.pf-kms{display:flex;flex-wrap:wrap;gap:6px;padding:10px 20px 0}
+.pf-kms span{font-size:11px;font-weight:600;border-radius:999px;border:1px solid var(--bd);background:var(--sfm);padding:4px 8px;color:var(--td);font-variant-numeric:tabular-nums}
+.pf-kms b{color:var(--ac);margin-right:4px}
+.pf-tip{text-decoration:underline dotted;text-underline-offset:3px;cursor:help}
+.pf-mapbox .tag{position:absolute;left:10px;top:10px;display:flex;gap:6px}
+.pf-mapbox .rc{position:absolute;right:10px;bottom:10px;height:34px;width:34px;border-radius:12px;border:1px solid var(--bds);background:rgba(18,20,26,.9);display:grid;place-items:center;color:var(--tx)}
+.pf-big{font-size:46px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.pf-met{border-radius:18px;border:1px solid var(--bd);background:var(--sf);padding:10px 12px}
+.pf-met b{display:block;font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.15}
+.pf-met span{color:var(--td);font-size:11px}
+.pf-ctrl{display:flex;justify-content:center;align-items:center;gap:18px;padding:6px 0}
+.pf-round{height:72px;width:72px;border-radius:999px;border:0;display:grid;place-items:center;background:var(--ac);color:var(--ti)!important;box-shadow:0 6px 18px rgba(57,255,20,.5)}
+.pf-round.sec{background:var(--sfr);color:var(--tx)!important;border:1px solid var(--bds);box-shadow:none}
+.pf-stop{position:relative;overflow:hidden;height:72px;width:72px;border-radius:999px;border:1px solid rgba(244,63,94,.6);background:rgba(244,63,94,.12);color:var(--dg)!important;display:grid;place-items:center;touch-action:none}
+.pf-stop .fill{position:absolute;left:0;bottom:0;width:100%;height:0;background:rgba(244,63,94,.35);transition:none}
+.pf-stop.hold .fill{height:100%;transition:height .9s linear}
+.pf-stop svg{position:relative}
+.pf-split{display:flex;align-items:center;gap:10px;font-size:13px;padding:4px 0}
+.pf-split .bar{height:8px;border-radius:8px;background:rgba(57,255,20,.55)}
+.pf-split .bar.best{background:var(--ac)}
+.pf-pulse{animation:pf-pulse 1.6s ease-out infinite;transform-origin:center;transform-box:fill-box}
+@keyframes pf-pulse{0%{opacity:.6;transform:scale(1)}100%{opacity:0;transform:scale(3)}}
+.pf-lock{position:absolute;inset:0;z-index:11;background:radial-gradient(80% 50% at 50% 20%,#1b2433,#05070a 70%);display:flex;flex-direction:column;align-items:center;padding:70px 16px 24px;border:0;width:100%;color:var(--tx);text-align:center}
+.pf-notif{width:100%;text-align:left;border-radius:20px;background:rgba(40,44,54,.85);padding:12px 14px;margin-top:28px}
+.pf-sys{position:absolute;inset:0;z-index:11;background:rgba(0,0,0,.55);display:grid;place-items:center;padding:24px}
+.pf-sys .box{width:100%;border-radius:16px;background:#2A2C31;overflow:hidden;text-align:center}
+.pf-sys .box p{margin:0;padding:16px 16px 4px;font-weight:600;font-size:15px}
+.pf-sys .box small{display:block;color:#B6B9C1;font-size:12px;padding:0 16px 14px}
+.pf-sys .box button{display:block;width:100%;border:0;border-top:1px solid #3A3D44;background:transparent;color:#0A84FF;padding:12px;font-size:15px}
+.pf-shr{position:relative;width:100%;border-radius:18px;overflow:hidden;border:1px solid var(--bds);background:#111;color:#fff;font-family:"Barlow Condensed","Roboto Condensed","Arial Narrow",sans-serif}
+.pf-shr.story{aspect-ratio:9/16}.pf-shr.feed{aspect-ratio:4/5}
+.pf-shr .bg,.pf-shr .veu{position:absolute;inset:0}
+.pf-shr .bg svg,.pf-shr .bg img{width:100%;height:100%;display:block;object-fit:cover;filter:blur(1px);transform:scale(1.03)}
+.pf-shr .veu{background:linear-gradient(180deg,rgba(0,0,0,0) 0%,rgba(0,0,0,0) 55%,rgba(0,0,0,.6) 100%)}
+.pf-shr .veu.mapa{background:linear-gradient(180deg,rgba(4,5,7,.55),rgba(4,5,7,.35) 45%,rgba(4,5,7,.8))}
+.pf-shr .marca{position:absolute;left:14px;top:14px;display:flex;align-items:center;gap:7px;font-weight:700;font-size:15px;letter-spacing:.08em;font-style:italic;text-shadow:0 1px 8px rgba(0,0,0,.55)}
+.pf-shr .marca img{width:28px;height:28px;border-radius:999px;mix-blend-mode:screen}
+.pf-shr .base{position:absolute;left:14px;right:14px;bottom:14px;display:flex;flex-direction:column}
+.pf-shr .rota{align-self:flex-end;width:40%;aspect-ratio:1;margin-bottom:8px;overflow:visible}
+.pf-shr .ativ{font-size:17px;font-weight:600;letter-spacing:.14em;margin-bottom:4px;text-shadow:0 1px 6px rgba(0,0,0,.4)}
+.pf-shr .nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.pf-shr .nums b{display:block;font-size:21px;font-weight:700;line-height:1.05;letter-spacing:.02em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pf-shr .nums span{display:block;font-size:9.5px;letter-spacing:.22em;opacity:.9;margin-top:3px}
+.pf-shr .nums div:nth-child(2){text-align:center}.pf-shr .nums div:nth-child(3){text-align:right}
+.pf-shr.story .bg img{object-position:50% 50%}
+.pf-shr.feed .bg img{object-position:50% 72%}
+.pf-shr.story .veu{background:linear-gradient(180deg,rgba(0,0,0,0) 0%,rgba(0,0,0,0) 70%,rgba(0,0,0,.35) 100%)}
+.pf-shr .faixa{position:absolute;left:0;right:0;bottom:0;height:118px;backdrop-filter:blur(12px) brightness(.72);-webkit-backdrop-filter:blur(12px) brightness(.72);-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 34px);mask-image:linear-gradient(180deg,transparent 0,#000 34px)}
+.pf-shr.story .base{bottom:16px}
+.pf-shr.story .linha{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin-bottom:6px}
+.pf-shr.story .linha .ativ{margin-bottom:0}
+.pf-shr.story .rota{width:24%;margin:0;align-self:auto}
+.pf-shr.story .faixa{height:150px}
+.pf-shr.mapa .bg svg{filter:none;transform:none}
+.pf-thumbs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.pf-thumbs button{padding:0;border:2px solid transparent;border-radius:14px;overflow:hidden;aspect-ratio:9/16;background:#111}
+.pf-thumbs button.on{border-color:var(--ac)}
+.pf-thumbs img{width:100%;height:100%;display:block;object-fit:cover}
+.pf-met.sm{padding:8px 10px}.pf-met.sm b{font-size:16px}
+@media (prefers-reduced-motion:reduce){.pf-sw::after{transition:none}.pf-pulse{animation:none}.pf-stop.hold .fill{transition:none;height:100%}}
+/* doc */
+.qlist{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:10px}
+.qlist li{padding-left:4px}
+</style>
+</head>
+<body>
+<div id="app"><p style="padding:24px;font-family:system-ui">Carregando o plano de cárdio com GPS…</p></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/preact/10.24.3/preact.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/preact/10.24.3/hooks.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/htm/3.1.1/htm.umd.min.js"></script>
+<script src="nano-canvas.js"></script>
+<script>
+{
+const N = NanoCanvas, { html, useState, useStore, useEffect, useRef, useMemo } = N;
+
+/* ===================== Ícones (traços do Lucide) ===================== */
+const P = {
+  plus: "M5 12h14M12 5v14", chevR: "m9 18 6-6-6-6", chevL: "m15 18-6-6 6-6", play: "M6 3l14 9-14 9z",
+  pause: "M6 4h4v16H6zM14 4h4v16h-4z", stop: "M6 6h12v12H6z", check: "M20 6 9 17l-5-5", x: "M18 6 6 18M6 6l12 12",
+  share: "M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8M16 6l-4-4-4 4M12 2v13",
+  flame: "M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z",
+  clock: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM12 6v6l4 2",
+  dumbbell: "M14.4 14.4 9.6 9.6M18.66 21.49a2 2 0 1 1-2.83-2.83l-1.77 1.77a2 2 0 1 1-2.83-2.83l6.36-6.36a2 2 0 1 1 2.83 2.83l-1.77 1.77a2 2 0 1 1 2.83 2.83zM21.5 21.5l-1.4-1.4M3.9 3.9 2.5 2.5M6.4 12.77a2 2 0 1 1-2.83-2.83l1.77-1.77a2 2 0 1 1-2.83-2.83l2.83-2.83a2 2 0 1 1 2.83 2.83l1.77-1.77a2 2 0 1 1 2.83 2.83z",
+  home: "M3 10l9-7 9 7v10a2 2 0 0 1-2 2h-4v-7H9v7H5a2 2 0 0 1-2-2z", chat: "M7.9 20A9 9 0 1 0 4 16.1L2 22Z",
+  user: "M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8z",
+  pin: "M20 10c0 5-5.54 10.19-7.4 11.8a1 1 0 0 1-1.2 0C9.54 20.19 4 15 4 10a8 8 0 0 1 16 0M12 7a3 3 0 1 0 0 6 3 3 0 0 0 0-6z",
+  trophy: "M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M4 22h16M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22M18 2H6v7a6 6 0 0 0 12 0V2Z",
+  nav: "M3 11l19-9-9 19-2-8-8-2z", activity: "M22 12h-4l-3 9L9 3l-3 9H2",
+  edit: "M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z", lock: "M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4",
+  target: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM22 12h-4M6 12H2M12 6V2M12 22v-4",
+  sparkle: "M12 3l1.9 5.8L20 10l-6.1 1.2L12 17l-1.9-5.8L4 10l6.1-1.2z",
+  trash: "M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2",
+  alert: "M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z",
+};
+const Ic = ({ n, s = 18, w = 2, c = "currentColor", fill = "none" }) =>
+  html`<svg width=${s} height=${s} viewBox="0 0 24 24" fill=${fill} stroke=${c} stroke-width=${w} stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d=${P[n]} /></svg>`;
+
+/* ===================== Modalidades e fórmulas ===================== */
+// MET fixo: Compendium of Physical Activities 2024 (conferir códigos ao implementar). Corrida e caminhada com distância usam ACSM.
+const TIPOS = [
+  { k: "corrida", l: "Corrida", gps: true, v: 3.05, met: 9.8 },
+  { k: "caminhada", l: "Caminhada", gps: true, v: 1.45, met: 3.5 },
+  { k: "bike", l: "Bike", gps: true, v: 6.1, met: 8.0, kmh: true },
+  { k: "esteira", l: "Esteira", met: 9.0 },
+  { k: "bike_ergometrica", l: "Bike ergométrica", met: 6.8, kmh: true, rpm: true },
+  { k: "eliptico", l: "Elíptico", met: 5.0 },
+  { k: "remo", l: "Remo", met: 7.0 },
+  { k: "natacao", l: "Natação", met: 5.8 },
+  { k: "outro", l: "Outro", met: 5.0, semDist: true },
+];
+const tipo = (k) => TIPOS.find((t) => t.k === k) || TIPOS[0];
+const PESO = 75; // kg, viria de profiles.weight_kg
+
+function metDe(k, vMps) {
+  const vmin = vMps * 60;
+  if (vMps > 0 && (k === "corrida" || k === "esteira")) return (0.2 * vmin + 3.5) / 3.5;
+  if (vMps > 0 && k === "caminhada") return (0.1 * vmin + 3.5) / 3.5;
+  return tipo(k).met;
+}
+const kcalDe = (k, vMps, seg) => metDe(k, vMps) * PESO * seg / 3600;
+
+/* ===================== Formatação pt-BR ===================== */
+const nf = (v, c = 2) => v.toLocaleString("pt-BR", { minimumFractionDigits: c, maximumFractionDigits: c });
+const km = (m) => nf(m / 1000);
+const p2 = (n) => String(n).padStart(2, "0");
+function tempo(s) { s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60; return h ? `${h}:${p2(m)}:${p2(x)}` : `${p2(m)}:${p2(x)}`; }
+function ritmo(sPorKm) { if (!isFinite(sPorKm) || sPorKm <= 0 || sPorKm > 3600) return "–'––\""; const m = Math.floor(sPorKm / 60), x = Math.round(sPorKm % 60); return x === 60 ? `${m + 1}'00"` : `${m}'${p2(x)}"`; }
+function tempoLongo(s) { s = Math.max(0, Math.floor(s)); return `${p2(Math.floor(s / 3600))}:${p2(Math.floor(s / 60) % 60)}:${p2(s % 60)}`; }
+const kmh = (mps) => nf(mps * 3.6, 1);
+
+/* ===================== Rota real: Parque Ibirapuera, São Paulo ===================== */
+// Gerada uma única vez, offline, no roteador público OSRM com perfil a pé (routing.openstreetmap.de, dados OpenStreetMap).
+// A página não chama roteador nenhum: a polyline abaixo está embutida. Lugar público, saída e chegada no Monumento às Bandeiras.
+const ROTA_POLY = "po|nChnx{GPU`@q@Na@NYp@uBpBmFr@kBVo@JQDITYVWROHIXQn@WrCmAzFaCVQPs@FKXUQGe@ZUFAGVIJIHKFQFOBWOWNVP?VANAHIJMFMFDe@r@?NXSNIv@KRQJLNOt@aAv@eAl@y@^i@d@o@QK`AkAh@[dBk@d@GXAR@VBn@H@@XHh@Pf@d@JJDDHNTh@@DRj@b@zAHVBLVtAHr@@NRtA?F?z@?{@rBfAPIFXJAXAR?J@VDHBLJRTZr@L^DHOLNL~@j@D`@AX}@hAOTBRV^VNXb@RDPOG[C]NWTE??RJHTB`AJj@f@n@FNRn@Xj@i@bAKb@APw@Cc@?E?GBc@Fe@Ne@Ro@^SJIDIJw@d@q@b@URq@j@QTO\\Wr@Sd@M^B?ADg@d@E@e@\\m@^_@L]Bc@D_@?k@K[C[@g@H@E[H]JUFc@N_@JQBI@_@B[?]AOC[Cg@GiAGmF_@o@IuAW]Mk@UGEKEYCFFJFd@Ne@OKGGG[EUCY?c@@QBQ@]DyAH?LgBPc@GgBeAq@}@i@oAGWAK@JFVh@nAp@|@fBdAb@FfBQ?Ma@@_@?WEWC[Ic@Oi@[]]a@q@So@Su@Ug@ACEACAE@C?CBCBCDGXCAGAKCKKNS";
+const MAPA = { src: "mapa-ibirapuera.jpg", z: 16, x0: 24272, y0: 37186, tam: 1280, attr: "© OpenStreetMap contributors" };
+const MPP = 156543.03392 * Math.cos(-23.585 * Math.PI / 180) / 2 ** 16; // metros por pixel do mosaico (zoom 16)
+function decodePoly(str) {
+  const out = []; let i = 0, lat = 0, lng = 0;
+  while (i < str.length) {
+    for (let k = 0; k < 2; k++) {
+      let sh = 0, res = 0, b;
+      do { b = str.charCodeAt(i++) - 63; res |= (b & 0x1f) << sh; sh += 5; } while (b >= 0x20);
+      const d = res & 1 ? ~(res >> 1) : res >> 1;
+      if (k === 0) lat += d; else lng += d;
+    }
+    out.push([lat / 1e5, lng / 1e5]);
+  }
+  return out;
+}
+function encodePoly(pts) {
+  let s = "", pl = 0, pg = 0;
+  const enc = (v) => { v = v < 0 ? ~(v << 1) : v << 1; let o = ""; while (v >= 0x20) { o += String.fromCharCode((0x20 | (v & 0x1f)) + 63); v >>= 5; } return o + String.fromCharCode(v + 63); };
+  for (const [la, ln] of pts) { const a = Math.round(la * 1e5), b = Math.round(ln * 1e5); s += enc(a - pl) + enc(b - pg); pl = a; pg = b; }
+  return s;
+}
+function haversine(a, b) {
+  const R = 6371008.8, r = Math.PI / 180, dLat = (b[0] - a[0]) * r, dLng = (b[1] - a[1]) * r;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+function proj(lat, lng) {
+  const n = 2 ** MAPA.z, r = lat * Math.PI / 180;
+  return [((lng + 180) / 360 * n - MAPA.x0) * 256, ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n - MAPA.y0) * 256];
+}
+const ROTA = (() => {
+  const ll = decodePoly(ROTA_POLY); let m = 0;
+  const pts = ll.map((p, i) => { if (i) m += haversine(ll[i - 1], p); const [x, y] = proj(p[0], p[1]); return { lat: p[0], lng: p[1], x, y, m }; });
+  return { pts, total: m };
+})();
+const VOLTA_M = ROTA.total, MPU = MPP;
+function llEm(m) {
+  const P2 = ROTA.pts; m = Math.max(0, Math.min(VOLTA_M, m));
+  let lo = 0, hi = P2.length - 1;
+  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (P2[mid].m <= m) lo = mid; else hi = mid; }
+  const a = P2[lo], b = P2[hi], f = b.m > a.m ? (m - a.m) / (b.m - a.m) : 0;
+  return { lat: a.lat + (b.lat - a.lat) * f, lng: a.lng + (b.lng - a.lng) * f, x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f };
+}
+const pontoEm = (m) => { const p = llEm(m); return [p.x, p.y]; };
+const dPath = (pts) => pts.length < 2 ? "" : "M" + pts.map((p) => p[0].toFixed(1) + " " + p[1].toFixed(1)).join("L");
+// Douglas-Peucker em metros (projeção local), como no app ao salvar
+function simplifica(ll, tol) {
+  if (ll.length < 3) return ll.slice();
+  const lat0 = ll[0][0] * Math.PI / 180, xy = ll.map(([a, b]) => [b * 111320 * Math.cos(lat0), a * 110540]);
+  const keep = new Uint8Array(ll.length); keep[0] = keep[ll.length - 1] = 1;
+  const pilha = [[0, ll.length - 1]];
+  while (pilha.length) {
+    const [i, j] = pilha.pop(); let dm = 0, im = -1;
+    const [x1, y1] = xy[i], [x2, y2] = xy[j], L = Math.hypot(x2 - x1, y2 - y1) || 1e-9;
+    for (let k = i + 1; k < j; k++) { const d = Math.abs((y2 - y1) * xy[k][0] - (x2 - x1) * xy[k][1] + x2 * y1 - y2 * x1) / L; if (d > dm) { dm = d; im = k; } }
+    if (dm > tol && im > 0) { keep[im] = 1; pilha.push([i, im], [im, j]); }
+  }
+  return ll.filter((_, k) => keep[k]);
+}
+// O que o app gravaria em cardio_activities.route_polyline
+const cacheFinal = new WeakMap();
+function rotaFinal(s) {
+  if (cacheFinal.has(s.fixes)) return cacheFinal.get(s.fixes);
+  const ll = s.fixes.map((f) => [f.lat, f.lng]);
+  const simp = simplifica(ll, 4);
+  const poly = encodePoly(simp);
+  let m = 0;
+  const pts = simp.map((p, i) => { if (i) m += haversine(simp[i - 1], p); const [x, y] = proj(p[0], p[1]); return { x, y, m }; });
+  const r = { pts, poly, bytes: poly.length, brutos: ll.length, simplificados: simp.length, jsonBytes: JSON.stringify(ll.map(([a, b]) => [+a.toFixed(6), +b.toFixed(6)])).length };
+  cacheFinal.set(s.fixes, r);
+  return r;
+}
+const xyDe = (pts, a = 0, b = Infinity) => pts.filter((p) => p.m >= a && p.m <= b).map((p) => [p.x, p.y]);
+
+const clampVb = (x, y, w, h) => { if (w > MAPA.tam) { h = h * MAPA.tam / w; w = MAPA.tam; } if (h > MAPA.tam) { w = w * MAPA.tam / h; h = MAPA.tam; } return [Math.max(0, Math.min(MAPA.tam - w, x)), Math.max(0, Math.min(MAPA.tam - h, y)), w, h]; };
+function enquadra(pts, W, H, folga) {
+  const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+  const x0 = Math.min(...xs), y0 = Math.min(...ys), w0 = Math.max(...xs) - x0, h0 = Math.max(...ys) - y0;
+  let w = w0 * folga, h = h0 * folga; if (w / h > W / H) h = w * H / W; else w = h * W / H;
+  return clampVb(x0 + w0 / 2 - w / 2, y0 + h0 / 2 - h / 2, w, h);
+}
+
+function Mapa({ s, aguardando, segue, pts: ptsFixos, ocultarPonta }) {
+  const W = 320, H = 300;
+  const pts = ptsFixos || (s ? xyDe(s.fixes) : []);
+  const ini = pontoEm(0), atual = pts.length ? pts[pts.length - 1] : ini;
+  const vb = aguardando || segue || pts.length < 2 ? clampVb(atual[0] - 190, atual[1] - 190 * H / W, 380, 380 * H / W) : enquadra(pts, W, H, 1.18);
+  const k = vb[2] / W, acc = s ? s.acc : 0;
+  return html`<div class="pf-mapa"><svg class="pf-map" viewBox=${vb.map((v) => v.toFixed(1)).join(" ")} role="img" aria-label=${aguardando ? "Mapa do Parque Ibirapuera com sua posição aguardando sinal de GPS" : `Mapa do Parque Ibirapuera com o trajeto: ${km(s ? s.d : 0)} km`}>
+    <image href=${MAPA.src} x="0" y="0" width=${MAPA.tam} height=${MAPA.tam} preserveAspectRatio="none" />
+    ${pts.length > 1 && html`<path d=${dPath(pts)} fill="none" stroke="rgba(57,255,20,.25)" stroke-width="9" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round" />
+      <path d=${dPath(pts)} fill="none" stroke="#39FF14" stroke-width="3.5" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round" />`}
+    ${aguardando
+      ? html`<circle cx=${ini[0]} cy=${ini[1]} r=${acc / MPP} fill="rgba(56,189,248,.15)" stroke="rgba(56,189,248,.5)" vector-effect="non-scaling-stroke" />
+        <circle cx=${ini[0]} cy=${ini[1]} r=${6 * k} fill="#38BDF8" stroke="#fff" stroke-width="2" vector-effect="non-scaling-stroke" />`
+      : html`${!ocultarPonta && pts.length > 1 && html`<circle cx=${pts[0][0]} cy=${pts[0][1]} r=${5 * k} fill="#fff" stroke="#39FF14" stroke-width="2.5" vector-effect="non-scaling-stroke" />`}
+        <circle class="pf-pulse" cx=${atual[0]} cy=${atual[1]} r=${6 * k} fill="#39FF14" /><circle cx=${atual[0]} cy=${atual[1]} r=${6 * k} fill="#39FF14" stroke="#07080B" stroke-width="2" vector-effect="non-scaling-stroke" />`}
+  </svg><span class="attr">${MAPA.attr}</span></div>`;
+}
+
+/* ===================== Simulação (substitui o GPS na POC) ===================== */
+// Paradas nas travessias do Complexo Viário Ayrton Senna (posições medidas na rota)
+const SEMAFOROS = [1065, 3536];
+const TETO_MPS = { caminhada: 4, corrida: 8, bike: 25 };
+const gauss = () => { let u = 0; while (!u) u = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * Math.random()); };
+function novaSim(k) {
+  return { k, status: "idle", acc: 48, el: 0, mov: 0, dv: 0, d: 0, kcal: 0, passos: 0, cad: 0, v: 0, dt: 0, hist: [[0, 0]], splits: [], ultSplit: 0, pts: 0, desc: 0, descVel: 0, accSoma: 0, ultAcc: 6, parado: 0, paradoHa: 0, semaforos: SEMAFOROS.slice(), autoP: false, vmax: 0, inicio: "07:12", fixAcc: 0, fixes: [], ancora: null, movAncora: 0, nx: 0, ny: 0, fim: false };
+}
+function velocidade(k, mov) {
+  if (k === "caminhada") return 1000 / (720 + 40 * Math.sin(mov / 420) + 18 * Math.sin(mov / 97)); // 12:00/km ± 40 s
+  if (k === "corrida") return 1000 / (330 + 20 * Math.sin(mov / 300) + 8 * Math.sin(mov / 61));
+  return tipo(k).v * (1 + 0.07 * Math.sin(mov / 70));
+}
+function metSim(k, v) { if (v <= 0) return 1.3; if (k === "caminhada") return 3.5; return metDe(k, v); }
+function passo(s, dt, autoPausa) {
+  if (s.status !== "run" && s.status !== "pause") return s;
+  const n = { ...s, el: s.el + dt, dt };
+  if (s.status === "pause") return n;
+  if (n.parado <= 0 && n.semaforos.length && n.dv >= n.semaforos[0]) { n.parado = 45; n.semaforos = n.semaforos.slice(1); }
+  let v = 0;
+  if (n.fim) v = 0; else if (n.parado > 0) n.parado -= dt; else v = velocidade(s.k, n.mov);
+  n.paradoHa = v === 0 ? n.paradoHa + dt : 0;
+  n.v = v; n.autoP = autoPausa && v === 0 && n.paradoHa >= 8;
+  const movAnt = n.mov, dvAnt = n.dv, dMov = n.autoP ? 0 : dt;
+  n.mov += dMov;
+  n.dv = Math.min(VOLTA_M, n.dv + v * dt); if (n.dv >= VOLTA_M - 0.5) n.fim = true;
+  n.vmax = Math.max(n.vmax, v);
+  // pontos de GPS: 1 a cada 2 s, com ruído de 3–8 m; ~6% chegam com precisão ruim
+  n.fixAcc += dt;
+  const novos = [], splits = n.splits.slice();
+  while (n.fixAcc >= 2) {
+    n.fixAcc -= 2;
+    const f = Math.min(1, Math.max(0, 1 - n.fixAcc / dt));
+    const tFix = n.el - n.fixAcc, movFix = movAnt + dMov * f;
+    const real = llEm(dvAnt + (n.dv - dvAnt) * f);
+    const ruim = Math.random() < 0.06, acc = ruim ? 26 + Math.random() * 20 : 3 + Math.random() * 5;
+    const ac = Math.min(acc, 8); n.nx = 0.96 * n.nx + gauss() * ac * 0.07; n.ny = 0.96 * n.ny + gauss() * ac * 0.07; // deriva lenta, como GPS real
+    const ex = n.nx + (ruim ? gauss() * acc : 0), ey = n.ny + (ruim ? gauss() * acc : 0);
+    const lat = real.lat + ey / 110540, lng = real.lng + ex / (111320 * Math.cos(real.lat * Math.PI / 180));
+    n.pts++; n.ultAcc = acc;
+    if (acc > 25) { n.desc++; continue; }                                   // filtro 1: precisão
+    const ult = novos.length ? novos[novos.length - 1] : n.fixes[n.fixes.length - 1];
+    if (ult) {
+      const dtf = tFix - ult.t;
+      if (dtf <= 0 || haversine([ult.lat, ult.lng], [lat, lng]) / dtf > (TETO_MPS[s.k] || 25)) { n.desc++; n.descVel++; continue; } // filtros 2 e 3
+    }
+    const fix = { lat, lng, acc, t: tFix, m: n.d };
+    if (!n.ancora) { n.ancora = fix; n.movAncora = movFix; }
+    else {
+      const da = haversine([n.ancora.lat, n.ancora.lng], [lat, lng]);
+      if (da > Math.max(3, (n.ancora.acc + acc) / 4)) {                     // filtro 4: jitter parado
+        const antes = n.d; n.d += da;
+        while (n.d >= (splits.length + 1) * 1000) {
+          const alvo = (splits.length + 1) * 1000, tc = n.movAncora + (alvo - antes) / (n.d - antes) * (movFix - n.movAncora);
+          splits.push(tc - n.ultSplit); n.ultSplit = tc;
+        }
+        n.ancora = fix; n.movAncora = movFix;
+      }
+    }
+    fix.m = n.d; const [x, y] = proj(lat, lng); fix.x = x; fix.y = y;
+    n.accSoma += acc; novos.push(fix);
+  }
+  if (novos.length) n.fixes = n.fixes.concat(novos);
+  n.splits = splits;
+  n.kcal += metSim(s.k, v) * PESO * dMov / 3600;
+  n.cad = v > 0 && (s.k === "corrida" || s.k === "caminhada") ? (s.k === "corrida" ? 150 + 7 * v : 110 + 4 * Math.sin(n.mov / 200)) + (Math.random() - 0.5) * 3 : 0;
+  n.passos += n.cad * dMov / 60;
+  n.hist = [...n.hist.slice(-120), [n.mov, n.d]];
+  return n;
+}
+function ritmoAtual(s) {
+  const jan = Math.max(30, 3 * (s.dt || 0));
+  const h = s.hist.find((x) => x[0] >= s.mov - jan);
+  if (!h || s.mov - h[0] < 5 || s.d - h[1] < 5) return Infinity;
+  return (s.mov - h[0]) / (s.d - h[1]) * 1000;
+}
+// Caminhada completa de exemplo (1 volta, ~1 h), usada no resumo e no card quando ainda não houve simulação
+const AMOSTRA = (() => { let s = { ...novaSim("caminhada"), status: "run" }; let g = 0; while (!s.fim && g++ < 5000) s = passo(s, 4, true); for (let i = 0; i < 3; i++) s = passo(s, 4, true); return { ...s, status: "done" }; })();
+
+/* ===================== Moldura ===================== */
+function Shell({ children, tab = true, toast, overlay, rastreando }) {
+  return html`<div class="pf-phone" role="region" aria-label="Protótipo do app em moldura de celular">
+    <div class="pf-status"><span>${rastreando ? html`<span class="loc"><${Ic} n="nav" s=${10} w=${3} />9:41</span>` : "9:41"}</span><span>5G  87%</span></div>
+    <div class=${"pf-scroll" + (tab ? "" : " full")}>${children}</div>
+    ${tab && html`<nav class="pf-tabs" aria-label="Abas do app">
+      <div><${Ic} n="home" s=${22} />Home</div><div><${Ic} n="chat" s=${22} />Chat</div>
+      <div class="on"><${Ic} n="dumbbell" s=${22} w=${2.5} />Treino</div><div><${Ic} n="trophy" s=${22} />Desafios</div><div><${Ic} n="user" s=${22} />Perfil</div></nav>`}
+    ${toast && html`<div class="pf-toast" role="status">${toast}</div>`}
+    ${overlay}
+  </div>`;
+}
+const Topo = ({ titulo, sub, voltar, acao }) => html`<div class="pf-top">
+  <button class="pf-back" onClick=${voltar} aria-label="Voltar"><${Ic} n="chevL" /></button>
+  <div class="pf-f1"><div class="pf-h2">${titulo}</div>${sub && html`<div class="pf-dim">${sub}</div>`}</div>${acao}</div>`;
+
+function MiniRota({ pts }) {
+  const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+  const x0 = Math.min(...xs) - 6, y0 = Math.min(...ys) - 6, w = Math.max(...xs) - x0 + 6, h = Math.max(...ys) - y0 + 6;
+  return html`<svg width="44" height="44" viewBox=${`${x0} ${y0} ${w} ${h}`} aria-hidden="true" style="flex:none;border-radius:12px;background:#0E1F15;border:1px solid var(--bd)"><path d=${dPath(pts)} fill="none" stroke="#39FF14" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round" /></svg>`;
+}
+
+/* ===================== Telas ===================== */
+function TelaTreinos({ go, st, toast, overlay }) {
+  const rotinas = [["Peito e tríceps A", "Peito · 7 exercícios"], ["Costas e bíceps B", "Costas · 6 exercícios"], ["Pernas completo", "Pernas · 8 exercícios"]];
+  const vivo = st.sim.status === "run" || st.sim.status === "pause";
+  return html`<${Shell} toast=${toast} overlay=${overlay} rastreando=${vivo}>
+    <div class="pf-px pf-row" style="padding-top:8px;padding-bottom:6px;gap:12px">
+      <div class="pf-ib" style="height:48px;width:48px"><${Ic} n="dumbbell" s=${22} /></div>
+      <div style="flex:1;min-width:0"><div class="pf-h1" style="font-size:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Meus Treinos</div><div class="pf-dim" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">3 treinos salvos</div></div>
+      <span class="pf-gen" style="flex-shrink:0;white-space:nowrap;padding:6px 9px;font-size:11px;gap:4px"><${Ic} n="sparkle" s=${12} />Gerar novo</span>
+    </div>
+    <div class="pf-px pf-col" style="padding-top:10px">
+      ${vivo && html`<button class="pf-card glow pf-row" style="padding:12px 14px;text-align:left;width:100%" onClick=${() => go("aovivo")}>
+        <div class="pf-ib sm"><${Ic} n="nav" s=${16} /></div>
+        <div class="pf-f1"><div style="font-weight:700">${tipo(st.sim.k).l} em andamento</div><div class="pf-dim">${km(st.sim.d)} km · ${tempo(st.sim.mov)}${st.sim.status === "pause" ? " · pausada" : ""}</div></div><${Ic} n="chevR" s=${16} c="#6B7180" /></button>`}
+      <button class="pf-btn sec" onClick=${() => go("escolha")} disabled=${vivo}><${Ic} n="play" s=${16} c="#39FF14" fill="#39FF14" />Iniciar cárdio</button>
+      ${rotinas.map(([n, s]) => html`<div class="pf-card pf-row" style="padding:14px 16px">
+        <div class="pf-ib sm"><${Ic} n="dumbbell" s=${16} /></div>
+        <div class="pf-f1"><div style="font-weight:600">${n}</div><div class="pf-dim">${s}</div></div>
+        <div class="pf-play"><${Ic} n="play" s=${15} fill="currentColor" /></div></div>`)}
+      <div class="pf-row" style="margin-top:10px"><div class="pf-lbl pf-f1">Último cárdio</div><span class="pf-dim" style="color:var(--ac)">Ver histórico</span></div>
+      ${st.salvos.slice(0, 1).map((a) => html`<div class="pf-card pf-row" style="padding:12px 14px">
+        ${a.src === "gps" && a.path ? html`<${MiniRota} pts=${a.path} />` : html`<div class="pf-ib b"><${Ic} n="activity" s=${20} /></div>`}
+        <div class="pf-f1"><div class="pf-row" style="gap:6px"><span style="font-weight:600">${tipo(a.k).l}</span><span class=${"pf-pill " + (a.src === "gps" ? "g" : "b")}>${a.src === "gps" ? "GPS" : "MANUAL"}</span></div>
+          <div class="pf-dim">${[a.d ? km(a.d) + " km" : null, tempo(a.t), a.kcal ? "≈ " + Math.round(a.kcal) + " kcal" : null].filter(Boolean).join(" · ")}</div></div>
+        <span class="pf-mut">${a.dia}</span></div>`)}
+    </div>
+  </${Shell}>`;
+}
+
+function SheetEscolha({ go, st, set, toast }) {
+  const T = tipo(st.k);
+  const sheet = html`<div class="pf-sheet-bg" onClick=${() => go("treinos")}></div>
+    <div class="pf-sheet" role="dialog" aria-label="Iniciar cárdio">
+      <div class="pf-grab"></div>
+      <div class="pf-h2">Iniciar cárdio</div>
+      <div class="pf-dim" style="margin:4px 0 12px">Escolha a modalidade e como registrar.</div>
+      <div class="pf-chips">${TIPOS.map((t) => html`<button class=${"pf-chip" + (st.k === t.k ? " on" : "")} aria-pressed=${st.k === t.k} onClick=${() => set({ k: t.k })}>${t.l}</button>`)}</div>
+      <div class="pf-col" style="margin-top:16px">
+        <button class="pf-card opt glow" disabled=${!T.gps} onClick=${() => go("permissao")}>
+          <div class="pf-ib"><${Ic} n="nav" s=${20} /></div>
+          <div class="pf-f1"><div style="font-weight:700">Iniciar com GPS</div><div class="pf-dim">${T.gps ? "Mapa, distância, ritmo e tempo ao vivo, mesmo com a tela bloqueada" : "Em ambiente fechado o GPS não mede. Lance manualmente."}</div></div><${Ic} n="chevR" s=${16} c="#6B7180" /></button>
+        <button class="pf-card opt" onClick=${() => go("manual")}>
+          <div class="pf-ib b"><${Ic} n="edit" s=${20} /></div>
+          <div class="pf-f1"><div style="font-weight:700">Lançar manualmente</div><div class="pf-dim">Tempo, distância${T.rpm ? ", RPM" : ""} e calorias do painel do aparelho ou do relógio</div></div><${Ic} n="chevR" s=${16} c="#6B7180" /></button>
+      </div>
+    </div>`;
+  return html`<${TelaTreinos} go=${go} st=${st} toast=${toast} overlay=${sheet} />`;
+}
+
+function TelaManual({ go, st, salvar }) {
+  const T = tipo(st.k);
+  const [h, setH] = useStore("man-h", "0"), [mi, setMi] = useStore("man-min", "40"), [dist, setDist] = useStore("man-km", "6,5");
+  const [rpm, setRpm] = useStore("man-rpm", "85"), [kcalU, setKcalU] = useStore("man-kcal", ""), [nota, setNota] = useStore("man-nota", "");
+  const seg = ((+h || 0) * 60 + (+mi || 0)) * 60;
+  const m = T.semDist ? 0 : Math.round((parseFloat(String(dist).replace(",", ".")) || 0) * 1000);
+  const v = seg > 0 && m > 0 ? m / seg : 0;
+  const est = seg > 0 ? kcalDe(st.k, v, seg) : 0;
+  const kcal = kcalU !== "" ? +kcalU || 0 : est;
+  const ok = seg > 0 && seg <= 86400 && m <= 1000000 && (!T.rpm || (+rpm >= 0 && +rpm <= 300));
+  return html`<${Shell} tab=${false}>
+    <${Topo} titulo=${"Lançar " + T.l.toLowerCase()} sub="Manual · conta como treino de hoje" voltar=${() => go("escolha")} />
+    <div class="pf-px pf-col">
+      <div class="pf-field"><span>Data</span><input id="man-data" class="pf-in" value="Hoje, 18 dez" readonly /></div>
+      <div class="pf-grid2">
+        <label class="pf-field"><span>Horas</span><input id="man-h" class="pf-in" inputmode="numeric" value=${h} onInput=${(e) => setH(e.target.value.replace(/\D/g, ""))} /></label>
+        <label class="pf-field"><span>Minutos</span><input id="man-min" class="pf-in" inputmode="numeric" value=${mi} onInput=${(e) => setMi(e.target.value.replace(/\D/g, ""))} /></label>
+      </div>
+      ${!T.semDist && html`<label class="pf-field"><span>Distância (km)</span><input id="man-km" class="pf-in" inputmode="decimal" value=${dist} onInput=${(e) => setDist(e.target.value)} /></label>`}
+      ${T.rpm && html`<label class="pf-field"><span>RPM médio (painel da bike)</span><input id="man-rpm" class="pf-in" inputmode="numeric" value=${rpm} onInput=${(e) => setRpm(e.target.value.replace(/\D/g, ""))} /></label>`}
+      ${v > 0 && html`<div class="pf-card pf-row" style="padding:12px 14px"><div class="pf-f1"><div class="pf-dim">${T.kmh ? "Velocidade média" : "Ritmo médio"}</div><div style="font-weight:700;font-size:18px">${T.kmh ? kmh(v) + " km/h" : ritmo(seg / (m / 1000)) + " /km"}</div></div>
+        <div class="pf-f1"><div class="pf-dim">Duração</div><div style="font-weight:700;font-size:18px">${tempo(seg)}</div></div></div>`}
+      <label class="pf-field"><span>Calorias</span>
+        <div class="pf-row"><input id="man-kcal" class="pf-in" inputmode="numeric" placeholder=${"≈ " + Math.round(est)} value=${kcalU} onInput=${(e) => setKcalU(e.target.value.replace(/\D/g, ""))} />
+          ${kcalU !== "" && html`<button class="pf-btn gh sm" onClick=${(e) => { e.preventDefault(); setKcalU(""); }}>Estimar</button>`}</div>
+        <span class="pf-mut" style="font-weight:400">${kcalU === "" ? `Estimativa: ${Math.round(est)} kcal (${v > 0 && (st.k === "corrida" || st.k === "caminhada" || st.k === "esteira") ? "ACSM pela velocidade" : "MET " + nf(T.met, 1)} × ${PESO} kg do perfil). Digite para usar o valor do relógio.` : "Valor informado por você (calories_source = 'user')"}</span></label>
+      <label class="pf-field"><span>Notas</span><input id="man-nota" class="pf-in" placeholder="Opcional" value=${nota} onInput=${(e) => setNota(e.target.value)} /></label>
+      <button class="pf-btn" disabled=${!ok} onClick=${() => { salvar({ k: st.k, src: "manual", d: m, t: seg, kcal }); setKcalU(""); setNota(""); }}><${Ic} n="check" s=${18} w=${3} />Salvar como treino</button>
+      <div class="pf-mut" style="text-align:center">Grava workout_sessions + cardio_activities numa só chamada (RPC log_cardio_activity).</div>
+    </div>
+  </${Shell}>`;
+}
+
+function TelaPermissao({ go, st, set }) {
+  const [fase, setFase] = useState("pre");
+  const T = tipo(st.k);
+  const permitir = () => { set({ sim: { ...novaSim(st.k), status: "gps" } }); go("aovivo"); };
+  const dialogo = fase === "dialog" && html`<div class="pf-sys" role="alertdialog" aria-label="Pedido de localização do sistema">
+    <div class="box"><p>Permitir que "Persona Fit" use sua localização?</p>
+      <small>O Persona Fit usa sua localização para desenhar o trajeto e medir distância e ritmo das suas corridas, caminhadas e pedaladas enquanto você registra a atividade.</small>
+      <button onClick=${permitir}>Permitir uma vez</button>
+      <button onClick=${permitir} style="font-weight:600">Permitir durante o uso do app</button>
+      <button onClick=${() => setFase("negado")}>Não permitir</button></div></div>`;
+  return html`<${Shell} tab=${false} overlay=${dialogo}>
+    <${Topo} titulo=${T.l + " com GPS"} voltar=${() => go("escolha")} />
+    <div class="pf-px pf-col" style="padding-top:20px">
+      ${fase !== "negado" ? html`
+        <div class="pf-ib" style="height:64px;width:64px;border-radius:22px;margin:0 auto"><${Ic} n="pin" s=${30} /></div>
+        <div class="pf-h1" style="text-align:center;font-size:22px">Precisamos da sua localização durante a atividade</div>
+        <div class="pf-card pf-col" style="gap:10px">
+          ${[["nav", "Só enquanto você registra", "Começa quando você toca em Iniciar e para quando toca em Parar."], ["lock", "Funciona com a tela bloqueada", "Uma notificação fica fixa enquanto o trajeto é gravado."], ["user", "Sua rota é sua", "Não aparece para outras pessoas. Seu professor vê os números e o trajeto."]].map(([i, t, d]) =>
+            html`<div class="pf-row" style="align-items:flex-start"><div class="pf-ib sm"><${Ic} n=${i} s=${16} /></div><div class="pf-f1"><div style="font-weight:600">${t}</div><div class="pf-dim">${d}</div></div></div>`)}
+        </div>
+        <button class="pf-btn" onClick=${() => setFase("dialog")}>Continuar</button>
+        <div class="pf-mut" style="text-align:center">Pedimos só "durante o uso do app". Nunca "sempre".</div>`
+      : html`
+        <div class="pf-ib" style="height:64px;width:64px;border-radius:22px;margin:0 auto;background:rgba(245,158,11,.12);border-color:rgba(245,158,11,.5);color:var(--wn)"><${Ic} n="alert" s=${30} /></div>
+        <div class="pf-h1" style="text-align:center;font-size:22px">Sem localização não dá para medir o trajeto</div>
+        <div class="pf-dim" style="text-align:center">Você pode liberar nos Ajustes do aparelho ou lançar a atividade à mão com tempo e distância.</div>
+        <button class="pf-btn sec" onClick=${() => setFase("pre")}>Abrir Ajustes</button>
+        <button class="pf-btn" onClick=${() => go("manual")}>Lançar manualmente</button>`}
+    </div>
+  </${Shell}>`;
+}
+
+function TelaAoVivo({ go, st, set, toast, setToast }) {
+  const s = st.sim, T = tipo(s.k);
+  const [segurando, setSegurando] = useState(false);
+  const [bloq, setBloq] = useState(false);
+  const tm = useRef(null);
+  const parar = () => { set({ sim: { ...s, status: "done" } }); go("resumo"); };
+  const iniciaHold = () => { setSegurando(true); tm.current = setTimeout(() => { tm.current = null; setSegurando(false); parar(); }, 900); };
+  const cancelaHold = () => { if (!tm.current) return; clearTimeout(tm.current); tm.current = null; setSegurando(false); setToast("Segure o botão para parar"); };
+  if (s.status === "idle" || s.status === "done") {
+    return html`<${Shell} tab=${false}><${Topo} titulo="Atividade com GPS" voltar=${() => go("treinos")} />
+      <div class="pf-px pf-col"><div class="pf-dim">Nenhuma atividade em andamento.</div>
+      <button class="pf-btn" onClick=${() => set({ sim: { ...novaSim(st.k), status: "gps" } })}>Começar uma ${T.l.toLowerCase()}</button></div></${Shell}>`;
+  }
+  const aguardando = s.status === "gps", pronto = aguardando && s.acc <= 20;
+  const rAtual = ritmoAtual(s), rMedio = s.d > 20 ? s.mov / (s.d / 1000) : Infinity;
+  const aceitos = s.pts - s.desc;
+  const lock = bloq && html`<button class="pf-lock" onClick=${() => setBloq(false)} aria-label="Tela bloqueada simulada. Toque para voltar ao app">
+    <div style="font-size:64px;font-weight:300;line-height:1">9:41</div><div class="pf-dim">quinta-feira, 18 de dezembro</div>
+    <div class="pf-notif"><div class="pf-row" style="gap:8px"><div class="pf-ib sm" style="height:26px;width:26px;border-radius:8px"><${Ic} n="dumbbell" s=${14} /></div><span class="pf-dim pf-f1">PERSONA FIT · agora</span></div>
+      <div style="font-weight:700;margin-top:6px">${T.l} em andamento</div>
+      <div class="pf-dim">Registrando seu trajeto. ${km(s.d)} km · ${tempo(s.mov)}${s.status === "pause" ? " · pausada" : ""}</div></div>
+    <div class="pf-mut" style="margin-top:auto">O rastreio continua: foreground service no Android, indicador azul no iPhone. Toque para voltar.</div></button>`;
+  return html`<${Shell} tab=${false} toast=${toast} overlay=${lock} rastreando=${!aguardando}>
+    <div class="pf-top" style="padding-bottom:8px">
+      <button class="pf-back" onClick=${() => go("treinos")} aria-label="Minimizar"><${Ic} n="chevL" /></button>
+      <div class="pf-f1"><div class="pf-h2">${T.l}</div><div class="pf-dim">${aguardando ? "Aguardando GPS · Parque Ibirapuera" : s.status === "pause" ? "Pausada" : s.fim ? "Você voltou ao início: pause e pare" : s.autoP ? "Auto-pausa: parado no semáforo" : s.v === 0 ? "Parado no semáforo" : "Gravando trajeto · Parque Ibirapuera"}</div></div>
+      ${!aguardando && html`<button class="pf-back" onClick=${() => setBloq(true)} aria-label="Simular tela bloqueada"><${Ic} n="lock" s=${16} /></button>`}
+    </div>
+    <div class="pf-px">
+      <div class="pf-mapbox"><${Mapa} s=${s} aguardando=${aguardando} segue=${true} />
+        <div class="tag">${aguardando
+          ? html`<span class=${"pf-pill " + (pronto ? "g" : "w")}>GPS ${pronto ? "pronto" : "procurando"} · ${Math.round(s.acc)} m</span>`
+          : html`<span class=${"pf-pill " + (s.ultAcc > 25 ? "w" : "g")}>GPS ${Math.round(s.ultAcc)} m${s.ultAcc > 25 ? " · ponto descartado" : ""}</span>${s.autoP && html`<span class="pf-pill v">AUTO-PAUSA</span>`}${s.fim && html`<span class="pf-pill g">VOLTA COMPLETA</span>`}`}</div>
+        <span class="rc" aria-hidden="true"><${Ic} n="target" s=${16} /></span></div>
+    </div>
+    ${aguardando ? html`<div class="pf-px pf-col" style="padding-top:16px">
+        <div class="pf-dim" style="text-align:center">${pronto ? "Sinal bom. Pode começar." : "Procurando satélites. Fique em local aberto."}</div>
+        <button class="pf-btn" disabled=${!pronto} onClick=${() => set({ sim: { ...s, status: "run" } })}><${Ic} n="play" s=${16} fill="currentColor" />Iniciar</button>
+        <div class="pf-mut" style="text-align:center">Iniciar libera com precisão de até 20 m, como Strava e Nike Run Club.</div></div>`
+    : html`<div class="pf-px" style="text-align:center;padding-top:12px">
+        <div class="pf-lbl">Tempo em movimento</div><div class="pf-big" aria-live="off">${tempo(s.mov)}</div>
+        <div class="pf-mut">total ${tempo(s.el)}</div></div>
+      <div class="pf-px pf-grid3" style="padding-top:12px">
+        <div class="pf-met"><b>${km(s.d)}</b><span>km</span></div>
+        <div class="pf-met"><b>${T.kmh ? kmh(s.v) : ritmo(rAtual)}</b><span>${T.kmh ? "km/h agora" : "ritmo atual"}</span></div>
+        <div class="pf-met"><b>${T.kmh ? (s.mov ? kmh(s.d / s.mov) : "0,0") : ritmo(rMedio)}</b><span>${T.kmh ? "km/h média" : "ritmo médio"}</span></div>
+        <div class="pf-met"><b>${T.kmh ? "—" : Math.round(s.cad) || "—"}</b><span>${T.kmh ? "RPM: sem sensor" : "passos/min"}</span></div>
+        <div class="pf-met" title=${`kcal = MET ${nf(metSim(s.k, s.v || 1.4), 1)} × ${PESO} kg × horas em movimento`}><b>${Math.round(s.kcal)}</b><span class="pf-tip">≈ kcal</span></div>
+        <div class="pf-met"><b>${s.splits.length}</b><span>km fechados</span></div>
+      </div>
+      ${s.splits.length > 0 && html`<div class="pf-kms" aria-label="Parciais por km">${s.splits.map((x, i) => html`<span><b>km ${i + 1}</b>${T.kmh ? kmh(1000 / x) : ritmo(x)}</span>`)}</div>`}
+      <div class="pf-ctrl" style="padding-top:14px">
+        ${s.status === "run"
+          ? html`<button class="pf-round" onClick=${() => set({ sim: { ...s, status: "pause" } })} aria-label="Pausar"><${Ic} n="pause" s=${28} fill="currentColor" /></button>`
+          : html`<button class="pf-round" onClick=${() => set({ sim: { ...s, status: "run" } })} aria-label="Retomar"><${Ic} n="play" s=${28} fill="currentColor" /></button>
+            <button class=${"pf-stop" + (segurando ? " hold" : "")} aria-label="Parar (segure)" onPointerDown=${iniciaHold} onPointerUp=${cancelaHold} onPointerLeave=${cancelaHold}
+              onKeyDown=${(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); parar(); } }}><span class="fill"></span><${Ic} n="stop" s=${26} fill="currentColor" /></button>`}
+      </div>
+      <div class="pf-mut" style="text-align:center;padding:0 20px">${s.status === "run" ? "Pause para ver o botão Parar." : "Segure o quadrado para parar (evita toque acidental no bolso)."} GPS: ${aceitos} pontos aceitos, ${s.desc} descartados.</div>`}
+  </${Shell}>`;
+}
+
+function TelaResumo({ go, st, set, salvar }) {
+  const s = st.sim.status === "done" ? st.sim : AMOSTRA, T = tipo(s.k);
+  const melhor = Math.min(...s.splits), pior = Math.max(...s.splits);
+  const aceitos = s.pts - s.desc, rf = rotaFinal(s);
+  return html`<${Shell} tab=${false}>
+    <${Topo} titulo=${"Resumo da " + T.l.toLowerCase()} sub=${`Hoje · ${s.inicio}${st.sim.status === "done" ? "" : " · exemplo"}`} voltar=${() => go("treinos")} />
+    <div class="pf-px pf-col">
+      <div style="margin:0 -12px"><${Mapa} s=${s} pts=${xyDe(rf.pts)} /></div>
+      <div class="pf-row" style="align-items:flex-end"><div class="pf-f1"><div class="pf-lbl">Distância</div><div class="pf-big" style="font-size:28px">${km(s.d)}<span style="font-size:14px;color:var(--td)"> km</span></div></div>
+        <div style="text-align:right"><div class="pf-lbl">${T.kmh ? "Média" : "Ritmo"}</div><div style="font-size:17px;font-weight:700">${T.kmh ? kmh(s.d / s.mov) + " km/h" : ritmo(s.mov / (s.d / 1000)) + " /km"}</div></div></div>
+      <div class="pf-grid3">
+        <div class="pf-met sm"><b>${tempo(s.mov)}</b><span>em movimento</span></div>
+        <div class="pf-met sm"><b>${tempo(s.el)}</b><span>tempo total</span></div>
+        <div class="pf-met sm"><b>${Math.round(s.kcal)}</b><span>≈ kcal</span></div>
+        ${!T.kmh && html`<div class="pf-met sm"><b>${s.mov ? Math.round(s.passos / s.mov * 60) : "—"}</b><span>passos/min</span></div>`}
+        <div class="pf-met sm"><b>${Math.round(s.d / 1000 * 2.7)} m</b><span>subida (aprox.)</span></div>
+        <div class="pf-met sm"><b>${kmh(s.vmax)}</b><span>km/h máx.</span></div>
+      </div>
+      ${s.splits.length > 0 && html`<div class="pf-card" style="padding:12px 14px">
+        <div class="pf-lbl" style="margin-bottom:6px">Parciais por km</div>
+        ${s.splits.map((x, i) => html`<div class="pf-split"><span style="width:34px" class="pf-dim">km ${i + 1}</span>
+          <div class="pf-f1"><div class=${"bar" + (x === melhor ? " best" : "")} style=${`width:${Math.max(25, (x / pior) * 100)}%`}></div></div>
+          <b style="width:54px;text-align:right;font-variant-numeric:tabular-nums">${T.kmh ? kmh(1000 / x) : ritmo(x)}</b></div>`)}
+        <div class="pf-mut" style="margin-top:4px">Instante de cada km interpolado entre dois pontos de GPS.</div></div>`}
+      <div class="pf-mut">GPS: ${aceitos} pontos aceitos · ${s.desc} descartados (precisão pior que 25 m) · precisão média ${aceitos ? Math.round(s.accSoma / aceitos) : "—"} m. <span class="pf-tip" title=${`kcal = MET × ${PESO} kg × horas em movimento`}>Calorias: ${s.k === "caminhada" ? "MET 3,5" : "MET/ACSM"} × ${PESO} kg × horas em movimento.</span></div>
+      <div class="pf-card" style="padding:12px 14px"><div class="pf-lbl">O que vai para o banco</div>
+        <div class="pf-dim" style="margin-top:6px">${rf.brutos} pontos de GPS → ${rf.simplificados} após Douglas-Peucker (4 m) → <b style="color:var(--ac)">${rf.bytes.toLocaleString("pt-BR")} bytes</b> de encoded polyline (os pontos brutos em JSON teriam ${rf.jsonBytes.toLocaleString("pt-BR")} bytes).</div></div>
+      <button class="pf-btn" onClick=${() => salvar({ k: s.k, src: "gps", d: s.d, t: s.mov, kcal: s.kcal, path: xyDe(rf.pts) })}><${Ic} n="check" s=${18} w=${3} />Salvar como treino (cárdio)</button>
+      <button class="pf-btn sec" onClick=${() => go("compartilhar")}><${Ic} n="share" s=${16} />Compartilhar imagem</button>
+      <button class="pf-btn dg" onClick=${() => { set({ sim: novaSim(st.k) }); go("treinos", "Atividade descartada"); }}><${Ic} n="trash" s=${16} />Descartar</button>
+    </div>
+  </${Shell}>`;
+}
+
+/* Foto de fundo do modo Foto (Unsplash License): só as pernas correndo, com motion blur; recorte 9:16 com o chão estendido embaixo para os dados */
+const FOTOS = [
+  { id: "rua", nome: "Pernas correndo com motion blur", src: "fotos/pernas-corrida.jpg", autor: "James Lee", href: "https://unsplash.com/photos/a-blurry-photo-of-a-person-running-_QvszySFByg" },
+];
+const foto = (id) => FOTOS.find((f) => f.id === id) || FOTOS[0];
+
+function CardShare({ s, fundo, fmt, corte }) {
+  const T = tipo(s.k), rf = rotaFinal(s);
+  const pts = xyDe(rf.pts, corte, rf.pts[rf.pts.length - 1].m - corte);
+  const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+  const x0 = Math.min(...xs) - 3, y0 = Math.min(...ys) - 3, w = Math.max(...xs) - x0 + 3, h = Math.max(...ys) - y0 + 3;
+  const nums = [[km(s.d) + " KM", "DISTÂNCIA"], [tempoLongo(s.mov), "DURAÇÃO"], [Math.round(s.kcal) + " KCAL", "CALORIAS"]];
+  const mapa = fundo === "mapa";
+  const rota = html`<svg class="rota" viewBox=${`${x0} ${y0} ${w} ${h}`} preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+    <path d=${dPath(pts)} fill="none" stroke="rgba(0,0,0,.35)" stroke-width="5.5" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round" />
+    <path d=${dPath(pts)} fill="none" stroke="#fff" stroke-width="2.6" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round" /></svg>`;
+  // no modo mapa, enquadra a rota na parte de cima do card (a faixa de dados fica embaixo)
+  const asp = fmt === "story" ? 0.5625 : 0.8;
+  // rota entre o logo (topo) e a faixa de dados (base): ocupa ~58% da altura, centrada a 41%
+  const fh0 = Math.max(h / (fmt === "story" ? 0.6 : 0.56), (w * 1.15) / asp), fw0 = fh0 * asp;
+  const [fx, fy, fw, fh] = clampVb(x0 + w / 2 - fw0 / 2, y0 + h / 2 - fh0 * (fmt === "story" ? 0.42 : 0.4), fw0, fh0);
+  return html`<div class=${"pf-shr " + fmt + (mapa ? " mapa" : "")} role="img" aria-label=${`Card da ${T.l.toLowerCase()} com ${mapa ? "o mapa do trajeto" : "foto"}: ${km(s.d)} km em ${tempoLongo(s.mov)}, ${Math.round(s.kcal)} kcal`}>
+    <div class="bg">${mapa
+      ? html`<svg viewBox=${`${fx} ${fy} ${fw} ${fh}`} preserveAspectRatio="xMidYMid slice" aria-hidden="true"><image href=${MAPA.src} x="0" y="0" width=${MAPA.tam} height=${MAPA.tam} preserveAspectRatio="none" />
+          <rect x="0" y="0" width=${MAPA.tam} height=${MAPA.tam} fill="rgba(4,5,7,.18)" />
+          <path d=${dPath(pts)} fill="none" stroke="rgba(57,255,20,.25)" stroke-width="9" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round" />
+          <path d=${dPath(pts)} fill="none" stroke="#39FF14" stroke-width="3.5" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round" />
+          ${!corte && html`<circle cx=${pts[0][0]} cy=${pts[0][1]} r=${fw / 60} fill="#fff" stroke="#39FF14" stroke-width="2" vector-effect="non-scaling-stroke" />`}
+          <circle cx=${pts[pts.length - 1][0]} cy=${pts[pts.length - 1][1]} r=${fw / 60} fill="#39FF14" stroke="#07080B" stroke-width="2" vector-effect="non-scaling-stroke" /></svg>`
+      : html`<img src=${foto("rua").src} alt="" />`}</div>
+    <div class="veu"></div>
+    ${(fmt === "story" || mapa) && html`<div class="faixa"></div>`}
+    <div class="marca"><img src="logo.png" alt="" /><span>PERSONA FIT</span></div>
+    ${mapa && html`<span class="attr">${MAPA.attr}</span>`}
+    <div class="base">
+      ${fmt === "story"
+        ? html`<div class="linha"><div class="ativ">${T.l.toUpperCase()}</div>${!mapa && rota}</div>`
+        : html`${!mapa && rota}<div class="ativ">${T.l.toUpperCase()}</div>`}
+      <div class="nums">${nums.map(([v, l]) => html`<div><b>${v}</b><span>${l}</span></div>`)}</div>
+    </div>
+  </div>`;
+}
+
+function TelaCompartilhar({ go, st, toast, setToast }) {
+  const s = st.sim.status === "done" ? st.sim : AMOSTRA;
+  const [esconder, setEsconder] = useStore("shr-esconder", true);
+  const [fmt, setFmt] = useStore("shr-fmt", "story");
+  const [fundo, setFundo] = useStore("shr-fundo", "foto");
+  const corte = esconder && s.d > 800 ? 200 : 0;
+  return html`<${Shell} tab=${false} toast=${toast}>
+    <${Topo} titulo="Compartilhar" sub=${fmt === "story" ? "Story 1080×1920" : "Feed 1080×1350"} voltar=${() => go("resumo")} />
+    <div class="pf-px pf-col">
+      <${CardShare} s=${s} fundo=${fundo} fmt=${fmt} corte=${corte} />
+      <div class="pf-grid2">${[["foto", "Foto"], ["mapa", "Mapa"]].map(([k, l]) =>
+        html`<button class=${"pf-chip" + (fundo === k ? " on" : "")} aria-pressed=${fundo === k} onClick=${() => setFundo(k)}>${l}</button>`)}</div>
+      <div class="pf-row"><div class="pf-f1"><div style="font-weight:600;font-size:14px">Esconder início e fim</div><div class="pf-dim">Corta 200 m de cada ponta da rota</div></div>
+        <button class=${"pf-sw" + (esconder ? " on" : "")} role="switch" aria-checked=${esconder} aria-label="Esconder início e fim" onClick=${() => setEsconder(!esconder)}></button></div>
+      <div class="pf-grid2">${[["story", "Story 9:16"], ["feed", "Feed 4:5"]].map(([k, l]) => html`<button class=${"pf-chip" + (fmt === k ? " on" : "")} aria-pressed=${fmt === k} onClick=${() => setFmt(k)}>${l}</button>`)}</div>
+      <button class="pf-btn" onClick=${() => setToast("Abriria o menu nativo (expo-sharing) com o PNG capturado no aparelho")}><${Ic} n="share" s=${16} />Compartilhar</button>
+      <div class="pf-mut" style="text-align:center">Card montado e capturado no celular. Nada sobe para o servidor.</div>
+    </div>
+  </${Shell}>`;
+}
+
+function SheetRecuperar({ go, st, set, toast }) {
+  const sheet = html`<div class="pf-sheet-bg"></div>
+    <div class="pf-sheet" role="dialog" aria-label="Atividade não finalizada">
+      <div class="pf-grab"></div>
+      <div class="pf-row"><div class="pf-ib" style="background:rgba(245,158,11,.12);border-color:rgba(245,158,11,.5);color:var(--wn)"><${Ic} n="alert" s=${20} /></div>
+        <div class="pf-f1"><div class="pf-h2">Corrida não finalizada</div><div class="pf-dim">3,20 km · 18:04 · começou às 07:12</div></div></div>
+      <div class="pf-dim" style="margin:12px 0">O app foi fechado durante a atividade e o rastreio parou. Os pontos até ali estão salvos no aparelho.</div>
+      <div class="pf-col">
+        <button class="pf-btn" onClick=${() => { let x = { ...novaSim("corrida"), status: "run" }; while (x.d < 3200 && !x.fim) x = passo(x, 2, true); set({ sim: { ...x, status: "pause" } }); go("aovivo", "Rastreio retomado num segmento novo"); }}><${Ic} n="play" s=${16} fill="currentColor" />Continuar</button>
+        <button class="pf-btn sec" onClick=${() => { let x = { ...novaSim("corrida"), status: "run" }; while (x.d < 3200 && !x.fim) x = passo(x, 2, true); set({ sim: { ...x, status: "done" } }); go("resumo"); }}>Finalizar e salvar</button>
+        <button class="pf-btn dg" onClick=${() => go("treinos", "Rascunho descartado")}>Descartar</button>
+      </div>
+    </div>`;
+  return html`<${TelaTreinos} go=${go} st=${st} toast=${toast} overlay=${sheet} />`;
+}
+
+const TELAS = [
+  ["treinos", "Aba Treinos", "Botão Iniciar cárdio e cárdio recente"],
+  ["escolha", "Iniciar cárdio", "Modalidade + manual ou GPS"],
+  ["manual", "Lançamento manual", "Tempo, distância, RPM e calorias estimadas"],
+  ["permissao", "Permissão", "Explicação antes do pedido do sistema"],
+  ["aovivo", "Ao vivo (simulação real)", "Caminhada no Ibirapuera: mapa real, ritmo, passos/min, parciais"],
+  ["resumo", "Resumo", "Mapa, parciais por km, salvar como treino"],
+  ["compartilhar", "Imagem para compartilhar", "Card com a rota e os dados"],
+  ["recuperar", "Recuperação", "App fechado no meio da corrida"],
+];
+
+function POC() {
+  const [tela, setTela] = useStore("poc-tela", "treinos");
+  const [toast, setToast0] = useState("");
+  const [mult, setMult] = useStore("poc-vel", "60");
+  const [congelada, setCongelada] = useState(false);
+  const [autoP, setAutoP] = useStore("poc-autop", true);
+  const [st, setSt] = useState({ k: "caminhada", sim: novaSim("caminhada"), salvos: [{ k: "caminhada", src: "manual", d: 3100, t: 2400, kcal: 160, dia: "ter" }] });
+  const set = (p) => setSt((o) => ({ ...o, ...p }));
+  const tRef = useRef(null);
+  const setToast = (m) => { setToast0(m); clearTimeout(tRef.current); if (m) tRef.current = setTimeout(() => setToast0(""), 2600); };
+  const go = (t, msg) => { setTela(t); setToast(msg || ""); };
+  const cfg = useRef({ mult: 60, autoP: true, congelada: false }); cfg.current = { mult: +mult || 60, autoP, congelada };
+  const status = st.sim.status;
+  useEffect(() => {
+    if (status === "run" || status === "pause") {
+      const id = setInterval(() => { if (!cfg.current.congelada) setSt((o) => ({ ...o, sim: passo(o.sim, 0.25 * cfg.current.mult, cfg.current.autoP) })); }, 250);
+      return () => clearInterval(id);
+    }
+    if (status === "gps") {
+      const id = setInterval(() => setSt((o) => o.sim.status === "gps" ? { ...o, sim: { ...o.sim, acc: Math.max(6 + Math.random() * 3, o.sim.acc * 0.8) } } : o), 350);
+      return () => clearInterval(id);
+    }
+  }, [status]);
+  const salvar = (a) => { set({ salvos: [{ ...a, dia: "hoje" }, ...st.salvos], sim: a.src === "gps" ? novaSim(st.k) : st.sim }); go("treinos", "Salvo como treino de cárdio. Conta na sequência de hoje."); };
+  const abrir = (k) => {
+    if (k === "aovivo" && (status === "idle" || status === "done")) set({ sim: { ...novaSim(tipo(st.k).gps ? st.k : "corrida"), status: "gps" }, k: tipo(st.k).gps ? st.k : "corrida" });
+    go(k);
+  };
+  const props = { go, st, set, toast, setToast, salvar };
+  const T = { treinos: TelaTreinos, escolha: SheetEscolha, manual: TelaManual, permissao: TelaPermissao, aovivo: TelaAoVivo, resumo: TelaResumo, compartilhar: TelaCompartilhar, recuperar: SheetRecuperar }[tela] || TelaTreinos;
+  return html`<div class="pf-wrap">
+    <${T} ...${props} />
+    <div class="pf-side" aria-label="Telas da POC">
+      ${TELAS.map(([k, t, d]) => html`<button class=${tela === k ? "on" : ""} onClick=${() => abrir(k)}><b>${t}</b><small>${d}</small></button>`)}
+      <div class="ctl">
+        <${N.Select} id="poc-mult" label="Velocidade da simulação" value=${mult} onChange=${(v) => setMult(v && v.target ? v.target.value : v)}
+          options=${[{ value: "1", label: "1× (tempo real)" }, { value: "10", label: "10×" }, { value: "60", label: "60× (1 h em 1 min)" }, { value: "240", label: "240×" }]} />
+        <${N.Button} variant="secondary" onClick=${() => setCongelada(!congelada)}>${congelada ? "Retomar simulação" : "Pausar simulação"}</${N.Button}>
+        <${N.Toggle} id="poc-autop" label="Auto-pausa nos semáforos" checked=${autoP} onChange=${(v) => setAutoP(v && v.target ? v.target.checked : v)} />
+        <${N.Button} variant="secondary" onClick=${() => { setSt({ k: "caminhada", sim: novaSim("caminhada"), salvos: [{ k: "caminhada", src: "manual", d: 3100, t: 2400, kcal: 160, dia: "ter" }] }); go("treinos", "POC reiniciada"); }}>Reiniciar POC</${N.Button}>
+      </div>
+      <${N.Text} tone="tertiary" size="small">Simulação real: caminhada de 5,1 km no Parque Ibirapuera (São Paulo), em ritmo médio de 12:00/km. Para nas duas travessias do Complexo Viário (1,1 km e 3,5 km): com auto-pausa o tempo em movimento congela. O GPS simulado tem ruído de 3 a 8 m e cerca de 6% dos pontos são descartados pelo filtro. A 60× a volta inteira leva cerca de 1 minuto.</${N.Text}>
+    </div>
+  </div>`;
+}
+
+/* ===================== Conteúdo do plano ===================== */
+const SECOES = [
+  { id: "resumo", title: "Resumo" }, { id: "localizacao", title: "Como a localização é guardada" }, { id: "poc", title: "POC interativa" }, { id: "simulacao", title: "Simulação real" }, { id: "stack", title: "Stack recomendada" },
+  { id: "fluxos", title: "Fluxos" }, { id: "arquitetura", title: "Arquitetura" }, { id: "dados", title: "Modelo de dados" },
+  { id: "calculos", title: "Cálculos" }, { id: "cadencia", title: "Cadência e RPM" }, { id: "imagem", title: "Imagem compartilhável" },
+  { id: "permissoes", title: "Permissões e lojas" }, { id: "build", title: "Build e OTA" }, { id: "fases", title: "Fases e esforço" },
+  { id: "riscos", title: "Riscos" }, { id: "decisoes", title: "Decisões em aberto" }, { id: "fontes", title: "Fontes" },
+];
+
+const FLUXOS = {
+  manual: {
+    titulo: "Lançar cárdio manual",
+    nodes: [{ id: "a", label: "Treinos › Iniciar cárdio" }, { id: "b", label: "Escolhe a modalidade" }, { id: "c", label: "Lançar manualmente" }, { id: "d", label: "Formulário" }, { id: "e", label: "Calorias estimadas" }, { id: "f", label: "RPC log_cardio_activity" }, { id: "g", label: "Sequência e histórico" }],
+    edges: [{ from: "a", to: "b" }, { from: "b", to: "c" }, { from: "c", to: "d" }, { from: "d", to: "e" }, { from: "e", to: "f" }, { from: "f", to: "g" }],
+    details: {
+      a: { title: "Entrada", desc: "Botão novo na aba Treinos (app/(tabs)/treino.tsx), ao lado do 'Gerar novo treino'. Abre uma sheet.", file: "app/(tabs)/treino.tsx" },
+      b: { title: "Modalidade", desc: "corrida, caminhada, bike, esteira, bike ergométrica, elíptico, remo, natação, outro. Só corrida, caminhada e bike oferecem GPS; as de ambiente fechado vão direto para o manual." },
+      c: { title: "Fase 1", desc: "Sem módulo nativo novo: sai por OTA. Já alimenta sequência e, depois, os Desafios.", status: "OTA" },
+      d: { title: "Campos", desc: "Data, duração em h/min (reaproveita horaMinParaMinutos de cardioMetrics.ts), distância em km, RPM só na bike ergométrica (validação até 300 que já existe), notas. Mostra ritmo ou km/h calculado.", file: "src/lib/cardioMetrics.ts" },
+      e: { title: "Estimativa", desc: "src/lib/cardioCalories.ts (novo, com testes): ACSM para corrida/caminhada com distância, MET do Compendium para o resto, peso de profiles.weight_kg. Editável: se a pessoa digitar, calories_source = 'user'. Sem peso no perfil mostra '—' e pede para completar." },
+      f: { title: "Gravação atômica", desc: "Insere workout_sessions (routine_id null, routine_name 'Corrida · 6,5 km', duration_min) e cardio_activities na mesma transação. client_id evita duplicar." },
+      g: { title: "Efeito", desc: "Conta como treino do dia: sequência, useWeeklyActivity, crons de push, painel admin, chat-ai e visão do professor seguem funcionando sem mudança." },
+    },
+  },
+  gps: {
+    titulo: "Atividade com GPS",
+    nodes: [{ id: "a", label: "Iniciar com GPS" }, { id: "b", label: "Explicação do app" }, { id: "c", label: "Pedido do sistema" }, { id: "d", label: "Negou" }, { id: "m", label: "Lançar manual" }, { id: "e", label: "Aguardando GPS ≤ 20 m" }, { id: "f", label: "startLocationUpdates + FGS" }, { id: "g", label: "Ao vivo" }, { id: "h", label: "Pausa / auto-pausa" }, { id: "i", label: "Parar (segurar)" }, { id: "j", label: "Resumo" }, { id: "k", label: "Salvar como treino" }, { id: "l", label: "Descartar" }],
+    edges: [{ from: "a", to: "b" }, { from: "b", to: "c" }, { from: "c", to: "d" }, { from: "d", to: "m" }, { from: "c", to: "e" }, { from: "e", to: "f" }, { from: "f", to: "g" }, { from: "g", to: "h" }, { from: "h", to: "g" }, { from: "h", to: "i" }, { from: "i", to: "j" }, { from: "j", to: "k" }, { from: "j", to: "l" }],
+    details: {
+      a: { title: "Bloqueios", desc: "Não deixa iniciar se já houver treino de musculação ativo (sugestão para o MVP) ou outro cárdio em andamento." },
+      b: { title: "Contexto antes do pedido", desc: "Tela própria explicando: só durante a atividade, funciona com a tela bloqueada, a rota não é pública. Aumenta a taxa de aceite e atende App Store 5.1.1." },
+      c: { title: "requestForegroundPermissionsAsync()", desc: "Só ao tocar em Continuar. Nunca requestBackgroundPermissionsAsync. Confere a precisão: android.accuracy = 'fine'; no iOS 14+ com 'localização precisa' desligada, avisa que a distância vai ficar ruim." },
+      d: { title: "Negado", desc: "Oferece abrir os Ajustes ou lançar manualmente. Não insiste com novo pedido (o sistema não mostra de novo)." },
+      m: { title: "Saída", desc: "Cai no formulário manual com a modalidade já escolhida." },
+      e: { title: "Esperando sinal", desc: "watchPositionAsync só para o ponto azul. Iniciar libera quando accuracy ≤ 20 m. Primeiro fix aceito até 50 m só para centrar o mapa." },
+      f: { title: "Rastreio de verdade", desc: "Location.startLocationUpdatesAsync(CARDIO_TASK, { accuracy: BestForNavigation, timeInterval: 2000, distanceInterval: 5, activityType: Fitness, pausesUpdatesAutomatically: false, showsBackgroundLocationIndicator: true, foregroundService: {...} }). Precisa começar com o app visível (regra do Android 14+).", file: "src/tasks/cardioLocationTask.ts" },
+      g: { title: "Tela app/cardio-ativo.tsx", desc: "Mapa com polyline atualizada a cada ~3 s, tempo em movimento, distância, ritmo atual e médio (ou km/h na bike), cadência, kcal. Com a tela bloqueada a task segue gravando no SQLite." },
+      h: { title: "Pausa", desc: "Manual: pontos que chegam pausado abrem segmento novo (a linha não liga a pausa à retomada e a distância não soma). Auto-pausa opcional: velocidade média de ~10 s abaixo de 0,6/1,0/1,5 m/s por 8 s pausa; acima por 3 s retoma." },
+      i: { title: "Parar", desc: "Toque longo (~1 s) para evitar parar sem querer no bolso. Para o rastreio na hora: stopLocationUpdatesAsync." },
+      j: { title: "Resumo", desc: "fitToCoordinates no mapa, distância, tempo em movimento e total, ritmo, parciais por km, kcal estimadas, subida aproximada, qualidade do GPS." },
+      k: { title: "Salvar", desc: "Simplifica a rota (Douglas-Peucker 3 a 5 m), codifica em encoded polyline e chama a RPC. Se faltar rede, entra na fila." },
+      l: { title: "Descartar", desc: "Pede confirmação e apaga o rascunho local. Nada vai ao servidor." },
+    },
+  },
+  recuperar: {
+    titulo: "Recuperação no cold start",
+    nodes: [{ id: "a", label: "App abre" }, { id: "b", label: "Rascunho aberto?" }, { id: "c", label: "hasStartedLocationUpdates?" }, { id: "d", label: "Reabre a tela ao vivo" }, { id: "e", label: "Modal: não finalizada" }, { id: "f", label: "Continuar" }, { id: "g", label: "Finalizar e salvar" }, { id: "h", label: "Descartar" }],
+    edges: [{ from: "a", to: "b" }, { from: "b", to: "c" }, { from: "c", to: "d" }, { from: "c", to: "e" }, { from: "e", to: "f" }, { from: "e", to: "g" }, { from: "e", to: "h" }, { from: "f", to: "d" }],
+    details: {
+      a: { title: "Boot", desc: "A task precisa estar definida no escopo de módulo e importada no entry antes do expo-router montar (app/_layout.tsx)." },
+      b: { title: "SQLite", desc: "cardio_draft com status 'open'. Mesmo espírito do usePendingWorkout do treino de musculação." },
+      c: { title: "Location.hasStartedLocationUpdatesAsync(CARDIO_TASK)", desc: "true: o rastreio continuou em segundo plano. false: o app foi morto (usuário fechou pelo multitarefa ou fabricante agressivo)." },
+      d: { title: "Segue de onde estava", desc: "Store reidratado do SQLite: pontos, tempo acumulado e estado de pausa." },
+      e: { title: "Pergunta", desc: "'Você tem uma corrida não finalizada (3,2 km · 18 min)'." },
+      f: { title: "Continuar", desc: "Reinicia o rastreio (com o app visível). O buraco vira segmento novo: não liga a linha nem soma distância no intervalo." },
+      g: { title: "Finalizar", desc: "Vai ao resumo com o que foi gravado até o app morrer." },
+      h: { title: "Descartar", desc: "Apaga o rascunho." },
+    },
+  },
+  envio: {
+    titulo: "Envio com rede ruim",
+    nodes: [{ id: "a", label: "Salvar" }, { id: "b", label: "client_id (uuid local)" }, { id: "c", label: "RPC log_cardio_activity" }, { id: "d", label: "Falhou: pending_upload" }, { id: "e", label: "Fila: rede voltou / app abriu" }, { id: "f", label: "client_id repetido" }, { id: "g", label: "Gravado" }, { id: "h", label: "Apaga rascunho" }],
+    edges: [{ from: "a", to: "b" }, { from: "b", to: "c" }, { from: "c", to: "g" }, { from: "c", to: "d" }, { from: "d", to: "e" }, { from: "e", to: "c" }, { from: "c", to: "f" }, { from: "f", to: "g" }, { from: "g", to: "h" }],
+    details: {
+      a: { title: "Só no Salvar", desc: "Nada é enviado durante a atividade. No meio do parque sem sinal, o rascunho fica no aparelho." },
+      b: { title: "Idempotência", desc: "uuid gerado no aparelho; unique no banco. Reenviar nunca duplica." },
+      c: { title: "Uma chamada", desc: "Sessão + cárdio na mesma transação. Sem sessão órfã se a segunda insert falhar." },
+      d: { title: "Sem rede", desc: "Rascunho marcado pending_upload. Na lista de cárdio recente aparece 'aguardando envio'." },
+      e: { title: "Re-tentativa", desc: "Ao voltar a rede (NetInfo) ou ao abrir o app. React Query invalida sessões e cárdio quando gravar." },
+      f: { title: "Conflito", desc: "on conflict do client_id: devolve a linha existente como sucesso." },
+      g: { title: "Gravado", desc: "Sequência e histórico atualizam. Pontos brutos não vão ao banco no MVP." },
+      h: { title: "Limpeza", desc: "Remove cardio_draft e os pontos do SQLite." },
+    },
+  },
+  compartilhar: {
+    titulo: "Imagem para compartilhar",
+    nodes: [{ id: "a", label: "Resumo › Compartilhar" }, { id: "b", label: "Foto ou Mapa" }, { id: "c", label: "Foto embutida no app" }, { id: "m", label: "Mapa do trajeto" }, { id: "d", label: "Card fora da tela" }, { id: "e", label: "Logo, rota e números" }, { id: "f", label: "captureRef (view-shot)" }, { id: "g", label: "expo-sharing" }, { id: "h", label: "Menu nativo" }],
+    edges: [{ from: "a", to: "b" }, { from: "b", to: "c" }, { from: "b", to: "m" }, { from: "c", to: "d" }, { from: "m", to: "d" }, { from: "d", to: "e" }, { from: "e", to: "f" }, { from: "f", to: "g" }, { from: "g", to: "h" }],
+    details: {
+      a: { title: "Entrada", desc: "No resumo e no histórico da atividade." },
+      b: { title: "Duas opções", desc: "Botões Foto e Mapa lado a lado, mais Story 9:16 / Feed 4:5 e Esconder início e fim." },
+      c: { title: "Foto", desc: "Foto de pernas correndo com motion blur, embutida no app como asset (sem expo-image-picker no MVP, sem permissão nova). No Story, as pernas ficam no meio do quadro e uma faixa desfocada e escurecida embaixo dá leitura aos números. Rota em traço branco pequena à direita." },
+      m: { title: "Mapa", desc: "O mapa do trajeto percorrido em página inteira, com a rota em destaque. Melhor caminho: takeSnapshot do MapView do resumo (já enquadrado por fitToCoordinates); se o snapshot falhar, a rota em SVG sobre fundo escuro do Persona." },
+      d: { title: "Render", desc: "Componente fora da tela, collapsable={false}, 1080×1920 (Story) ou 1080×1350 (Feed)." },
+      e: { title: "Composição", desc: "Logo do Persona Fit no canto superior esquerdo; nome da atividade em caixa alta; distância, duração e calorias em linha com rótulos espaçados." },
+      f: { title: "Captura", desc: "captureRef(ref, { format: 'png', quality: 1, result: 'tmpfile' }). Nunca capturar o MapView direto (sai preto no Android): usar a imagem do takeSnapshot.", status: "dep. nova" },
+      g: { title: "Sharing.shareAsync(uri, { mimeType: 'image/png' })", desc: "Abre o menu nativo: Instagram, WhatsApp, Salvar imagem (iOS).", status: "dep. nova" },
+      h: { title: "Fim", desc: "O PNG temporário é apagado depois. Nada sobe para o servidor." },
+    },
+  },
+};
+
+const ARQ = {
+  nodes: [{ id: "loc", label: "expo-location + FGS" }, { id: "task", label: "TaskManager.defineTask" }, { id: "sqlite", label: "SQLite: cardio_draft" }, { id: "lib", label: "lib/cardioGps.ts (puro)" }, { id: "store", label: "useCardioStore (zustand)" }, { id: "ui", label: "app/cardio-ativo.tsx" }, { id: "map", label: "react-native-maps" }, { id: "share", label: "view-shot + sharing" }, { id: "fila", label: "Fila de envio" }, { id: "rpc", label: "RPC log_cardio_activity" }, { id: "db", label: "sessions + cardio" }, { id: "uso", label: "Sequência, crons, professor" }],
+  edges: [{ from: "loc", to: "task" }, { from: "task", to: "sqlite" }, { from: "task", to: "store" }, { from: "sqlite", to: "store" }, { from: "lib", to: "store" }, { from: "store", to: "ui" }, { from: "ui", to: "map" }, { from: "ui", to: "share" }, { from: "sqlite", to: "fila" }, { from: "fila", to: "rpc" }, { from: "rpc", to: "db" }, { from: "db", to: "uso" }],
+  details: {
+    loc: { title: "Fonte dos pontos", desc: "Android: foreground service tipo location com permissão 'durante o uso'. iOS: UIBackgroundModes location + 'Ao usar o app', iniciado com o app aberto. Verificado no código do expo-location 19.0.8 (branch sdk-54).", status: "nativo" },
+    task: { title: "src/tasks/cardioLocationTask.ts", desc: "Recebe { locations: [...] } em lotes, num contexto JS que pode rodar sem UI. Faz só o mínimo: filtro básico, anexa no SQLite e avisa o store se houver UI montada." },
+    sqlite: { title: "expo-sqlite", desc: "cardio_draft(id, type, started_at, state_json) e cardio_draft_points(draft_id, seq, ts, lat, lng, alt, acc, speed, segment). Insert em lote numa transação. AsyncStorage reescreveria o array inteiro a cada lote (O(n²) numa corrida de 1 h).", status: "dep. nova" },
+    lib: { title: "Lógica pura com vitest", desc: "Filtro de ruído, haversine, tempo em movimento, auto-pausa, parciais, Douglas-Peucker, encoded polyline, calorias. Mesmo padrão de workoutTimer.ts e cardioMetrics.ts." },
+    store: { title: "Estado da tela", desc: "Tempo (accumulatedMs + runningSince, como workoutTimer.ts), métricas derivadas e polyline simplificada para desenhar. Reidrata do SQLite no cold start." },
+    ui: { title: "Tela ativa", desc: "Copia o modelo do treino ativo (store + persistência + tela), com a diferença de que os pontos continuam chegando em segundo plano." },
+    map: { title: "Mapa", desc: "Apple Maps no iOS sem chave; Google Maps no Android com chave restrita por pacote e SHA-1. Tema escuro por userInterfaceStyle e customMapStyle.", status: "dep. nova" },
+    share: { title: "Imagem", desc: "Card com Foto ou Mapa, logo, rota e números, capturado com react-native-view-shot e enviado com expo-sharing. Nada sobe para o servidor.", status: "dep. nova" },
+    fila: { title: "Envio resiliente", desc: "Só ao Salvar. Re-tenta ao voltar a rede ou abrir o app. Idempotente por client_id." },
+    rpc: { title: "Supabase", desc: "security invoker: RLS continua valendo. Insere sessão e cárdio juntos." },
+    db: { title: "Tabelas", desc: "workout_sessions (existe) + cardio_activities (nova, 1:1 com a sessão)." },
+    uso: { title: "Quem consome", desc: "Sequência/streak, useWeeklyActivity, cron-streak-*, cron-daily-workout-check, painel admin, chat-ai, dataExport, visão do professor e, depois, Desafios." },
+  },
+};
+
+const ER = {
+  nodes: [{ id: "profiles", label: "profiles" }, { id: "sessions", label: "workout_sessions" }, { id: "cardio", label: "cardio_activities" }, { id: "entries", label: "challenge_entries" }],
+  edges: [{ from: "profiles", to: "sessions" }, { from: "profiles", to: "cardio" }, { from: "sessions", to: "cardio" }, { from: "sessions", to: "entries" }, { from: "cardio", to: "entries" }],
+  details: {
+    profiles: { title: "profiles (existe)", desc: "weight_kg alimenta as calorias. on delete cascade limpa tudo na exclusão de conta." },
+    sessions: { title: "workout_sessions (existe)", desc: "routine_id null, routine_name 'Corrida · 5,2 km', duration_min = round(elapsed_s/60). É o 'treino do dia' para todo o resto do app." },
+    cardio: { title: "cardio_activities (nova)", desc: "1:1 com a sessão (session_id unique). Métricas, rota em encoded polyline, parciais e qualidade do GPS." },
+    entries: { title: "challenge_entries (Desafios, futuro)", desc: "Lança a sessão com source = 'cardio_activity'. Participantes veem só agregados, nunca a rota.", status: "futuro" },
+  },
+};
+
+const GUARDA = {
+  nodes: [{ id: "gps", label: "Pontos do GPS (a cada ~2 s)" }, { id: "sqlite", label: "SQLite no aparelho" }, { id: "filtro", label: "Filtro + simplificação" }, { id: "poly", label: "Encoded polyline (2–4 KB)" }, { id: "db", label: "cardio_activities" }, { id: "mapa", label: "Mapa redesenhado na hora" }, { id: "img", label: "Imagem gerada no aparelho" }, { id: "fora", label: "Desafios: só números" }],
+  edges: [{ from: "gps", to: "sqlite" }, { from: "sqlite", to: "filtro" }, { from: "filtro", to: "poly" }, { from: "poly", to: "db" }, { from: "db", to: "mapa" }, { from: "poly", to: "img" }, { from: "db", to: "fora" }],
+  details: {
+    gps: { title: "Durante a atividade", desc: "Cerca de 1.800 pontos numa corrida de 1 hora (lat, lng, precisão, horário, segmento). Nada vai à internet enquanto você corre." },
+    sqlite: { title: "Só no aparelho", desc: "Rascunho em cardio_draft_points. Sobrevive a tela bloqueada e a app fechado; é apagado depois que o envio dá certo." },
+    filtro: { title: "No Salvar", desc: "Descarta pontos imprecisos, repetidos e saltos impossíveis; Douglas-Peucker com 3 a 5 m reduz milhares de pontos para algumas centenas sem mudar o desenho." },
+    poly: { title: "Um texto curto", desc: "Formato Encoded Polyline do Google (precisão de ~1,1 m). Exemplo com 3 pontos: _p~iF~ps|U_ulLnnqC_mqNvxq`@ . Uma corrida de 5 km fica com poucos KB." },
+    db: { title: "Uma coluna, não um mapa", desc: "route_polyline (texto) + route_bbox (4 números) + parciais e números da atividade. Nenhuma imagem de mapa e nenhum ponto bruto vão para o banco." },
+    mapa: { title: "Desenho sob demanda", desc: "Resumo, histórico e professor decodificam o texto e desenham a linha sobre o mapa nativo (ou em SVG na mini-rota). Os tiles do mapa vêm da Apple/Google na hora; não guardamos nada deles." },
+    img: { title: "Compartilhar", desc: "O card é desenhado e capturado no próprio celular e vai direto para o menu de compartilhar. Não sobe para o servidor." },
+    fora: { title: "Privacidade", desc: "A rota revela casa e trabalho: nunca é exposta nos Desafios (só distância, tempo e calorias). Na imagem, 200 m de cada ponta podem ser escondidos." },
+  },
+};
+
+const SQL_TABELA = `create table public.cardio_activities (
+  id               uuid primary key default gen_random_uuid(),
+  client_id        uuid not null unique,              -- idempotência do envio offline
+  user_id          uuid not null references public.profiles(id) on delete cascade,
+  session_id       uuid not null unique
+                   references public.workout_sessions(id) on delete cascade,
+  activity_type    text not null check (activity_type in (
+                     'corrida','caminhada','bike','esteira','bike_ergometrica',
+                     'eliptico','remo','natacao','outro')),
+  source           text not null check (source in ('manual','gps')),
+  started_at       timestamptz not null,
+  ended_at         timestamptz,
+  day              date not null,                     -- mesmo "dia" da workout_session
+  elapsed_s        int  not null check (elapsed_s >= 0),
+  moving_s         int  check (moving_s >= 0),
+  distance_m       int  check (distance_m between 0 and 1000000),
+  avg_speed_mps    numeric(6,3),
+  max_speed_mps    numeric(6,3),
+  avg_pace_s_km    int,
+  elevation_gain_m int,
+  calories_kcal    int check (calories_kcal >= 0),
+  calories_source  text check (calories_source in ('estimated','user')),
+  steps            int,
+  avg_cadence_spm  int,
+  avg_rpm          int check (avg_rpm between 0 and 300), -- só manual (ergométrica)
+  route_polyline   text,                              -- encoded polyline simplificada
+  route_bbox       jsonb,                             -- {minLat,minLng,maxLat,maxLng}
+  start_lat        double precision,
+  start_lng        double precision,
+  splits           jsonb,                             -- [{km, duration_s, elev_m}]
+  gps_quality      jsonb,                             -- {points, discarded, avg_accuracy_m}
+  device_platform  text,
+  app_version      text,
+  notes            text,
+  created_at       timestamptz not null default now()
+);
+create index cardio_activities_user_day_idx on public.cardio_activities (user_id, day desc);
+
+alter table public.cardio_activities enable row level security;
+create policy cardio_own on public.cardio_activities
+  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+create policy cardio_select_coach on public.cardio_activities
+  for select using (user_id in (select id from public.profiles where coach_id = auth.uid()));`;
+
+const SQL_RPC = `-- Rascunho: sessão + cárdio na mesma transação, idempotente por client_id
+create or replace function public.log_cardio_activity(p jsonb)
+returns jsonb language plpgsql security invoker as $$
+declare
+  v_session uuid;
+  v_id uuid;
+begin
+  select id, session_id into v_id, v_session
+    from public.cardio_activities where client_id = (p->>'client_id')::uuid;
+  if found then
+    return jsonb_build_object('session_id', v_session, 'activity_id', v_id, 'duplicate', true);
+  end if;
+
+  insert into public.workout_sessions (user_id, routine_id, routine_name, day, duration_min, notes)
+  values (auth.uid(), null, p->>'routine_name', (p->>'day')::date,
+          round((p->>'elapsed_s')::int / 60.0), p->>'notes')
+  returning id into v_session;
+
+  insert into public.cardio_activities (client_id, user_id, session_id, activity_type, source,
+    started_at, ended_at, day, elapsed_s, moving_s, distance_m, calories_kcal, calories_source,
+    route_polyline, splits, gps_quality /* ... demais colunas */)
+  values ((p->>'client_id')::uuid, auth.uid(), v_session, p->>'activity_type', p->>'source',
+    (p->>'started_at')::timestamptz, (p->>'ended_at')::timestamptz, (p->>'day')::date,
+    (p->>'elapsed_s')::int, (p->>'moving_s')::int, (p->>'distance_m')::int,
+    (p->>'calories_kcal')::int, p->>'calories_source',
+    p->>'route_polyline', p->'splits', p->'gps_quality')
+  returning id into v_id;
+
+  return jsonb_build_object('session_id', v_session, 'activity_id', v_id, 'duplicate', false);
+exception when unique_violation then
+  -- corrida de duas re-tentativas com o mesmo client_id: devolve a que ganhou
+  select id, session_id into v_id, v_session
+    from public.cardio_activities where client_id = (p->>'client_id')::uuid;
+  return jsonb_build_object('session_id', v_session, 'activity_id', v_id, 'duplicate', true);
+end $$;`;
+
+const TS_GPS = `// src/lib/cardioGps.ts — funções puras, sem I/O (testes em cardioGps.test.ts)
+export type Ponto = { ts: number; lat: number; lng: number; acc: number; segment: number };
+
+const R = 6371008.8;
+export function haversine(a: Ponto, b: Ponto): number {
+  const rad = Math.PI / 180, dLat = (b.lat - a.lat) * rad, dLng = (b.lng - a.lng) * rad;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+
+const TETO_MPS = { caminhada: 4, corrida: 8, bike: 25 } as const;
+
+/** Decide se o ponto entra e quanto soma de distância. */
+export function aceitarPonto(ant: Ponto | null, p: Ponto, tipo: keyof typeof TETO_MPS) {
+  if (p.acc > 25) return { ok: false, motivo: 'precisao' as const, soma: 0 };
+  if (!ant) return { ok: true, soma: 0 };
+  const dt = (p.ts - ant.ts) / 1000;
+  if (dt <= 0) return { ok: false, motivo: 'tempo' as const, soma: 0 };
+  const d = haversine(ant, p);
+  if (d / dt > TETO_MPS[tipo]) return { ok: false, motivo: 'velocidade' as const, soma: 0 };
+  if (p.segment !== ant.segment) return { ok: true, soma: 0 };          // pausa: não liga a linha
+  const minimo = Math.max(3, (ant.acc + p.acc) / 4);                     // jitter parado
+  return { ok: true, soma: d > minimo ? d : 0 };
+}
+
+export const ritmoSegPorKm = (movingS: number, distanceM: number) =>
+  distanceM > 0 ? movingS / (distanceM / 1000) : null;`;
+
+const CFG = `// app.config.ts
+plugins: [
+  ['expo-location', {
+    locationWhenInUsePermission:
+      'O Persona Fit usa sua localização para desenhar o trajeto e medir distância e ritmo das suas corridas, caminhadas e pedaladas enquanto você registra a atividade.',
+    // nunca pedimos "sempre", mas a Apple pode cobrar a string (ITMS-90683)
+    locationAlwaysAndWhenInUsePermission:
+      'O Persona Fit usa sua localização apenas durante uma atividade que você iniciou, inclusive com a tela bloqueada, para registrar o trajeto.',
+    locationAlwaysPermission:
+      'O Persona Fit usa sua localização apenas durante uma atividade que você iniciou.',
+    isIosBackgroundLocationEnabled: true,       // UIBackgroundModes: location
+    isAndroidBackgroundLocationEnabled: false,  // sem ACCESS_BACKGROUND_LOCATION
+    isAndroidForegroundServiceEnabled: true,    // FOREGROUND_SERVICE + _LOCATION
+  }],
+],
+android: { config: { googleMaps: { apiKey: process.env.GOOGLE_MAPS_ANDROID_KEY } } },`;
+
+function App() {
+  const [fluxo, setFluxo] = useStore("fluxo-aba", "gps");
+  const F = FLUXOS[fluxo];
+  return html`<${N.DocLayout} eyebrow="Persona Fit · planejamento" title="Iniciar cárdio, manual ou com GPS"
+    subtitle="Corrida, caminhada e bike com mapa, tempo, distância, ritmo e cadência ao vivo, resumo com parciais, imagem para compartilhar e gravação como treino na categoria cárdio. Esteira, bike ergométrica e afins entram por lançamento manual. Plano para implementar depois; nada disto está no código ainda."
+    meta=${[["Atualizado em", "18/12/2026"], ["Fonte", ".specs/research/cardio-gps.md + código do app"], ["Status", "proposta para decisão"]]}
+    sections=${SECOES}>
+
+    <${N.Section} id="resumo" title="Resumo">
+      <${N.Grid} columns=${4} gap=${12}>
+        <${N.Stat} value="12–17" label="dias de dev, em 4 fases" />
+        <${N.Stat} value="2–3 dias" label="fase 1 (manual) sai por OTA" tone="success" />
+        <${N.Stat} value="6" label="módulos nativos novos: GPS não vai por OTA" tone="warning" />
+        <${N.Stat} value="0" label="pedidos de localização 'sempre'" />
+      </${N.Grid}>
+      <${N.Callout} tone="info" title="Caminho recomendado: manual agora, GPS no próximo build de loja">
+        O lançamento manual é só JavaScript + migration e já conta como treino (sequência, professor, Desafios). O GPS precisa de expo-location, task manager, mapa, SQLite, view-shot e sharing, então exige build novo, bump de versão e declaração de foreground service na Play. A boa notícia: dá para gravar com a tela bloqueada pedindo só "durante o uso do app" nas duas plataformas.
+      </${N.Callout}>
+      <${N.Table} headers=${["Pergunta", "Resposta curta"]} columnAlign=${["left", "left"]}
+        rows=${[
+          ["Rastreia com a tela bloqueada sem pedir 'sempre'?", "Sim. Android: foreground service tipo location + 'durante o uso'. iOS: UIBackgroundModes location + 'Ao usar o app', iniciando com o app aberto. Conferido no código do expo-location 19.0.8."],
+          ["Precisa da declaração de localização em segundo plano na Play?", "Não, sem ACCESS_BACKGROUND_LOCATION. Precisa da declaração de foreground service, com vídeo."],
+          ["Mapa", "react-native-maps: Apple Maps no iOS sem chave, Google Maps no Android com chave. expo-maps está em alpha e exige iOS 17."],
+          ["RPM estimado", "Corrida e caminhada: cadência em passos/min pelo pedômetro. Bike na rua: km/h (RPM sem sensor seria chute). RPM só manual, na bike ergométrica."],
+          ["Imagem para compartilhar", "Duas opções: foto de pernas correndo com motion blur (embutida no app) ou mapa do trajeto, com logo do Persona, rota e distância, duração e calorias. Capturado no aparelho com view-shot e enviado com expo-sharing; nada sobe para o servidor."],
+          ["Onde salvar", "Uma linha em workout_sessions (para tudo continuar contando) + cardio_activities 1:1, rota em encoded polyline. Sem PostGIS."],
+        ]} />
+    </${N.Section}>
+
+    <${N.Section} id="localizacao" title="Como a localização é guardada">
+      <${N.Callout} tone="success" title="Não guardamos o mapa. Guardamos um texto curto com o desenho da rota.">
+        Durante a atividade os pontos ficam só no celular. Ao salvar, a rota é limpa, simplificada e vira um texto de poucos KB numa coluna de cardio_activities. O mapa é redesenhado na hora a partir desse texto, e a imagem de compartilhar nasce e morre no aparelho.
+      </${N.Callout}>
+      <${N.Flow} title="Caminho de um ponto de GPS" nodes=${GUARDA.nodes} edges=${GUARDA.edges} details=${GUARDA.details} storeKey="flow-guarda" initial="poly" nodeWidth=${200} />
+      <${N.Grid} columns=${2} gap=${16}>
+        <${N.Table} headers=${["Vai para o banco", "Tamanho"]} columnAlign=${["left", "right"]}
+          rows=${[
+            [html`<${N.Code}>route_polyline</${N.Code}> (rota simplificada em texto)`, "2 a 4 KB"],
+            [html`<${N.Code}>route_bbox</${N.Code}> (cantos da rota, para enquadrar)`, "4 números"],
+            ["Distância, tempos, ritmo, kcal, parciais, qualidade do GPS", "algumas dezenas de bytes"],
+          ]} />
+        <${N.Table} headers=${["Não vai para o banco", "Onde fica"]} columnAlign=${["left", "left"]}
+          rows=${[
+            ["Pontos brutos do GPS", "SQLite do aparelho, apagados após o envio"],
+            ["Imagem do mapa", "Nenhuma: o mapa é desenhado na hora"],
+            ["Card de compartilhar", "Gerado no celular, vai direto para o menu nativo"],
+            ["Rota para outros participantes", "Desafios recebem só os números"],
+          ]} />
+      </${N.Grid}>
+      <${N.Text} tone="tertiary" size="small">Medido na simulação real desta página (caminhada de 5,1 km no Ibirapuera): ${rotaFinal(AMOSTRA).bytes.toLocaleString("pt-BR")} bytes de polyline. Medir de novo com dados reais na fase 2. Se um dia quisermos reprocessar, os pontos brutos podem ir comprimidos para o Storage privado (fase 4, opcional). Fonte: .specs/research/cardio-gps.md, seções 4.5, 6.1 e 6.5.</${N.Text}>
+    </${N.Section}>
+
+    <${N.Section} id="poc" title="POC interativa">
+      <${N.Text} tone="secondary">Telas no design system do app (cores de tailwind.config.js, Card, Button, chips e sheets). Comece em Iniciar cárdio e siga pelo próprio celular: permissão, espera do GPS, corrida ao vivo, pausa, parar segurando, resumo, imagem e salvar. O cadeado na tela ao vivo mostra a notificação de tela bloqueada.</${N.Text}>
+      <${POC} />
+    </${N.Section}>
+
+    <${N.Section} id="simulacao" title="Simulação real">
+      ${(() => { const a = AMOSTRA, rf = rotaFinal(a), aceitos = a.pts - a.desc; return html`
+      <${N.Grid} columns=${4} gap=${12}>
+        <${N.Stat} value=${km(VOLTA_M) + " km"} label="rota real a pé no Parque Ibirapuera" />
+        <${N.Stat} value=${tempo(a.el)} label=${`tempo total (${tempo(a.mov)} em movimento)`} />
+        <${N.Stat} value=${km(a.d) + " km"} label="distância medida pelos pontos de GPS" />
+        <${N.Stat} value=${rf.bytes.toLocaleString("pt-BR") + " bytes"} label="polyline que vai para o banco" tone="success" />
+      </${N.Grid}>
+      <${N.Text} tone="secondary">A tela Ao vivo da POC roda uma caminhada de verdade: volta pelo Parque Ibirapuera, em São Paulo, com saída e chegada no Monumento às Bandeiras e passagem pelo Obelisco. É lugar público, não o endereço de ninguém. A rota foi gerada uma única vez, offline, no OSRM com perfil a pé (servidor público da FOSSGIS sobre dados do OpenStreetMap), e a polyline está embutida na página. O mapa de fundo é um mosaico de 25 tiles do OpenStreetMap no zoom 16, escurecido localmente e servido como imagem da própria página.</${N.Text}>
+      <${N.Table} headers=${["Parâmetro", "Valor na simulação"]} columnAlign=${["left", "left"]}
+        rows=${[
+          ["Ritmo", "12:00/km em média (cerca de 5 km/h), variando ±40 s/km"],
+          ["Paradas", "2 travessias do Complexo Viário Ayrton Senna (1,1 km e 3,5 km), 45 s cada; auto-pausa depois de 8 s parado"],
+          ["GPS", `1 ponto a cada 2 s, ruído de 3 a 8 m; nesta volta: ${a.pts} pontos, ${aceitos} aceitos, ${a.desc} descartados`],
+          ["Cadência", "105 a 115 passos/min"],
+          ["Calorias", `MET 3,5 (caminhada a 5 km/h) × ${PESO} kg × horas em movimento = ${Math.round(a.kcal)} kcal`],
+          ["Velocidade da POC", "1× (tempo real), 10×, 60× (a volta toda em cerca de 1 min) e 240×, com pausar e retomar"],
+        ]} />
+      <${N.Callout} tone="info" title="Mesma lógica proposta para o app">
+        Cada ponto passa pelos filtros de precisão (acima de 25 m é descartado), tempo, velocidade impossível e jitter parado (âncora de 3 m); a distância é a soma por haversine dos pontos aceitos; os km fecham com o instante interpolado; a auto-pausa congela o tempo em movimento. No fim, Douglas-Peucker com 4 m reduz ${rf.brutos} pontos para ${rf.simplificados} e a encoded polyline fica com ${rf.bytes.toLocaleString("pt-BR")} bytes, contra ${rf.jsonBytes.toLocaleString("pt-BR")} bytes dos pontos brutos em JSON. É só esse texto que vai para cardio_activities.route_polyline: o mapa não é salvo.
+      </${N.Callout}>
+      <${N.CodeBlock} title=${`route_polyline desta volta (${rf.bytes} bytes)`} lang="text" code=${rf.poly} />
+      <${N.Text} tone="tertiary" size="small">Os números variam um pouco a cada carregamento, porque o ruído do GPS é sorteado. Mapa: ${MAPA.attr}. Rota: OSRM a pé em routing.openstreetmap.de (FOSSGIS), dados OpenStreetMap.</${N.Text}>`; })()}
+    </${N.Section}>
+
+    <${N.Section} id="stack" title="Stack recomendada">
+      <${N.Table} headers=${["Pacote", "Versão SDK 54", "Para quê", "Fase"]} columnAlign=${["left", "left", "left", "left"]}
+        rows=${[
+          [html`<${N.Code}>expo-location</${N.Code}>`, "~19.0.8", "Permissão, ponto azul (watchPositionAsync) e rastreio em segundo plano (startLocationUpdatesAsync)", "2"],
+          [html`<${N.Code}>expo-task-manager</${N.Code}>`, "~14.0.9", "Task que recebe os lotes de pontos com a tela bloqueada", "2"],
+          [html`<${N.Code}>react-native-maps</${N.Code}>`, "1.20.1", "Mapa e polyline ao vivo; takeSnapshot para imagem com mapa", "2"],
+          [html`<${N.Code}>expo-sqlite</${N.Code}>`, "~16.0.10", "Rascunho da atividade e pontos brutos, transacional", "2"],
+          [html`<${N.Code}>react-native-view-shot</${N.Code}>`, "4.0.3", "Captura do card em PNG", "3"],
+          [html`<${N.Code}>expo-sharing</${N.Code}>`, "~14.0.8", "Menu nativo de compartilhar", "3"],
+          [html`<${N.Code}>expo-sensors</${N.Code}>`, "~15.0.8", "Pedômetro: passos e cadência", "3"],
+          [html`<${N.Code}>react-native-svg</${N.Code}>`, "15.12.1 (já existe)", "Rota no card e mini-rota no histórico", "1"],
+          [html`<${N.Code}>expo-keep-awake</${N.Code}>`, "~15.0.8", "Opcional: tela ligada só se a pessoa pedir", "—"],
+        ]} />
+      <${N.Text} tone="tertiary" size="small">Fonte: bundledNativeModules.json da branch sdk-54 do expo/expo. Algoritmos (haversine, Douglas-Peucker, encoded polyline) em JS puro no próprio app, 20 a 60 linhas cada; alternativas prontas: @mapbox/polyline 1.2.1 e simplify-js 1.2.4.</${N.Text}>
+    </${N.Section}>
+
+    <${N.Section} id="fluxos" title="Fluxos">
+      <${N.Row} gap=${8} wrap>
+        ${Object.entries(FLUXOS).map(([k, f]) => html`<${N.Button} variant=${fluxo === k ? "primary" : "secondary"} onClick=${() => setFluxo(k)}>${f.titulo}</${N.Button}>`)}
+      </${N.Row}>
+      <${N.Flow} key=${fluxo} title=${F.titulo} nodes=${F.nodes} edges=${F.edges} details=${F.details} storeKey=${"flow-" + fluxo} initial=${F.nodes[0].id} />
+    </${N.Section}>
+
+    <${N.Section} id="arquitetura" title="Arquitetura">
+      <${N.Text} tone="secondary">A task de localização roda mesmo sem a tela montada; por isso ela só grava no SQLite e o resto do app lê de lá. Clique em um bloco para ver o papel dele.</${N.Text}>
+      <${N.Flow} title="Do GPS ao banco" nodes=${ARQ.nodes} edges=${ARQ.edges} details=${ARQ.details} storeKey="flow-arq" initial="task" nodeWidth=${186} />
+      <${N.Table} headers=${["Situação", "Android (FGS + 'durante o uso')", "iOS ('Ao usar' + background mode)"]}
+        rows=${[
+          ["Tela bloqueada ou app em segundo plano", "Continua, com notificação fixa", "Continua, com indicador azul"],
+          ["Usuário fecha o app pelo multitarefa", "Para; em alguns fabricantes fechar = matar processo", "Para"],
+          ["Sistema mata o app por memória", "Raro com FGS; Xiaomi, Samsung e Huawei podem matar", "Raro com localização ativa"],
+          ["Reabrir depois de morto", "Não reinicia sozinho: modal de atividade não finalizada", "Idem"],
+          ["Iniciar com o app em segundo plano", html`<b>Proibido</b> (ForegroundServiceStartNotAllowedException)`, "Não se aplica: só inicia pela tela"],
+        ]} />
+      <${N.Callout} tone="warning" title="Armadilha do iOS">
+        O padrão de pausesUpdatesAutomatically no expo-location é true. O iOS pausa o GPS quando a pessoa para no semáforo e, com permissão "Ao usar", o app em segundo plano não consegue retomar. Passar sempre pausesUpdatesAutomatically: false e showsBackgroundLocationIndicator: true.
+      </${N.Callout}>
+    </${N.Section}>
+
+    <${N.Section} id="dados" title="Modelo de dados">
+      <${N.Text} tone="secondary">Toda atividade de cárdio gera uma linha em workout_sessions; sem isso ela não conta como treino na sequência, nos crons, no painel nem para o professor. As métricas ficam numa tabela nova, 1:1 com a sessão.</${N.Text}>
+      <${N.Flow} title="Relacionamentos" nodes=${ER.nodes} edges=${ER.edges} details=${ER.details} storeKey="flow-er" initial="cardio" nodeWidth=${180} />
+      <${N.CodeBlock} title="supabase/migrations/2027xxxx_cardio_activities.sql (rascunho)" lang="sql" code=${SQL_TABELA} />
+      <${N.CodeBlock} title="RPC log_cardio_activity (rascunho)" lang="sql" code=${SQL_RPC} />
+      <${N.Grid} columns=${2} gap=${16}>
+        <${N.Markdown} text=${"### Por que encoded polyline e não PostGIS\nNinguém vai perguntar \"quem correu perto de X\". A rota só é desenhada. Douglas-Peucker com 3 a 5 m reduz uma corrida de 10 km (cerca de 2.000 pontos) para algumas centenas, e o formato do Google (precisão de 1,1 m) vira poucos KB de texto. Se um dia precisar de consulta espacial, uma coluna geography gerada a partir dele resolve sem migrar dados."} />
+        <${N.Markdown} text=${"### Integrações a conferir\n- **dataExport.ts** (LGPD): incluir cardio_activities.\n- **delete-my-account**: coberto pela cascata de profiles.\n- **Histórico**: card com mini-rota em SVG e distância da semana.\n- **chat-ai** (opcional): \"correu 3x nesta semana, 14 km\".\n- **Desafios**: participantes leem só agregados por view ou RPC, nunca route_polyline."} />
+      </${N.Grid}>
+    </${N.Section}>
+
+    <${N.Section} id="calculos" title="Cálculos">
+      <${N.Text} tone="secondary">Tudo em src/lib/cardioGps.ts e src/lib/cardioCalories.ts, funções puras testadas com vitest, no padrão de workoutTimer.ts. A distância é sempre somada no app a partir dos pontos filtrados; coords.speed serve só para o ritmo instantâneo.</${N.Text}>
+      <${N.Steps} items=${[
+        { title: "1. Precisão", body: "Descarta coords.accuracy acima de 25 m. O primeiro fix até 50 m só centraliza o mapa. Iniciar libera com 20 m ou menos." },
+        { title: "2. Tempo", body: "Descarta timestamp repetido ou fora de ordem (dt ≤ 0): o Android às vezes entrega lote atrasado." },
+        { title: "3. Velocidade impossível", body: "Acima de 4 m/s na caminhada, 8 m/s na corrida ou 25 m/s na bike, o ponto é ignorado. Evita o \"teletransporte\" ao sair de túnel ou prédio." },
+        { title: "4. Jitter parado", body: "Só soma distância se o deslocamento passar de max(3 m, precisão média / 2). Sem isso a pessoa \"anda\" 300 m parada no semáforo." },
+        { title: "5. Suavização (fase 3)", body: "Kalman 1D ponderado pela precisão, só para a linha desenhada, nunca para a distância." },
+      ]} />
+      <${N.Grid} columns=${2} gap=${16}>
+        <${N.Table} headers=${["Métrica", "Como"]} columnAlign=${["left", "left"]}
+          rows=${[
+            ["Distância", "Haversine (raio 6.371.008,8 m) entre pontos aceitos"],
+            ["Tempo", "Total (elapsed_s) e em movimento (moving_s), modelo accumulatedMs + runningSince"],
+            ["Ritmo médio", "moving_s / km, ex.: 5'32\"/km; bike mostra km/h"],
+            ["Ritmo atual", "Últimos ~30 s ou 100 m (instantâneo de GPS é ruidoso demais)"],
+            ["Parciais", "Ao cruzar cada km, interpola o instante exato entre os dois pontos"],
+            ["Subida", "Altitude de GPS varia ±10–15 m: soma só subidas acima de ~3 m e marca como aproximada"],
+            ["Auto-pausa", "Média de ~10 s abaixo de 0,6 / 1,0 / 1,5 m/s por 8 s pausa; acima por 3 s retoma"],
+          ]} />
+        <${N.Table} headers=${["Calorias", "Fórmula"]} columnAlign=${["left", "left"]}
+          rows=${[
+            ["Caminhada (v em m/min)", "VO2 = 0,1·v + 3,5"],
+            ["Corrida e esteira", "VO2 = 0,2·v + 3,5"],
+            ["Conversão", "MET = VO2 / 3,5; kcal = MET × peso × horas em movimento"],
+            ["Bike, elíptico, remo, natação", "MET fixo do Compendium 2024 (ex.: bike 6,8 a 8,0; elíptico 5,0; remo 7,0)"],
+            ["Sem peso no perfil", "Mostra \"—\" e pede para completar. Não inventa 70 kg."],
+            ["Exibição", "\"≈ 412 kcal (estimativa)\", editável no manual"],
+          ]} />
+      </${N.Grid}>
+      <${N.CodeBlock} title="Esboço de src/lib/cardioGps.ts" lang="ts" code=${TS_GPS} />
+    </${N.Section}>
+
+    <${N.Section} id="cadencia" title="Cadência e RPM">
+      <${N.Callout} tone="warning" title="RPM de pedal não se estima com honestidade sem sensor">
+        Para bike na rua, derivar RPM da velocidade exigiria saber marcha e roda: seria chute, não estimativa. A tela mostra km/h. Em corrida e caminhada, a métrica certa é cadência em passos por minuto, e o app nunca a chama de "RPM".
+      </${N.Callout}>
+      <${N.Table} headers=${["Modalidade", "Métrica honesta", "Como"]}
+        rows=${[
+          ["Corrida e caminhada (GPS)", "Cadência (passos/min) e total de passos", "expo-sensors Pedometer. iOS: getStepCountAsync(início, fim) dá o total exato mesmo com a tela bloqueada. Android: só conta com o app em primeiro plano."],
+          ["Bike na rua (GPS)", "Velocidade em km/h", "RPM exigiria sensor de cadência BLE: fora do escopo"],
+          ["Bike ergométrica, spinning, elíptico", "RPM manual", "Campo avg_rpm, validação até 300 que já existe em cardioMetrics.ts"],
+          ["Esteira", "Distância e tempo manuais", "Do painel da esteira; GPS não mede em ambiente fechado"],
+        ]} />
+      <${N.Text} tone="tertiary" size="small">Android pede mais uma permissão (Atividade física, ACTIVITY_RECOGNITION) e mais um item no Data Safety. Cadência no resumo do Android só aparece se o pedômetro cobriu 80% do tempo ou mais; caso contrário, é omitida.</${N.Text}>
+    </${N.Section}>
+
+    <${N.Section} id="imagem" title="Imagem compartilhável">
+      <${N.Text} tone="secondary">Duas opções, lado a lado: Foto (pernas correndo, com motion blur) e Mapa (o trajeto percorrido). Nas duas: logo do Persona Fit no canto superior esquerdo, nome da atividade e distância, duração e calorias. Teste na POC: Resumo › Compartilhar imagem.</${N.Text}>
+      <${N.Table} headers=${["Opção", "Como", "Observação", "Quando"]}
+        rows=${[
+          [html`<b>Foto</b>`, "Imagem embutida no app como asset; rota em traço branco no canto", "Sem expo-image-picker e sem permissão nova no MVP. No Story, faixa desfocada embaixo para os números", html`<${N.Pill} tone="success" size="sm">MVP</${N.Pill}>`],
+          [html`<b>Mapa</b>`, "MapView.takeSnapshot() do resumo como fundo, rota em destaque", "Depende do spike de react-native-maps na New Architecture; fallback: rota em SVG sobre fundo escuro do Persona. Revela a região: Esconder início e fim ligado por padrão", html`<${N.Pill} tone="success" size="sm">MVP</${N.Pill}>`],
+          ["Foto da própria pessoa (câmera ou galeria)", "expo-image-picker (já instalado no app)", "Fica para depois, se o público pedir", html`<${N.Pill} size="sm">Depois</${N.Pill}>`],
+          ["Mapa estático no servidor", "Google/Mapbox Static com a polyline", "Custo por requisição e chave; só se os Desafios precisarem gerar imagem fora do app", html`<${N.Pill} size="sm">Se precisar</${N.Pill}>`],
+          ["captureRef direto no MapView", "—", "Sai preto no Android (tabela de compatibilidade do view-shot)", html`<${N.Pill} tone="danger" size="sm">Não usar</${N.Pill}>`],
+        ]} />
+      <${N.Callout} tone="success" title="Nada sobe para o servidor">
+        O card é renderizado fora da tela, o react-native-view-shot captura o PNG no aparelho e o expo-sharing abre o menu nativo. Nenhum card, foto ou imagem de mapa é gravado no Supabase; no banco fica só a rota em texto e os números.
+      </${N.Callout}>
+    </${N.Section}>
+
+    <${N.Section} id="permissoes" title="Permissões e lojas">
+      <${N.CodeBlock} title="Configuração nativa sugerida" lang="ts" code=${CFG} />
+      <${N.Grid} columns=${2} gap=${16}>
+        <${N.Markdown} text=${"### Google Play\n- **Sem** ACCESS_BACKGROUND_LOCATION, então **sem** a declaração de localização em segundo plano (a de revisão manual).\n- **Com** foreground service tipo location: declaração em Conteúdo do app, caso de uso \"Navigation / ride tracking\", com **link de vídeo** (Iniciar → bloquear tela → notificação → Parar). Dá para usar o pipeline de vídeos do projeto.\n- **Data Safety**: localização precisa, vinculada ao usuário, funcionalidade do app, não compartilhada.\n- Chave do Maps restrita por pacote br.com.nutrion + SHA-1 (Play, upload do EAS e debug), via variável de ambiente do EAS. Alerta de orçamento no Cloud."} />
+        <${N.Markdown} text=${"### App Store\n- **2.5.4**: localização é um modo de segundo plano permitido para o propósito declarado.\n- **5.1.1 e 5.1.5**: purpose strings claras em pt-BR (o plugin grava o padrão em inglês se não passarmos).\n- **2.4.2**: parar o rastreio sempre no Parar/Descartar e ter teto de segurança (ex.: auto-parar após 6 h).\n- Notas de revisão: \"Treinos → Iniciar cárdio → Corrida → Iniciar com GPS\", com a conta de revisão existente.\n- Atualizar rótulo de privacidade e a política de privacidade (legal_documents.privacidade): o trajeto revela casa e trabalho."} />
+      </${N.Grid}>
+    </${N.Section}>
+
+    <${N.Section} id="build" title="Build e OTA">
+      <${N.Callout} tone="warning" title="O GPS não chega por OTA">
+        Com runtimeVersion pela versão do app, os módulos nativos novos exigem build novo e bump de version. Binários antigos nunca recebem o JS novo, então não é preciso tratar módulo ausente, mas a função só chega a quem atualizar pela loja. O dev client local também precisa ser regerado.
+      </${N.Callout}>
+      <${N.Steps} items=${[
+        { title: "Conferir o manifesto", body: "npx expo prebuild --platform android --clean numa pasta descartável e garantir que nenhuma lib trouxe ACCESS_BACKGROUND_LOCATION por tabela." },
+        { title: "Task no entry", body: "import da task em app/_layout.tsx (ou index.js próprio) antes do expo-router montar." },
+        { title: "Release real cedo", body: "R8/minify está ligado: libs com reflection (mapas) às vezes pedem regra ProGuard. Gerar um build de release logo no spike." },
+        { title: "Testes", body: "Simulador iOS aceita rota simulada (City Run, Freeway Drive) e GPX; emulador Android aceita GPX/KML. Teste de campo em aparelho real é obrigatório: 30 min de tela bloqueada, incluindo Xiaomi e Samsung." },
+      ]} />
+    </${N.Section}>
+
+    <${N.Section} id="fases" title="Fases e esforço">
+      <${N.BarChart} categories=${["1 · Manual", "2 · GPS", "3 · Imagem + cadência", "4 · Robustez"]} horizontal valueSuffix=" dias"
+        series=${[{ name: "Mínimo", data: [2, 5, 3, 2] }, { name: "Máximo", data: [3, 7, 4, 3] }]} />
+      <${N.Text} tone="tertiary" size="small">Estimativa para 1 dev que já conhece o código, com testes da lógica pura, sem a espera de revisão das lojas. Fonte: .specs/research/cardio-gps.md, seção 9.</${N.Text}>
+      <${N.Steps} items=${[
+        { title: "Fase 1 · Cárdio manual (2 a 3 dias, OTA)", body: "Botão Iniciar cárdio, sheet de modalidade, formulário, cardioCalories.ts com testes, migration + RPC + RLS + export, card no histórico. Já conta na sequência e prepara os Desafios." },
+        { title: "Fase 2 · GPS com tela bloqueada (5 a 7 dias, build de loja)", body: "Spike de meio a 1 dia (react-native-maps na New Architecture e FGS no Android 14+), cardioGps.ts com testes, task + SQLite + store + recuperação + fila, tela app/cardio-ativo.tsx, config nativa, chave do Maps, declaração de FGS com vídeo, Data Safety, rótulo de privacidade e política." },
+        { title: "Fase 3 · Compartilhar e cadência (3 a 4 dias)", body: "Card Story/Feed com as opções Foto e Mapa, logo, rota e números, view-shot + sharing, esconder início e fim, pedômetro (iOS completo, Android com tela ligada ou sem), aviso a cada km." },
+        { title: "Fase 4 · Robustez e integrações (2 a 3 dias)", body: "Guia para fabricantes que matam apps, iniciar rastreio a partir de um exercício de cárdio prescrito, pontos brutos no Storage (opcional), zona de privacidade configurável, exposição para Desafios sem rota." },
+      ]} />
+    </${N.Section}>
+
+    <${N.Section} id="riscos" title="Riscos">
+      <${N.Table} headers=${["Risco", "Impacto", "Mitigação"]}
+        rows=${[
+          ["Android de fabricante agressivo mata o serviço", "Trajeto com buraco; problema nº 1 de app de corrida", "Recuperação no cold start + guia de configuração"],
+          ["Declaração de foreground service na Play", "Recusa se o vídeo não bater com a descrição; atrasa o Android", "Vídeo objetivo, caso 'ride tracking', enviar cedo"],
+          ["react-native-maps 1.20.1 na New Architecture", "Polyline ou snapshot quebrados (roda via interop)", "Spike primeiro; subir para 1.2x se preciso"],
+          ["Qualidade do GPS entre prédios e árvores", "Distância 2 a 5% diferente de relógio GPS (faixa de mercado, não medida)", "Filtros + texto 'medido pelo GPS do celular'"],
+          ["Privacidade e LGPD", "Rota revela endereço", "Rota nunca pública, pontas escondidas na imagem, política atualizada, Desafios sem rota"],
+          ["Bateria e aquecimento", "5 a 10% por hora (referência de mercado, medir)", "distanceInterval 5 m, polyline com throttle, teto de 6 h"],
+          ["Revisão da Apple", "Rejeição por purpose string vaga ou recurso não encontrado", "Strings em pt-BR e notas de revisão com o caminho"],
+          ["Custo do Google Maps no Android", "Provavelmente zero sem map ID (não confirmado)", "Sem map ID, estilo por JSON, alerta de orçamento"],
+        ]} />
+    </${N.Section}>
+
+    <${N.Section} id="decisoes" title="Decisões em aberto">
+      <ol class="qlist">
+        <li><b>Quem pode usar:</b> todos os planos e alunos? Sugestão: manual e GPS liberados para todos (retenção, sem custo por uso), imagem com a marca Persona Fit.</li>
+        <li><b>Cadência no Android:</b> aceitar mais uma permissão (Atividade física) ou mostrar cadência só no iPhone?</li>
+        <li><b>Imagem:</b> as duas opções (Foto e Mapa) bastam? Foto da própria pessoa pela câmera ou galeria fica para depois?</li>
+        <li><b>Auto-pausa:</b> ligada por padrão? (Strava: desligada; Nike Run Club: ligada.)</li>
+        <li><b>Cárdio e musculação juntos:</b> bloquear rastrear corrida durante um treino de musculação ativo? Sugestão: bloquear no MVP.</li>
+        <li><b>Professor:</b> vê a rota do aluno ou só os números? Sugestão: vê tudo, explícito na política.</li>
+        <li><b>Desafios:</b> atividade lançada à mão vale o mesmo que a do GPS? O schema já distingue (source).</li>
+        <li><b>Modalidades:</b> a lista (corrida, caminhada, bike, esteira, bike ergométrica, elíptico, remo, natação, outro) basta, ou entram trilha, patins e remo na água?</li>
+      </ol>
+    </${N.Section}>
+
+    <${N.Section} id="fontes" title="Fontes">
+      <${N.References} items=${[
+        { kind: "Pesquisa", label: ".specs/research/cardio-gps.md", note: "fonte principal desta página, 18/12/2026" },
+        { kind: "Expo", label: "expo-location (doc SDK 54)", href: "https://github.com/expo/expo/blob/sdk-54/docs/pages/versions/v54.0.0/sdk/location.mdx" },
+        { kind: "Expo", label: "LocationModule.kt (sdk-54)", href: "https://github.com/expo/expo/blob/sdk-54/packages/expo-location/android/src/main/java/expo/modules/location/LocationModule.kt", note: "FGS sem permissão de segundo plano" },
+        { kind: "Expo", label: "LocationModule.swift (sdk-54)", href: "https://github.com/expo/expo/blob/sdk-54/packages/expo-location/ios/LocationModule.swift" },
+        { kind: "Expo", label: "EXLocationTaskConsumer.m (sdk-54)", href: "https://github.com/expo/expo/blob/sdk-54/packages/expo-location/ios/TaskConsumers/EXLocationTaskConsumer.m", note: "pausesUpdatesAutomatically = true por padrão" },
+        { kind: "Expo", label: "Plugin withLocation.ts (sdk-54)", href: "https://github.com/expo/expo/blob/sdk-54/packages/expo-location/plugin/src/withLocation.ts" },
+        { kind: "Expo", label: "bundledNativeModules.json (sdk-54)", href: "https://github.com/expo/expo/blob/sdk-54/packages/expo/bundledNativeModules.json" },
+        { kind: "Android", label: "Permissões de localização", href: "https://developer.android.com/develop/sensors-and-location/location/permissions" },
+        { kind: "Android", label: "Tipos de foreground service", href: "https://developer.android.com/develop/background-work/services/fgs/service-types" },
+        { kind: "Play", label: "Declaração de foreground service", href: "https://support.google.com/googleplay/android-developer/answer/13392821" },
+        { kind: "Play", label: "Política de localização", href: "https://support.google.com/googleplay/android-developer/answer/9799150" },
+        { kind: "Apple", label: "App Store Review Guidelines", href: "https://developer.apple.com/app-store/review/guidelines/", note: "2.4.2, 2.5.4, 5.1.1, 5.1.5" },
+        { kind: "Mapas", label: "expo-maps (SDK 54, alpha)", href: "https://github.com/expo/expo/blob/sdk-54/docs/pages/versions/v54.0.0/sdk/maps.mdx" },
+        { kind: "Mapas", label: "react-native-maps no SDK 54", href: "https://github.com/expo/expo/blob/sdk-54/docs/pages/versions/v54.0.0/sdk/map-view.mdx" },
+        { kind: "Mapas", label: "react-native-maps 1.20.1 README", href: "https://unpkg.com/react-native-maps@1.20.1/README.md", note: "Fabric via interop, takeSnapshot" },
+        { kind: "Mapas", label: "react-native-maps 1.21.0", href: "https://newreleases.io/project/npm/react-native-maps/release/1.21.0", note: "Fabric nativo" },
+        { kind: "Mapas", label: "Maps SDK for Android: cobrança", href: "https://developers.google.com/maps/documentation/android-sdk/usage-and-billing" },
+        { kind: "Sensores", label: "Pedometer (SDK 54)", href: "https://github.com/expo/expo/blob/sdk-54/docs/pages/versions/v54.0.0/sdk/pedometer.mdx" },
+        { kind: "Imagem", label: "captureRef (SDK 54)", href: "https://github.com/expo/expo/blob/sdk-54/docs/pages/versions/v54.0.0/sdk/captureRef.mdx" },
+        { kind: "Imagem", label: "react-native-view-shot 4.0.3 README", href: "https://unpkg.com/react-native-view-shot@4.0.3/README.md", note: "MapView não suportado no Android" },
+        { kind: "Algoritmo", label: "Encoded Polyline", href: "https://developers.google.com/maps/documentation/utilities/polylinealgorithm" },
+        { kind: "Calorias", label: "Compendium of Physical Activities", href: "https://pacompendium.com" },
+        { kind: "Android", label: "Don't kill my app", href: "https://dontkillmyapp.com" },
+        ...FOTOS.map((f) => ({ kind: "Foto", label: `${f.nome}, por ${f.autor}`, href: f.href, note: "Unsplash License, uso comercial livre; usada na POC" })),
+        { kind: "Mapa", label: "OpenStreetMap: tiles e dados", href: "https://www.openstreetmap.org/copyright", note: "© OpenStreetMap contributors (ODbL); 25 tiles do zoom 16, baixados uma vez, conforme a política de uso dos tiles" },
+        { kind: "Mapa", label: "Política de uso dos tiles do OSM", href: "https://operations.osmfoundation.org/policies/tiles/" },
+        { kind: "Rota", label: "OSRM a pé (FOSSGIS)", href: "https://routing.openstreetmap.de/", note: "rota da simulação gerada uma vez, offline" },
+        { kind: "Código", label: "app/(tabs)/treino.tsx, src/lib/cardioMetrics.ts, workoutTimer.ts, tailwind.config.js, src/components/ui/*", note: "branch feature/gerar-novo-treino, 18/12/2026" },
+      ]} />
+    </${N.Section}>
+  </${N.DocLayout}>`;
+}
+
+N.mount(App);
+}
+</script>
+</body>
+</html>
