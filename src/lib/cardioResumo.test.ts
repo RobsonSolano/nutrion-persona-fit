@@ -118,6 +118,46 @@ describe('montarPayloadResumo', () => {
   });
 });
 
+describe('montarPayloadResumo com cadência', () => {
+  const entrada = (tipo: 'corrida' | 'bike', cadencia?: { passos: number; mediaSpm: number } | null) => {
+    const s0 = iniciarSessao(tipo, T0, false);
+    const sessao = finalizar(
+      { ...s0, trajeto: { ...trajetoVazio(), distanciaM: 1500, aceitos: 8, recebidos: 8 } },
+      T0 + 600_000,
+    );
+    return {
+      sessao,
+      clientId: 'cid',
+      pontos: pontos(30),
+      pesoKg: 70,
+      notas: '',
+      devicePlatform: 'ios' as const,
+      appVersion: null,
+      ...(cadencia === undefined ? {} : { cadencia }),
+    };
+  };
+
+  it('corrida com cadência leva passos e média', () => {
+    const p = montarPayloadResumo(entrada('corrida', { passos: 1700, mediaSpm: 170 }));
+    expect(p.steps).toBe(1700);
+    expect(p.avg_cadence_spm).toBe(170);
+  });
+
+  it('sem cadência, ambos nulos', () => {
+    const p = montarPayloadResumo(entrada('corrida'));
+    expect(p.steps).toBeNull();
+    expect(p.avg_cadence_spm).toBeNull();
+    const q = montarPayloadResumo(entrada('corrida', null));
+    expect(q.steps).toBeNull();
+  });
+
+  it('bike com cadência vira nulo', () => {
+    const p = montarPayloadResumo(entrada('bike', { passos: 1700, mediaSpm: 170 }));
+    expect(p.steps).toBeNull();
+    expect(p.avg_cadence_spm).toBeNull();
+  });
+});
+
 describe('textoQualidadeGps', () => {
   it('sem pontos aceitos omite a precisão média', () => {
     expect(textoQualidadeGps(trajetoVazio())).toBe(

@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import { Pedometer } from 'expo-sensors';
 import {
   traduzirPermissaoPedometro,
@@ -43,6 +44,17 @@ export function observarPassos(
       if (Number.isFinite(r.steps)) cb(r.steps);
     });
     return { remove: () => sub.remove() };
+  } catch {
+    return null;
+  }
+}
+
+/** Passos na janela (só iOS, lê o histórico do sistema). Nunca lança: sem dado devolve null. */
+export async function passosEntre(inicio: Date, fim: Date): Promise<number | null> {
+  if (Platform.OS !== 'ios') return null;
+  try {
+    const r = await Pedometer.getStepCountAsync(inicio, fim);
+    return Number.isFinite(r.steps) && r.steps > 0 ? r.steps : null;
   } catch {
     return null;
   }

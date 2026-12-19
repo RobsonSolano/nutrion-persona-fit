@@ -1,5 +1,6 @@
 // Lógica pura da tela de resumo do cárdio GPS: barras dos parciais e montagem do payload de envio.
 import { estimarCalorias, montarPayloadGps, type PayloadCardioGps } from './cardioActivity';
+import type { CadenciaSalva } from './cardioCadencia';
 import { PRECISAO_MAX_M, qualidadeGps, type PontoGps, type Trajeto } from './cardioGps';
 import { formatSplit, formatVelocidade, valido, type CardioSplit } from './cardioFormat';
 import { finalizarRota, tempoMovimentoMs, tempoTotalMs, type SessaoGps } from './cardioSessao';
@@ -50,6 +51,7 @@ export function montarPayloadResumo(i: {
   notas: string;
   devicePlatform: 'ios' | 'android';
   appVersion: string | null;
+  cadencia?: CadenciaSalva | null;
 }): PayloadCardioGps {
   const { sessao } = i;
   if (sessao.finalizadoEm === null) throw new Error('cardio_sessao_nao_finalizada');
@@ -77,5 +79,6 @@ export function montarPayloadResumo(i: {
     notas: i.notas,
     devicePlatform: i.devicePlatform,
     appVersion: i.appVersion,
+    cadencia: i.cadencia,
   });
 }
