@@ -873,7 +873,7 @@ Cobertura: CA-20 → T21 (dependências e foto), T22 (corte de 200 m, números, 
 ---
 
 ### T21 — Base nativa: view-shot, sharing, sensors, permissões de movimento e foto do card
-**Onda:** 10 · **Visual:** não · **Depende de:** — · **Status:** pendente
+**Onda:** 10 · **Visual:** não · **Depende de:** — · **Status:** finalizado
 **O quê:** Instalar os três módulos nativos da Fase 3 (captura de view, compartilhamento do sistema e pedômetro), configurar as permissões de movimento (iOS `NSMotionUsageDescription` em pt-BR; Android `ACTIVITY_RECOGNITION`, a "Atividade física") e copiar a foto embutida do card para os assets do app.
 **Arquivos:** `package.json`, `package-lock.json`, `app.config.ts`, `assets/cardio/pernas-corrida.jpg`
 **Da spec:**
@@ -905,7 +905,7 @@ Cobertura: CA-20 → T21 (dependências e foto), T22 (corte de 200 m, números, 
 ---
 
 ### T22 — Lógica pura do card de compartilhar: cortar pontas, números, medidas, enquadramento da foto e projeção no mapa
-**Onda:** 10 · **Visual:** não · **Depende de:** — · **Status:** pendente
+**Onda:** 10 · **Visual:** não · **Depende de:** — · **Status:** finalizado
 **O quê:** Concentrar em `src/lib` (testável com vitest) tudo o que o card calcula: os dados de entrada (a partir do resumo ou de um cárdio salvo), o corte de 200 m de cada ponta da rota, os textos (título em caixa alta e os 3 números com rótulos), as medidas do card escaladas a partir da POC para Story (1080×1920) e Feed (1080×1350), o enquadramento da foto (cover com zoom e foco), a área onde a rota fica, a projeção da rota sobre o snapshot do mapa e as opções de captura.
 **Arquivos:** `src/lib/cardioCompartilhar.ts`, `src/lib/cardioCompartilhar.test.ts`
 **Da spec:**
@@ -943,7 +943,7 @@ Cobertura: CA-20 → T21 (dependências e foto), T22 (corte de 200 m, números, 
 ---
 
 ### T23 — Cadência: regras puras, payload GPS com passos e RPC que aceita passos e cadência média
-**Onda:** 10 · **Visual:** não · **Depende de:** — · **Status:** pendente
+**Onda:** 10 · **Visual:** não · **Depende de:** — · **Status:** finalizado
 **O quê:** As regras da cadência em `src/lib` (acumular passos do pedômetro por assinatura, passos/min ao vivo por janela, média pelo tempo em movimento, cobertura mínima no Android, o que salvar), o campo `temCadencia` no catálogo de modalidades, o payload GPS levando `steps` e `avg_cadence_spm`, e uma migration que substitui a RPC `log_cardio_activity` para gravar esses dois campos (as colunas já existem na tabela).
 **Arquivos:** `supabase/migrations/20261219140000_cardio_cadencia.sql`, `src/lib/cardioActivity.ts`, `src/lib/cardioActivity.test.ts`, `src/lib/cardioCadencia.ts`, `src/lib/cardioCadencia.test.ts`
 **Da spec:**
