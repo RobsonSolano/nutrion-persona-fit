@@ -30,6 +30,7 @@ import {
   TrendingUp,
   Mail,
   CalendarDays,
+  Activity,
 } from 'lucide-react-native';
 import {
   Avatar,
@@ -42,6 +43,8 @@ import {
 } from '@/components/ui';
 import { useAlert } from '@/components/GlobalAlertProvider';
 import { colors } from '@/lib/theme';
+import { useStudentCardio } from '@/hooks/useCardio';
+import { subtituloUltimoCardio } from '@/lib/cardioActivity';
 import {
   useUnlinkStudent,
   useGenerateStudentPlan,
@@ -696,6 +699,9 @@ function HistoricoTab({
   notesCount: number;
 }) {
   const router = useRouter();
+  const cardioQ = useStudentCardio(studentId);
+  const ultimoCardio = cardioQ.data?.[0] ?? null;
+  const subtituloCardio = subtituloUltimoCardio(ultimoCardio, new Date());
   return (
     <ScrollView
       contentContainerStyle={{
@@ -706,6 +712,32 @@ function HistoricoTab({
       }}
       showsVerticalScrollIndicator={false}
     >
+      <Pressable
+        onPress={() =>
+          router.push(`/(coach)/aluno/${studentId}/cardio` as Href)
+        }
+        className="active:opacity-80"
+        testID="aluno-cardio-card"
+      >
+        <Card padding="md">
+          <View className="flex-row items-center gap-3">
+            <View className="h-11 w-11 rounded-2xl bg-info/10 border border-info/30 items-center justify-center">
+              <Activity size={20} color={colors.info} />
+            </View>
+            <View className="flex-1">
+              <Text className="text-text text-sm font-semibold">Cárdio</Text>
+              <Text
+                className="text-text-muted text-[11px] mt-0.5"
+                numberOfLines={1}
+              >
+                {subtituloCardio}
+              </Text>
+            </View>
+            <ChevronRight size={16} color={colors.textDim} />
+          </View>
+        </Card>
+      </Pressable>
+
       <Pressable
         onPress={() => router.push(`/(coach)/aluno/${studentId}/notas` as Href)}
         className="active:opacity-80"
