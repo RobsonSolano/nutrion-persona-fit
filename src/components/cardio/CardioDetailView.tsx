@@ -1,7 +1,6 @@
 import { ReactNode } from 'react';
-import { Text, useWindowDimensions, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { Button, Card } from '@/components/ui';
-import { colors } from '@/lib/theme';
 import { modalidade, rotuloModalidade } from '@/lib/cardioActivity';
 import {
   formatDistanciaKm,
@@ -12,7 +11,8 @@ import {
   formatVelocidade,
   valido,
 } from '@/lib/cardioFormat';
-import MiniRota from './MiniRota';
+import { ritmoMedioSegKm } from '@/lib/cardioGps';
+import MapaRota from './MapaRota';
 import type { CardioExibivel } from './types';
 
 type Props = {
@@ -51,28 +51,32 @@ function Secao({ titulo, children }: { titulo: string; children: ReactNode }) {
 }
 
 export default function CardioDetailView({ cardio, onDelete, deleting = false }: Props) {
-  const { width } = useWindowDimensions();
   const mod = modalidade(cardio.activity_type);
   const gps = cardio.source === 'gps';
   const distancia = valido(cardio.distance_m) && cardio.distance_m > 0 ? cardio.distance_m : null;
 
+  // Tempo em movimento só existe no GPS e só aparece quando é menor que a duração; também é a base do ritmo derivado.
+  const emMovimento =
+    gps && valido(cardio.moving_s) && cardio.moving_s > 0 && cardio.moving_s < cardio.elapsed_s
+      ? cardio.moving_s
+      : null;
+  const baseTempo = emMovimento ?? cardio.elapsed_s;
   // Ritmo: usa o gravado; sem ele, deriva de tempo/distância; sem distância, não mostra.
   const ritmo =
     valido(cardio.avg_pace_s_km) && cardio.avg_pace_s_km > 0
       ? cardio.avg_pace_s_km
-      : distancia && cardio.elapsed_s > 0
-        ? cardio.elapsed_s / (distancia / 1000)
+      : distancia && baseTempo > 0
+        ? ritmoMedioSegKm(baseTempo, distancia)
         : null;
   let velocidadeMps: number | null = null;
   if (valido(cardio.avg_speed_mps) && cardio.avg_speed_mps > 0) velocidadeMps = cardio.avg_speed_mps;
-  else if (distancia && cardio.elapsed_s > 0) velocidadeMps = distancia / cardio.elapsed_s;
+  else if (distancia && baseTempo > 0) velocidadeMps = distancia / baseTempo;
 
   const kcal =
     valido(cardio.calories_kcal) && cardio.calories_kcal > 0
       ? Math.round(cardio.calories_kcal)
       : null;
   const splits = cardio.splits ?? [];
-  const larguraRota = Math.max(width - 40 - 42, 120);
 
   return (
     <View>
@@ -95,6 +99,7 @@ export default function CardioDetailView({ cardio, onDelete, deleting = false }:
       <View className="flex-row flex-wrap -mx-1.5 mt-4">
         {distancia !== null && <Numero rotulo="Distância" valor={formatDistanciaKm(distancia)} />}
         <Numero rotulo="Duração" valor={formatTempo(cardio.elapsed_s)} />
+        {emMovimento !== null && <Numero rotulo="Em movimento" valor={formatTempo(emMovimento)} />}
         {distancia !== null &&
           (mod.usaKmh ? (
             <Numero rotulo="Velocidade média" valor={formatVelocidade(velocidadeMps)} />
@@ -136,12 +141,7 @@ export default function CardioDetailView({ cardio, onDelete, deleting = false }:
 
       {!!cardio.route_polyline && (
         <Secao titulo="Rota">
-          <MiniRota
-            polyline={cardio.route_polyline}
-            size={larguraRota}
-            strokeColor={colors.accent}
-            strokeWidth={3}
-          />
+          <MapaRota polyline={cardio.route_polyline} testID="cardio-mapa-rota" />
         </Secao>
       )}
 
