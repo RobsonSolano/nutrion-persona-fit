@@ -1,0 +1,134 @@
+import { describe, expect, it } from 'vitest';
+import { barrasParciais, montarPayloadResumo, textoQualidadeGps } from './cardioResumo';
+import { finalizar, iniciarSessao } from './cardioSessao';
+import type { PontoGps } from './cardioGps';
+import { trajetoVazio } from './cardioGps';
+
+const T0 = 1_700_000_000_000;
+
+function pontos(n: number): PontoGps[] {
+  return Array.from({ length: n }, (_, i) => ({
+    ts: T0 + i * 1000,
+    lat: -23.5 + i * 0.0001,
+    lng: -46.6,
+    acc: 5,
+    alt: null,
+    speed: null,
+    segment: 0,
+  })) as PontoGps[];
+}
+
+describe('barrasParciais', () => {
+  it('lista vazia não gera barras', () => {
+    expect(barrasParciais([], false)).toEqual([]);
+  });
+
+  it('a mais rápida fica em destaque e com barra cheia', () => {
+    const b = barrasParciais(
+      [
+        { km: 1, duration_s: 330 },
+        { km: 2, duration_s: 300 },
+        { km: 3, duration_s: 360 },
+      ],
+      false,
+    );
+    expect(b.map((x) => x.melhor)).toEqual([false, true, false]);
+    expect(b[1].proporcao).toBe(1);
+    expect(b[0].proporcao).toBeCloseTo(300 / 330, 5);
+    expect(b[0].rotulo).toBe('Km 1');
+    expect(b[1].valor).toBe(`5'00"`);
+  });
+
+  it('bike mostra km/h', () => {
+    const b = barrasParciais([{ km: 1, duration_s: 180 }], true);
+    expect(b[0].valor).toBe('20,0 km/h');
+  });
+
+  it('duração inválida vira barra mínima, sem destaque', () => {
+    const b = barrasParciais(
+      [
+        { km: 1, duration_s: 0 },
+        { km: 2, duration_s: 300 },
+      ],
+      false,
+    );
+    expect(b[0].melhor).toBe(false);
+    expect(b[0].proporcao).toBeGreaterThan(0);
+    expect(b[1].melhor).toBe(true);
+  });
+});
+
+describe('montarPayloadResumo', () => {
+  const base = () => {
+    const s0 = iniciarSessao('corrida', T0, false);
+    const s = finalizar(
+      { ...s0, trajeto: { ...trajetoVazio(), distanciaM: 1500.4, maxVelocidadeMps: 3.5, recebidos: 10, descartados: 2, aceitos: 8, somaPrecisao: 40 } },
+      T0 + 600_000,
+    );
+    return s;
+  };
+
+  it('monta payload gps com rota simplificada e sem pontos brutos', () => {
+    const p = montarPayloadResumo({
+      sessao: base(),
+      clientId: 'cid',
+      pontos: pontos(30),
+      pesoKg: 70,
+      notas: ' boa ',
+      devicePlatform: 'ios',
+      appVersion: '1.0.0',
+    });
+    expect(p.source).toBe('gps');
+    expect(p.client_id).toBe('cid');
+    expect(p.elapsed_s).toBe(600);
+    expect(p.distance_m).toBe(1500);
+    expect(p.route_polyline).toBeTruthy();
+    expect(p.route_bbox).toBeTruthy();
+    expect(p.gps_quality).toEqual({ points: 10, discarded: 2, avg_accuracy_m: 5 });
+    expect(p.notes).toBe('boa');
+    expect(p.calories_kcal).toBeGreaterThan(0);
+    expect(JSON.stringify(p)).not.toContain('"acc"');
+  });
+
+  it('sem pontos suficientes não leva rota', () => {
+    const p = montarPayloadResumo({
+      sessao: base(),
+      clientId: 'cid',
+      pontos: pontos(1),
+      pesoKg: null,
+      notas: '',
+      devicePlatform: 'android',
+      appVersion: null,
+    });
+    expect(p.route_polyline).toBeNull();
+  });
+
+  it('sessão não finalizada é recusada', () => {
+    expect(() =>
+      montarPayloadResumo({
+        sessao: iniciarSessao('corrida', T0, false),
+        clientId: 'c',
+        pontos: [],
+        pesoKg: null,
+        notas: '',
+        devicePlatform: 'ios',
+        appVersion: null,
+      }),
+    ).toThrow();
+  });
+});
+
+describe('textoQualidadeGps', () => {
+  it('sem pontos aceitos omite a precisão média', () => {
+    expect(textoQualidadeGps(trajetoVazio())).toBe(
+      'GPS: 0 pontos aceitos · 0 descartados (precisão pior que 25 m).',
+    );
+  });
+
+  it('com pontos mostra aceitos, descartados e média com vírgula', () => {
+    const t = { ...trajetoVazio(), recebidos: 12, descartados: 2, aceitos: 10, somaPrecisao: 105 };
+    expect(textoQualidadeGps(t)).toBe(
+      'GPS: 10 pontos aceitos · 2 descartados (precisão pior que 25 m) · precisão média 10,5 m.',
+    );
+  });
+});
