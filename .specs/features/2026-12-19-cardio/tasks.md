@@ -366,7 +366,7 @@ Cobertura: CA-10 → T17 (textos do sistema na T10) · CA-11 → T18 (+ `gpsPron
 ---
 
 ### T10 — Base nativa: dependências de GPS, mapa e SQLite, `app.config.ts` e versão 1.6.0
-**Onda:** 5 · **Visual:** não · **Depende de:** — · **Status:** pendente
+**Onda:** 5 · **Visual:** não · **Depende de:** — · **Status:** finalizado
 **O quê:** Instalar os módulos nativos da Fase 2 e configurar o app para gravar localização com a tela bloqueada pedindo só "durante o uso" (foreground service tipo `location` no Android, `UIBackgroundModes: location` no iOS), com a chave do Google Maps (Android) vinda de variável de ambiente e `version` 1.6.0 (runtime novo).
 **Arquivos:** `package.json`, `package-lock.json`, `app.config.ts`
 **Da spec:**
@@ -404,7 +404,7 @@ Cobertura: CA-10 → T17 (textos do sistema na T10) · CA-11 → T18 (+ `gpsPron
 ---
 
 ### T11 — Lógica pura do trajeto GPS: filtro, haversine, distância, parciais e ritmo atual (+ fixture do Ibirapuera)
-**Onda:** 5 · **Visual:** não · **Depende de:** — · **Status:** pendente
+**Onda:** 5 · **Visual:** não · **Depende de:** — · **Status:** finalizado
 **O quê:** Funções puras (sem I/O, testadas com vitest) que decidem se um ponto de GPS entra, somam a distância só com movimento real, interpolam as parciais por km, calculam ritmo atual e médio e a qualidade do GPS, mais uma fixture com a rota real do Ibirapuera (~5,08 km) e um gerador determinístico de pontos simulados para os testes desta tarefa e da T13.
 **Arquivos:** `src/lib/cardioGps.ts`, `src/lib/cardioGps.test.ts`, `src/lib/cardioGps.fixture.ts`
 **Da spec:**
@@ -453,7 +453,7 @@ Cobertura: CA-10 → T17 (textos do sistema na T10) · CA-11 → T18 (+ `gpsPron
 ---
 
 ### T12 — Banco e contrato de gravação GPS: RPC aceita os campos de GPS, payload GPS e mensagens de erro
-**Onda:** 5 · **Visual:** não · **Depende de:** — · **Status:** pendente
+**Onda:** 5 · **Visual:** não · **Depende de:** — · **Status:** finalizado
 **O quê:** Hoje a RPC `log_cardio_activity` ignora tudo que é de GPS (grava `moving_s = elapsed_s` e nenhuma rota). Esta tarefa substitui a função por uma versão que valida e grava tempo em movimento, rota (encoded polyline), bbox, ponto de início, parciais, qualidade do GPS e velocidade máxima, calcula ritmo e velocidade médios pelo tempo em movimento, e cria no app o tipo e o montador do payload GPS, com as mensagens amigáveis dos novos códigos de erro.
 **Arquivos:** `supabase/migrations/20261219130000_cardio_gps.sql`, `src/lib/cardioActivity.ts`, `src/lib/cardioActivity.test.ts`, `src/lib/friendlyError.ts`, `src/lib/friendlyError.test.ts`
 **Da spec:**
