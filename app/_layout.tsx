@@ -113,6 +113,7 @@ function RootLayout() {
                 <Stack.Screen name="log" options={MODAL_OPTIONS} />
                 <Stack.Screen name="sanity-check" options={MODAL_OPTIONS} />
                 <Stack.Screen name="rotina/nova" options={MODAL_OPTIONS} />
+                <Stack.Screen name="cardio/manual" options={MODAL_OPTIONS} />
               </Stack>
             </Providers>
           </GlobalAlertProvider>
