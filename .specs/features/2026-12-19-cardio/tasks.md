@@ -207,7 +207,7 @@
 ---
 
 ### T06 — "Iniciar cárdio": botão na aba Treino, folha de modalidades e tela de lançamento manual
-**Onda:** 3 · **Visual:** não · **Depende de:** T02, T03, T04 · **Status:** pendente
+**Onda:** 3 · **Visual:** não · **Depende de:** T02, T03, T04 · **Status:** finalizado — conferência visual no Simulador no fim da fase
 **O quê:** Botão "Iniciar cárdio" na aba Treino; ao tocar, uma folha para escolher a modalidade e o modo (GPS desabilitado com "em breve"; "Lançar manualmente" funcionando); a tela do lançamento manual com data/hora, duração, distância, RPM, calorias estimadas e editáveis e notas, que grava pela RPC e volta para a aba Treino.
 **Arquivos:** `app/(tabs)/treino.tsx`, `src/components/cardio/StartCardioSheet.tsx`, `app/cardio/manual.tsx`, `app/_layout.tsx`
 **Da spec:**
@@ -245,7 +245,7 @@
 ---
 
 ### T07 — Histórico de cárdio e detalhe com excluir (visão do dono)
-**Onda:** 3 · **Visual:** não · **Depende de:** T04, T05 · **Status:** pendente
+**Onda:** 3 · **Visual:** não · **Depende de:** T04, T05 · **Status:** finalizado — conferência visual no Simulador no fim da fase
 **O quê:** Tela "Histórico de cárdio" com a lista dos meus cárdios (mais recente primeiro) e tela de detalhe de um cárdio, com a opção de excluir (que apaga a sessão de treino e, pela cascata, o cárdio).
 **Arquivos:** `app/cardio/index.tsx`, `app/cardio/[id].tsx`
 **Da spec:**
@@ -268,7 +268,7 @@
 ---
 
 ### T08 — Professor: cárdios do aluno na ficha (lista e detalhe, só leitura)
-**Onda:** 3 · **Visual:** não · **Depende de:** T04, T05 · **Status:** pendente
+**Onda:** 3 · **Visual:** não · **Depende de:** T04, T05 · **Status:** finalizado — conferência visual no Simulador no fim da fase
 **O quê:** Na ficha do aluno, aba "Histórico", um card "Cárdio" que abre a lista de cárdios do aluno; tocar num item abre o detalhe com números e, quando houver, a rota. O professor só lê: sem excluir, sem lançar.
 **Arquivos:** `app/(coach)/aluno/[id]/index.tsx`, `app/(coach)/aluno/[id]/cardio/index.tsx`, `app/(coach)/aluno/[id]/cardio/[cardioId].tsx`
 **Da spec:**
