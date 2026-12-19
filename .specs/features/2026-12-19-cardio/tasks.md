@@ -3,6 +3,7 @@
 - **Spec de origem:** `.specs/features/2026-12-19-cardio/spec.md`
 - **Escopo deste plano:** Fase 1 — Cárdio manual (CA-01 a CA-05). Fases 2 (GPS) e 3 (compartilhar e cadência) ficam para outro plano.
 - **Fase 2 (GPS, CA-10 a CA-16):** planejada na seção "Fase 2 — GPS" no fim deste arquivo (T10 a T20, ondas 5 a 9).
+- **Fase 3 (compartilhar e cadência, CA-20 e CA-21):** planejada na seção "Fase 3 — Compartilhar e cadência" no fim deste arquivo (T21 a T27, ondas 10 a 12).
 - **Data:** 2026-12-19
 - **Branch:** `feature/cardio`
 - **Pesquisa técnica:** `.specs/research/cardio-gps.md` (seções 1, 4.6, 6.2, 6.3 e 9 "Fase 1")
@@ -824,3 +825,333 @@ Cobertura: CA-10 → T17 (textos do sistema na T10) · CA-11 → T18 (+ `gpsPron
 - Não decida por `rastreioAtivo()`/`hasStartedLocationUpdatesAsync`: depois de um kill ele volta `true` sozinho.
 - Não confunda com o treino de musculação pendente (`PendingWorkoutModal`): são modais independentes; não mexa nele.
 - "Finalizar e salvar" depois de uma queda usa o tempo até o último ponto recebido (não conta as horas com o app morto).
+
+---
+---
+
+# Fase 3 — Compartilhar e cadência
+
+- **Spec de origem:** `.specs/features/2026-12-19-cardio/spec.md`, seção "Fase 3 — Compartilhar e cadência"
+- **Escopo deste plano:** CA-20 (card de compartilhar: Story e Feed, fundo Foto ou Mapa, esconder início e fim, gerado no aparelho e enviado pelo compartilhamento do sistema) e CA-21 (cadência pelo pedômetro: ao vivo em corrida e caminhada, média no resumo e no detalhe). Fases 1 e 2 já estão implementadas e commitadas.
+- **Data:** 2026-12-19
+- **Branch:** `feature/cardio`
+- **Pesquisa técnica:** `.specs/research/cardio-gps.md` seções "5. Cadência / RPM estimado", "7. Imagem compartilhável" (7.1 e 7.2) e "8. Impacto em build e configuração"
+- **Referência visual:** `.specs/features/2026-12-19-cardio/assets/cardio-poc-celular.html` (tela "Compartilhar"; telas "Ao vivo" e "Resumo" para a cadência) e `assets/poc-cardio.html` (artefato completo). No `cardio-poc-celular.html`: CSS do card nas linhas 117-142 (`.pf-shr`), componente `CardShare` nas linhas 679-714, `TelaCompartilhar` nas linhas 716-735, célula "passos/min" do ao vivo na linha 623 e do resumo na linha 653. Foto do fundo: `assets/pernas-corrida.jpg` (1080×1920).
+
+## Ondas da Fase 3
+
+| Onda | Tarefas |
+|---|---|
+| 10 | T21 — Base nativa: view-shot, sharing, sensors, permissões e foto do card · T22 — Lógica pura do card de compartilhar (cortar pontas, números, medidas, enquadramento, projeção) · T23 — Cadência: regras puras, payload e RPC aceitam passos e cadência média |
+| 11 | T24 — Pedômetro e cadência ao vivo na tela da atividade · T25 — Arte do card (Foto e Mapa, Story e Feed) e store de entrada |
+| 12 | T26 — Tela "Compartilhar": prévia, opções, captura em 1080 px e envio pelo sistema · T27 — Resumo e detalhe: cadência média e botões "Compartilhar imagem" |
+
+Cobertura: CA-20 → T21 (dependências e foto), T22 (corte de 200 m, números, medidas, enquadramento), T25 (arte Foto/Mapa, Story/Feed, logo, rota branca, faixa desfocada, fallback SVG), T26 (tela, captura com view-shot na resolução real, compartilhamento do sistema), T27 (entradas no resumo e no detalhe) · CA-21 → T21 (`expo-sensors`, `ACTIVITY_RECOGNITION`, `NSMotionUsageDescription`), T23 (regras, payload, RPC), T24 (permissão, pedômetro, passos/min ao vivo, some quando negado ou sem sensor, bike sem cadência), T27 (média no resumo e no detalhe, gravação).
+
+## Regras que valem para todas as tarefas da Fase 3
+
+- App Expo SDK 54 / RN 0.81.5 New Architecture, dev client (`expo-dev-client`) já compilado na versão **1.6.0** com `expo-location`, `expo-task-manager`, `react-native-maps` e `expo-sqlite`. **Não roda na web**: nada de Playwright nem servidor web. Todas as tarefas têm Visual = não; o teste de tela é feito depois pelo chat principal no Simulador iOS com Maestro, com um dev client novo (esta fase traz módulos nativos). Mantenha os textos de tela exatamente como estão aqui (o Maestro procura por texto) e coloque os `testID` citados.
+- **Dependências nativas só na T21** (`npx expo install`). Nenhuma outra tarefa instala pacote. **Ninguém** roda `expo prebuild`, `pod install`, `expo run:*`, `eas build` nem `eas update`: o chat principal faz o rebuild. As pastas `ios/` e `android/` são geradas: não edite. A `version` continua **1.6.0** (ainda não foi para a loja): não mude.
+- Suíte: `npx vitest run` (só pega `src/lib/**/*.test.ts`; não importe `react-native`, `expo-*`, `react-native-maps` nem Supabase em `src/lib`). Qualidade: `npx tsc --noEmit` e `npx eslint <arquivos da tarefa>`.
+- Supabase remoto e único (produção): a migration nova é idempotente, com timestamp maior que as anteriores, em `supabase/migrations/`, e **nunca** é aplicada por agente (nada de `supabase db push`, deploy nem alteração de dados).
+- Tudo em pt-BR com acentuação (textos de tela, comentários, mensagens). Commits em Conventional Commits pt-BR com scope `cardio` (ex.: `feat(cardio): ...`).
+- Gratuito para todos os planos: **não** usar `useEntitlement`, `needsUpgrade`, paywall nem cota.
+- Toda falha mostrada ao usuário passa por `alert.showError(err)` (`useAlert` de `src/components/GlobalAlertProvider.tsx`); nunca montar alerta com `err.message`.
+- **Compartilhar (CA-20):** o card é gerado no aparelho (`react-native-view-shot`) e enviado pelo menu do sistema (`expo-sharing`). **Nada sobe ao servidor**: nenhuma chamada a Supabase/Storage nesta parte, nenhuma imagem de mapa vai ao banco.
+- **Cadência (CA-21):** passos/min só em **corrida e caminhada** (`modalidade(tipo).temCadencia`, criado na T23). Bike mostra km/h e **não** mostra RPM nem cadência. Negou a permissão ou o aparelho não tem sensor → a métrica **some** (não aparece "—" eterno nem aviso), o resto funciona igual. Exibir sempre como "passos/min", nunca "RPM". Não estimar passos a partir de distância.
+- Rotas novas desta fase: `/cardio/compartilhar` (T26). Use `as Href` ao navegar (typedRoutes). A tela é empilhada no `Stack` raiz sem registro em `app/_layout.tsx` (só modais são registrados lá).
+
+### Contratos entre tarefas (resumo; cada tarefa repete o que usa)
+
+- **T22 `src/lib/cardioCompartilhar.ts`:** `FormatoCard = 'story' | 'feed'`, `FundoCard = 'foto' | 'mapa'`, `CardioParaCompartilhar = { tipo: CardioActivityType; distanciaM: number | null; duracaoS: number; kcal: number | null; polyline: string | null }`, `dadosParaCompartilhar(...)`, `esconderPontas(...)`, `numerosCard(...)`, `tituloCard(...)`, `rotuloAcessivelCard(...)`, `ARTE`, `medidasCard(formato, larguraDp)`, `enquadrarFoto(...)`, `LimitesMapa`, `projetarNoMapa(...)`, `opcoesCaptura(formato, pixelRatio)`.
+- **T23:** `Modalidade.temCadencia` em `src/lib/cardioActivity.ts`; `PayloadCardioGps` ganha `steps` e `avg_cadence_spm`; `montarPayloadGps({ ..., cadencia?: { passos; mediaSpm } | null })`; `src/lib/cardioCadencia.ts`: `CadenciaEstado`, `cadenciaVazia`, `abrirAssinatura`, `registrarPassos`, `fecharAssinatura`, `cadenciaAoVivoSpm`, `cadenciaMediaSpm`, `cadenciaParaSalvar`, `formatCadencia`, `formatPassos`, `MAX_PASSOS`, `MAX_CADENCIA_SPM`; migration `20261219140000_cardio_cadencia.sql`.
+- **T24:** `src/services/cardioPedometro.ts` (`pedometroDisponivel`, `statusPermissaoPedometro`, `pedirPermissaoPedometro`, `observarPassos`, `passosEntre`) e `src/stores/useCadenciaStore.ts` (`ligarCadencia`, `prepararCadencia`, estado `draftId`, `estado: CadenciaEstado`, `ativa`).
+- **T25:** `src/stores/useCompartilharCardioStore.ts` (`dados`, `abrir(dados)`, `limpar()`); `CardCompartilhar` (ref para captura, `onProntoMudou`).
+- **T26:** rota `/cardio/compartilhar`; `src/services/cardioCompartilhar.ts` (`capturarCard`, `compartilharImagem`).
+- **T27:** `CardioDetailView` e `CardioDetalheScreen` ganham `onCompartilhar?` (botão "Compartilhar imagem" antes de "Excluir cárdio"); o dono passa a prop em `app/cardio/[id].tsx`.
+
+---
+
+### T21 — Base nativa: view-shot, sharing, sensors, permissões de movimento e foto do card
+**Onda:** 10 · **Visual:** não · **Depende de:** — · **Status:** pendente
+**O quê:** Instalar os três módulos nativos da Fase 3 (captura de view, compartilhamento do sistema e pedômetro), configurar as permissões de movimento (iOS `NSMotionUsageDescription` em pt-BR; Android `ACTIVITY_RECOGNITION`, a "Atividade física") e copiar a foto embutida do card para os assets do app.
+**Arquivos:** `package.json`, `package-lock.json`, `app.config.ts`, `assets/cardio/pernas-corrida.jpg`
+**Da spec:**
+- CA-20: "Gerado no aparelho (view-shot) e enviado pelo compartilhamento do sistema. Nada sobe ao servidor."
+- CA-21: "Pedômetro: passos/min ao vivo em corrida e caminhada. iOS sem permissão extra; Android pede "Atividade física"."
+- Decisões: "Cadência nas duas plataformas; no Android pede a permissão "Atividade física". Negou → só não mostra cadência." "Card de compartilhar com duas opções de fundo: **Foto** (asset embutido `assets/pernas-corrida.jpg`, James Lee, Unsplash License, https://unsplash.com/photos/a-blurry-photo-of-a-person-running-_QvszySFByg) e **Mapa**."
+- Pesquisa seção 5: "`expo-sensors` Pedometer (`~15.0.8`)"; "Android: [...] o manifesto do pacote declara `ACTIVITY_RECOGNITION` (permissão de runtime no Android 10+, pedir com `Pedometer.requestPermissionsAsync()`)"; "iOS: precisa `NSMotionUsageDescription` (plugin `expo-sensors`, `motionPermission`)". Seção 7.2: "`react-native-view-shot` `4.0.3`", "`expo-sharing` `~14.0.8`". Seção 8: "plugin `expo-sensors` com `motionPermission` em pt-BR (fase 3)"; "nada de `ACCESS_BACKGROUND_LOCATION`".
+**Ler antes:**
+- `app.config.ts` inteiro: array `plugins` (padrão de plugin com opções e comentário em pt-BR acima, como o do `expo-location`), bloco `android` (`blockedPermissions` já tem `ACCESS_BACKGROUND_LOCATION`; não há `permissions` hoje), `ios.infoPlist`, `version: '1.6.0'` e o comentário dela.
+- `package.json` (dependências atuais: não há `react-native-view-shot`, `expo-sharing` nem `expo-sensors`).
+- `.specs/research/cardio-gps.md` seções 5, 7.2 e 8.
+**Pronto quando:**
+- `npx expo install react-native-view-shot expo-sharing expo-sensors` rodado: `package.json` com as versões do SDK 54 (esperado: `react-native-view-shot 4.0.3`, `expo-sharing ~14.0.8`, `expo-sensors ~15.0.8`) e `package-lock.json` atualizado. Nenhum outro pacote entra (nada de `expo-media-library`, `expo-font`, `expo-speech`, Health Connect).
+- `app.config.ts`:
+  - Plugin `['expo-sensors', { motionPermission: 'O Persona Fit usa o sensor de movimento do aparelho para contar seus passos e mostrar a cadência (passos por minuto) das suas corridas e caminhadas.' }]`, com comentário em pt-BR: cadência da Fase 3 do cárdio; negar não impede o cárdio, só esconde a cadência.
+  - `android.permissions: ['android.permission.ACTIVITY_RECOGNITION']` (a "Atividade física"; comentário: pedida em tempo de execução só ao iniciar corrida ou caminhada com GPS). Não mexa em `blockedPermissions`.
+  - `version` continua `'1.6.0'` (o comentário pode ganhar "e na Fase 3: react-native-view-shot, expo-sharing, expo-sensors"; o binário 1.6.0 ainda não foi publicado).
+  - Se `node_modules/expo-sharing/app.plugin.js` ou `node_modules/react-native-view-shot/app.plugin.js` existirem, confira se são necessários para **enviar** imagem (o plugin do `expo-sharing`, se houver, é para **receber** compartilhamentos: não registrar). Registre a conclusão no commit.
+- `assets/cardio/pernas-corrida.jpg` = cópia byte a byte de `.specs/features/2026-12-19-cardio/assets/pernas-corrida.jpg` (`cp`; 1080×1920, ~87 KB). O crédito (James Lee, Unsplash License, link acima) vai em comentário no código que importa a foto (T25).
+- `npx expo config --type public` roda sem erro e mostra o plugin `expo-sensors`. `npx expo config --type introspect` (não grava arquivos) mostra `NSMotionUsageDescription` em pt-BR, `android.permission.ACTIVITY_RECOGNITION` presente e `ACCESS_BACKGROUND_LOCATION` ainda ausente. Se o `introspect` falhar por motivo alheio (ex.: credencial), registre a saída e confira pelo `public`.
+- `npx tsc --noEmit` limpo e `npx vitest run` verde.
+**Verificar:** `npx expo install --check` (sem aviso para os 3 pacotes), `npx expo config --type public`, `npx expo config --type introspect | grep -n -i "NSMotionUsageDescription\|ACTIVITY_RECOGNITION\|ACCESS_BACKGROUND_LOCATION"`, `cmp assets/cardio/pernas-corrida.jpg .specs/features/2026-12-19-cardio/assets/pernas-corrida.jpg`, `npx tsc --noEmit`, `npx vitest run`.
+**Notas:**
+- Não rode `expo prebuild`, `pod install` nem build: o chat principal gera o dev client novo depois.
+- `react-native-view-shot` **não captura** `MapView` no Android (pesquisa 7.1): por isso o modo Mapa usa o `takeSnapshot` do `react-native-maps` (T25). Não é problema desta tarefa, mas não tente "resolver" instalando outra lib.
+- iOS: o diálogo de Movimento aparece na primeira chamada do pedômetro (texto do `motionPermission`); a spec chama isso de "sem permissão extra" porque não há tela própria nossa.
+- `images.d.ts` já declara `*.jpg` (import vira `number`): nada a fazer.
+
+---
+
+### T22 — Lógica pura do card de compartilhar: cortar pontas, números, medidas, enquadramento da foto e projeção no mapa
+**Onda:** 10 · **Visual:** não · **Depende de:** — · **Status:** pendente
+**O quê:** Concentrar em `src/lib` (testável com vitest) tudo o que o card calcula: os dados de entrada (a partir do resumo ou de um cárdio salvo), o corte de 200 m de cada ponta da rota, os textos (título em caixa alta e os 3 números com rótulos), as medidas do card escaladas a partir da POC para Story (1080×1920) e Feed (1080×1350), o enquadramento da foto (cover com zoom e foco), a área onde a rota fica, a projeção da rota sobre o snapshot do mapa e as opções de captura.
+**Arquivos:** `src/lib/cardioCompartilhar.ts`, `src/lib/cardioCompartilhar.test.ts`
+**Da spec:**
+- CA-20: "Story 1080×1920 e Feed 1080×1350; fundo **Foto** (asset embutido) ou **Mapa** (mapa real com a rota; se o snapshot falhar, a rota em SVG sobre fundo escuro)." "Logo do Persona Fit no canto superior esquerdo; nome da atividade em caixa alta; 3 números grandes (distância, duração, calorias) com rótulos pequenos; no modo Foto a rota em traço branco fino no canto inferior direito." ""Esconder início e fim" (corta 200 m de cada ponta) **ligado** por padrão."
+- Dev: "no Story a foto é ampliada para a pessoa ocupar o quadro e há uma faixa escurecida/desfocada embaixo com os dados".
+- POC (`cardio-poc-celular.html`): números `km(s.d) + " KM"` / "DISTÂNCIA", `tempoLongo(s.mov)` / "DURAÇÃO" (sempre `HH:MM:SS`, linha 255), `Math.round(s.kcal) + " KCAL"` / "CALORIAS"; título `T.l.toUpperCase()`; o corte só vale com a rota maior que 800 m (`const corte = esconder && s.d > 800 ? 200 : 0`, linha 721); acessibilidade `Card da corrida com foto: 5,08 km em 00:28:32, 412 kcal` (linha 694).
+**Ler antes:**
+- `.specs/features/2026-12-19-cardio/assets/cardio-poc-celular.html` linhas 117-142 (CSS do card: `.marca` left/top 14 px, logo 28 px, texto 15 px itálico negrito letter-spacing .08em; `.base` left/right/bottom 14 px, Story bottom 16; `.rota` 40% da largura no Feed e 24% no Story; `.ativ` 17 px peso 600 letter-spacing .14em; `.nums b` 21 px negrito; `.nums span` 9,5 px letter-spacing .22em; `.faixa` altura 118 px no Feed e 150 px no Story; `.veu` gradientes) e 679-700 (`CardShare`: halos e larguras dos traços, enquadramento da rota no modo Mapa "ocupa ~58% da altura, centrada a 41%"). A POC desenha o card com ~360 px de largura: é a referência de escala.
+- `src/lib/polyline.ts` (`Ponto`, `decodePolyline`, `rotaParaPathSvg(pontos, largura, altura, margem)`: projeção equiretangular local, norte em cima, centralizada).
+- `src/lib/cardioGps.ts` linha 27 (`haversineM(a, b)`).
+- `src/lib/cardioFormat.ts` (`formatDistanciaKmValor` → "5,08", `virgula`, `dois`, `valido`).
+- `src/lib/cardioActivity.ts` (`CardioActivityType`, `rotuloModalidade`).
+- `src/lib/polyline.test.ts` e `src/lib/cardioResumo.test.ts` (estilo de teste, nomes em pt-BR).
+**Pronto quando:**
+- `src/lib/cardioCompartilhar.ts` exporta:
+  - `type FormatoCard = 'story' | 'feed'`, `type FundoCard = 'foto' | 'mapa'`, `ARTE = { story: { largura: 1080, altura: 1920 }, feed: { largura: 1080, altura: 1350 } }`, `LARGURA_REFERENCIA = 360`, `CORTE_PONTAS_M = 200`, `MINIMO_PARA_CORTAR_M = 800`.
+  - `type CardioParaCompartilhar = { tipo: CardioActivityType; distanciaM: number | null; duracaoS: number; kcal: number | null; polyline: string | null }`.
+  - `dadosParaCompartilhar({ tipo, distanceM, elapsedS, movingS, kcal, polyline })` → `CardioParaCompartilhar`: `duracaoS` = `movingS` quando é número > 0, senão `elapsedS`; `distanciaM` `null` quando < 1 ou inválida; `kcal` arredondado ou `null` quando ≤ 0/inválido; `polyline` vazia → `null`. Serve para o resumo (números da sessão) e para o detalhe (colunas `distance_m`, `elapsed_s`, `moving_s`, `calories_kcal`, `route_polyline`).
+  - `esconderPontas(pontos: Ponto[], cortarM = 200, minimoM = 800)` → `{ pontos: Ponto[]; cortado: boolean }`: comprimento total por `haversineM`; total ≤ `minimoM` ou menos de 2 pontos → devolve a cópia com `cortado: false`; senão remove os primeiros e os últimos `cortarM` metros **interpolando** o ponto exato do corte em cada ponta (o primeiro ponto do resultado fica a 200 m do início, medido ao longo da rota). Não muta a entrada.
+  - `formatDuracaoCard(s)` → `"00:28:32"` (sempre HH:MM:SS, como o `tempoLongo` da POC).
+  - `tituloCard(tipo)` → `rotuloModalidade(tipo).toUpperCase()` ("CORRIDA", "BIKE ERGOMÉTRICA").
+  - `numerosCard(d)` → `Array<{ valor: string; rotulo: string }>` na ordem distância, duração, calorias: `{ valor: '5,08 KM', rotulo: 'DISTÂNCIA' }`, `{ valor: '00:28:32', rotulo: 'DURAÇÃO' }`, `{ valor: '412 KCAL', rotulo: 'CALORIAS' }`; distância ou calorias ausentes são omitidas (a duração sempre aparece).
+  - `rotuloAcessivelCard(d, fundo)` → `"Card da corrida com foto: 5,08 km em 00:28:32, 412 kcal"` / `"... com o mapa do trajeto: ..."` (partes ausentes omitidas).
+  - `medidasCard(formato, larguraDp)` → todas as medidas do card em dp, escaladas por `k = larguraDp / 360` a partir da POC: `largura`, `altura` (largura × 16/9 no Story, × 5/4 no Feed), `margem` (14k), `margemBase` (Story 16k, Feed 14k), `logo` (28k), `marcaFonte` (15k), `tituloFonte` (17k), `numeroFonte` (21k), `rotuloFonte` (9,5k), `rotaLargura` (Story 0,24 × largura, Feed 0,40 × largura), `faixaAltura` (Story 150k, Feed 118k), traços (`rotaBrancaHalo` 5,5k, `rotaBranca` 2,6k, `rotaVerdeHalo` 9k, `rotaVerde` 3,5k) e `areaRotaMapa: { x, y, largura, altura }` (a faixa entre o logo e os dados onde a rota fica no modo Mapa: ~58% da altura, centro vertical a ~41% no Story e ~40% no Feed, com margem lateral).
+  - `enquadrarFoto({ fotoLargura, fotoAltura, quadroLargura, quadroAltura, focoY, zoom })` → `{ width, height, left, top }` para um `Image` absoluto: "cover" (cobre o quadro inteiro, sem faixa vazia) vezes `zoom` (≥ 1), centralizado na horizontal e com o ponto `focoY` (0 a 1 da altura da foto) alinhado ao centro do quadro, limitado para nunca mostrar borda. Constantes `FOTO_STORY = { focoY: 0.5, zoom: 1.15 }` (ampliada: a pessoa ocupa o quadro) e `FOTO_FEED = { focoY: 0.72, zoom: 1.03 }` (POC: `object-position: 50% 72%`, `scale(1.03)`).
+  - `type LimitesMapa = { norte: number; sul: number; leste: number; oeste: number }` e `projetarNoMapa(pontos, limites, largura, altura)` → `{ x, y }[]` em dp: x linear na longitude, y pela projeção de Mercator (`ln(tan(π/4 + φ/2))`), norte em cima. Serve para desenhar a rota por cima do snapshot do mapa com o mesmo enquadramento.
+  - `opcoesCaptura(formato, pixelRatio)` → `{ format: 'png', quality: 1, result: 'tmpfile', width: ARTE[formato].largura / pixelRatio, height: ARTE[formato].altura / pixelRatio }` (pesquisa 7.2).
+- Testes (`cardioCompartilhar.test.ts`): `esconderPontas` numa reta conhecida (ex.: 11 pontos a cada 100 m) corta 200 m de cada lado com interpolação (comprimento final = total − 400 m, ± 1 m), rota de 800 m não corta, rota de 801 m corta, entrada não muda; `dadosParaCompartilhar` usa `movingS` e cai no `elapsedS`; `numerosCard` completo e sem distância; `formatDuracaoCard(1712)` = "00:28:32" e acima de 10 h; `tituloCard('bike_ergometrica')` = "BIKE ERGOMÉTRICA"; `medidasCard` (Story 360 → altura 640, Feed 360 → 450; com largura 720 tudo dobra); `enquadrarFoto` cobre o quadro (left ≤ 0, top ≤ 0, `left + width ≥ quadro`, `top + height ≥ quadro`) para Story e Feed e respeita o foco; `projetarNoMapa` leva os cantos dos limites aos cantos do retângulo e o meio da latitude não é linear; `opcoesCaptura('story', 3)` dá 360×640.
+**Verificar:** `npx vitest run src/lib/cardioCompartilhar.test.ts`, `npx tsc --noEmit`, `npx eslint src/lib/cardioCompartilhar.ts src/lib/cardioCompartilhar.test.ts`.
+**Notas:**
+- Nada de `react-native`, `react-native-maps` nem `expo-*` aqui (vitest roda em node). O componente (T25) passa `PixelRatio.get()` e os limites do mapa para estas funções.
+- Os textos dos números usam `formatDistanciaKmValor` (vírgula, 2 casas) + " KM"; nada de `toLocaleString` (o ICU do Hermes varia).
+- Este arquivo não importa nada de `cardioCadencia.ts` (T23 roda em paralelo).
+
+---
+
+### T23 — Cadência: regras puras, payload GPS com passos e RPC que aceita passos e cadência média
+**Onda:** 10 · **Visual:** não · **Depende de:** — · **Status:** pendente
+**O quê:** As regras da cadência em `src/lib` (acumular passos do pedômetro por assinatura, passos/min ao vivo por janela, média pelo tempo em movimento, cobertura mínima no Android, o que salvar), o campo `temCadencia` no catálogo de modalidades, o payload GPS levando `steps` e `avg_cadence_spm`, e uma migration que substitui a RPC `log_cardio_activity` para gravar esses dois campos (as colunas já existem na tabela).
+**Arquivos:** `supabase/migrations/20261219140000_cardio_cadencia.sql`, `src/lib/cardioActivity.ts`, `src/lib/cardioActivity.test.ts`, `src/lib/cardioCadencia.ts`, `src/lib/cardioCadencia.test.ts`
+**Da spec:**
+- CA-21: "Pedômetro: passos/min ao vivo em corrida e caminhada. iOS sem permissão extra; Android pede "Atividade física"." "Negou ou sem sensor → a métrica some, o resto funciona. Bike: mostra km/h, sem RPM."
+- CA-13: a tela ao vivo mostra "cadência (CA-21)".
+- Pesquisa seção 5: "iOS: `getStepCountAsync(início, fim)` → `cadência média = passos / moving_s × 60`. Confiável." "Android: mostrar cadência **ao vivo só com a tela ligada** e, no resumo, só se houver cobertura ≥ 80 % do tempo; caso contrário omitir. Não estimar passos a partir de distância/altura (seria número inventado)." "Exibir como "Cadência 168 passos/min", nunca "RPM", em corrida." "`watchStepCount(cb)`: passos desde a inscrição"; "Pedometer updates will not be delivered while the app is in the background."
+**Ler antes:**
+- `supabase/migrations/20261219130000_cardio_gps.sql` inteiro: é a função a copiar e estender (leitura tolerante por `jsonb_typeof`, campos opcionais que viram `null` sem recusar, como `max_speed_mps` nas linhas ~215-225; o `insert into public.cardio_activities` nas linhas ~332-350; `comment on function`, `revoke`/`grant` no fim).
+- `supabase/migrations/20261219120000_cardio_activities.sql` linhas 40-45 (colunas `steps int` e `avg_cadence_spm int` já existem).
+- `src/lib/cardioActivity.ts`: `Modalidade` e `CARDIO_MODALIDADES` (linhas ~38-64), `PayloadCardioGps` (linha ~336) e `montarPayloadGps` (linha ~351).
+- `src/lib/cardioActivity.test.ts` linhas 35-55 (testes do catálogo) e 337-432 (`montarPayloadGps`; a linha ~362 compara o payload inteiro com `toEqual`: precisa ganhar os dois campos novos).
+- `src/lib/cardioSessao.ts` (modelo de estado serializável com `agora` por parâmetro) e `src/lib/cardioSessao.test.ts` (estilo).
+- `src/lib/cardioResumo.ts` (`montarPayloadResumo` chama `montarPayloadGps` sem cadência: deve continuar compilando sem mudança).
+**Pronto quando:**
+- Migration `20261219140000_cardio_cadencia.sql` (timestamp maior que `20261219130000`), idempotente, com cabeçalho em pt-BR explicando que substitui a função de `20261219130000_cardio_gps.sql` para gravar `steps` e `avg_cadence_spm`. Só `create or replace function public.log_cardio_activity(p jsonb)` (cópia fiel da versão de GPS + os acréscimos) + `comment on function` + `revoke`/`grant` iguais. Tabela e RLS não mudam.
+  - `steps`: número inteiro entre 0 e 200000 → gravado; ausente, nulo, outro tipo ou fora da faixa → `null` (não recusa).
+  - `avg_cadence_spm`: número entre 1 e 300 → gravado como inteiro arredondado; senão `null` (não recusa).
+  - Os dois só são gravados quando `activity_type` é `corrida` ou `caminhada`; nas demais ficam `null`.
+  - O caminho manual e o GPS sem esses campos gravam **exatamente** as mesmas linhas de hoje.
+- `src/lib/cardioActivity.ts`:
+  - `Modalidade` ganha `temCadencia: boolean` (true só em `corrida` e `caminhada`).
+  - `PayloadCardioGps` ganha `steps: number | null` e `avg_cadence_spm: number | null`.
+  - `montarPayloadGps` aceita `cadencia?: { passos: number; mediaSpm: number } | null` (opcional: quem não passa continua compilando) → `steps` inteiro em 0..200000 e `avg_cadence_spm` inteiro em 1..300, ambos `null` quando fora da faixa, sem cadência ou em modalidade sem `temCadencia` (bike).
+- `src/lib/cardioCadencia.ts` (puro, serializável):
+  - `MAX_PASSOS = 200_000`, `MAX_CADENCIA_SPM = 300`, `COBERTURA_MINIMA = 0.8`, `JANELA_AO_VIVO_MS = 20_000`, `AQUECIMENTO_MS = 10_000`.
+  - `type CadenciaEstado = { passos: number; ultimoValor: number | null; amostras: Array<{ ts: number; passos: number }>; coberturaMs: number; assinadaDesde: number | null }` (`passos` = total contado na atividade; `ultimoValor` = último "passos desde a assinatura" do pedômetro; `amostras` = total acumulado por instante, só os últimos ~60 s).
+  - `cadenciaVazia()`; `abrirAssinatura(c, agora)` (zera `ultimoValor`, marca `assinadaDesde`; idempotente se já aberta); `registrarPassos(c, passosDesdeAssinatura, agora, contar: boolean)` (delta = valor − `ultimoValor ?? 0`, nunca negativo; só soma ao total quando `contar`, que a tela passa como "sessão em movimento"; sempre atualiza `ultimoValor`; acrescenta amostra e descarta as com mais de 60 s); `fecharAssinatura(c, agora)` (soma `agora − assinadaDesde` em `coberturaMs` e fecha). Nenhuma muta a entrada.
+  - `cadenciaAoVivoSpm(c, agora, janelaMs = 20_000)` → `number | null`: `null` sem assinatura aberta ou com menos de 10 s de assinatura; senão passos dentro da janela efetiva (`min(janelaMs, agora − assinadaDesde)`) convertidos para passos/min, arredondado (parado = 0).
+  - `cadenciaMediaSpm(passos, movingS)` → `number | null`: `null` com `movingS < 60` ou `passos ≤ 0`; senão `round(passos / movingS × 60)`; resultado fora de 1..300 → `null`.
+  - `cadenciaParaSalvar({ passosIos: number | null, estado: CadenciaEstado | null, totalMs: number, movingS: number })` → `{ passos: number; mediaSpm: number } | null`: `passosIos` > 0 (iOS, `getStepCountAsync` da janela inteira) tem prioridade; senão usa `estado.passos` só se `estado.coberturaMs / totalMs ≥ 0,8`; sem média válida → `null`.
+  - `formatCadencia(spm)` → `"168 passos/min"`; `formatPassos(n)` → `"5.120 passos"` (milhar com ponto, sem `toLocaleString`).
+- Testes: catálogo (`temCadencia` só em corrida e caminhada); `montarPayloadGps` com cadência (arredonda, limita, bike → `null`, sem `cadencia` → os dois `null`; o `toEqual` antigo atualizado); `registrarPassos` com duas assinaturas (o pedômetro recomeça do zero) somando certo, delta negativo ignorado, `contar = false` não soma; `cadenciaAoVivoSpm` (aquecimento → `null`, 50 passos em 20 s → 150, parado → 0); `cadenciaMediaSpm` (limites 59 s/60 s, fora da faixa → `null`); `cadenciaParaSalvar` (iOS tem prioridade, cobertura 79% → `null`, 80% → média); `formatPassos(5120)` = "5.120 passos"; `JSON.parse(JSON.stringify(estado))` equivale ao original.
+**Verificar:** revise o SQL de ponta a ponta (rodar duas vezes não quebra; nenhuma instrução destrutiva; compare com `20261219130000_cardio_gps.sql`: só os acréscimos mudam). `npx vitest run src/lib/cardioActivity.test.ts src/lib/cardioCadencia.test.ts`, `npx vitest run` verde, `npx tsc --noEmit`, `npx eslint src/lib/cardioActivity.ts src/lib/cardioActivity.test.ts src/lib/cardioCadencia.ts src/lib/cardioCadencia.test.ts`. Não aplicar a migration.
+**Notas:**
+- As colunas `steps` e `avg_cadence_spm` já existem desde `20261219120000`; o tipo `CardioActivity` em `src/types/database.ts` já as tem. Não crie coluna nem altere tabela.
+- As migrations da Fase 1 e 2 podem ainda não estar em produção: o dev aplica as três em ordem. Não junte.
+- `cardioCadencia.ts` só usa `import type` de `cardioActivity.ts` (sem ciclo em runtime).
+- Rascunhos pendentes na fila (gravados antes desta mudança) não têm os campos: a RPC grava `null`.
+- Não importe `cardioCompartilhar.ts` (T22 roda em paralelo).
+
+---
+
+### T24 — Pedômetro e cadência ao vivo na tela da atividade
+**Onda:** 11 · **Visual:** não · **Depende de:** T21, T23 · **Status:** pendente
+**O quê:** Ligar o pedômetro do `expo-sensors` à gravação GPS: ao iniciar corrida ou caminhada, pedir a permissão (Android "Atividade física"; iOS o diálogo de Movimento); enquanto a atividade está em andamento e o app em primeiro plano, contar os passos; na tela ao vivo, mostrar "passos/min" na grade de métricas. Negou ou sem sensor → a célula não aparece. Bike nunca mostra cadência.
+**Arquivos:** `src/services/cardioPedometro.ts`, `src/stores/useCadenciaStore.ts`, `app/cardio/ativo.tsx`, `src/components/cardio/MetricasAoVivo.tsx`
+**Da spec:**
+- CA-21: "Pedômetro: passos/min ao vivo em corrida e caminhada. iOS sem permissão extra; Android pede "Atividade física"." "Negou ou sem sensor → a métrica some, o resto funciona. Bike: mostra km/h, sem RPM."
+- CA-13: "Tempo em movimento e total, distância, ritmo atual e médio (km/h na bike), cadência (CA-21), kcal e parciais por km."
+- POC (tela "Ao vivo", linha 623 do `cardio-poc-celular.html`): célula com o número e o rótulo "passos/min" (na bike a POC mostra "RPM: sem sensor", mas a spec manda **não** mostrar nada na bike).
+- Pesquisa seção 5: "`watchStepCount(cb)`: passos desde a inscrição; "Pedometer updates will not be delivered while the app is in the background."" "`getStepCountAsync(start, end)`: **só iOS**". "Android: [...] pedir com `Pedometer.requestPermissionsAsync()`; sem histórico por intervalo → só conta enquanto o app está em primeiro plano."
+**Ler antes:**
+- `src/lib/cardioCadencia.ts` (T23: `CadenciaEstado`, `cadenciaVazia`, `abrirAssinatura`, `registrarPassos`, `fecharAssinatura`, `cadenciaAoVivoSpm`) e `src/lib/cardioActivity.ts` (`modalidade(tipo).temCadencia`, `usaKmh`).
+- API instalada pela T21: `node_modules/expo-sensors/build/Pedometer.d.ts` (`isAvailableAsync`, `getPermissionsAsync`, `requestPermissionsAsync`, `watchStepCount(cb)` → `{ remove() }` com `{ steps }` desde a inscrição, `getStepCountAsync(start, end)` só iOS).
+- `src/services/cardioTracking.ts` e `src/services/cardioPermissao.ts` (padrão de wrapper de módulo nativo que nunca lança: `try/catch` → valor neutro; formato `{ estado: 'concedida' | 'nao_perguntada' | 'negada' }`).
+- `src/stores/useCardioGpsStore.ts` (zustand: `fase`, `tipo`, `draftId`, `sessao.pausa`, `origem`; seletor `gpsEmAndamento`; `limpar()` zera para `ocioso`). A cadência **não** muda este store: ela o observa com `useCardioGpsStore.subscribe(...)`.
+- `src/hooks/useActiveWorkoutHeartbeat.ts` (padrão de `AppState.addEventListener('change', ...)` com limpeza).
+- `app/cardio/ativo.tsx` inteiro: `comecar()` (iniciar a gravação), `MetricasComTick` (tick de 1 s que recalcula as métricas), `tipoParam`, `usaKmh`.
+- `src/components/cardio/MetricasAoVivo.tsx` (grade: linha 1 "km", "ritmo atual"/"km/h agora", "ritmo médio"/"km/h média"; linha 2 "≈ kcal", "km fechados"; componente `Celula`).
+- Visual: `.specs/features/2026-12-19-cardio/assets/cardio-poc-celular.html`, tela "Ao vivo".
+**Pronto quando:**
+- `src/services/cardioPedometro.ts` (nunca lança; falha → valor neutro): `pedometroDisponivel(): Promise<boolean>`; `statusPermissaoPedometro()` e `pedirPermissaoPedometro()` → `'concedida' | 'negada' | 'nao_perguntada'`; `observarPassos(cb: (passosDesdeAssinatura: number) => void): { remove(): void } | null`; `passosEntre(inicio: Date, fim: Date): Promise<number | null>` (só iOS via `getStepCountAsync`; Android ou erro → `null`).
+- `src/stores/useCadenciaStore.ts` (zustand): estado `{ draftId: string | null; estado: CadenciaEstado; ativa: boolean }` (`ativa` = há cadência para mostrar nesta atividade: modalidade com `temCadencia`, sensor disponível e permissão concedida) e:
+  - `prepararCadencia(tipo): Promise<void>` — só em modalidade com `temCadencia`: confere `pedometroDisponivel()`; disponível e permissão `nao_perguntada` → `pedirPermissaoPedometro()`; nunca lança nem bloqueia o início (qualquer resposta segue).
+  - `ligarCadencia(): void` — idempotente (trava de módulo), assina `useCardioGpsStore.subscribe` e o `AppState`. Regra única: há assinatura do pedômetro **se e só se** fase `gravando`/`pausado` com `origem === 'execucao'`, `modalidade(tipo).temCadencia`, sensor disponível, permissão concedida (conferida com `statusPermissaoPedometro()`, sem pedir, quando ainda não se sabe — ex.: depois de "Continuar" na recuperação) e `AppState` `active`. Abre com `abrirAssinatura` e cada evento chama `registrarPassos(estado, steps, Date.now(), sessao.pausa === null)`; ao perder a condição, remove a inscrição e chama `fecharAssinatura`.
+  - `draftId` do GPS mudou → zera para `cadenciaVazia()` com o novo `draftId`; fase `ocioso` (depois do `limpar()`) → zera tudo; fase `finalizado` → fecha a assinatura e **mantém** o estado (o resumo da T27 lê).
+- `app/cardio/ativo.tsx`: chama `ligarCadencia()` ao montar; em `comecar()`, antes do `iniciar(...)`, `await useCadenciaStore.getState().prepararCadencia(tipoParam)` (sem `try` extra: não lança); `MetricasComTick` passa `cadenciaSpm` para a `MetricasAoVivo`: `undefined` quando `!ativa` (célula some), senão `cadenciaAoVivoSpm(estado, Date.now())` (`null` = aquecendo). Nada mais muda na tela.
+- `src/components/cardio/MetricasAoVivo.tsx`: nova prop opcional `cadenciaSpm?: number | null`; com `cadenciaSpm !== undefined` a linha 2 fica "≈ kcal", "passos/min" (`testID="cardio-cadencia-ao-vivo"`, valor ou "—" enquanto `null`), "km fechados"; sem a prop, igual a hoje.
+- `npx tsc --noEmit` limpo.
+**Verificar:** `npx tsc --noEmit`, `npx eslint src/services/cardioPedometro.ts src/stores/useCadenciaStore.ts app/cardio/ativo.tsx src/components/cardio/MetricasAoVivo.tsx`, `npx vitest run` verde. Roteiro para o chat principal (dev client novo), comparando com `assets/cardio-poc-celular.html` tela "Ao vivo": **Simulador iOS** → "Iniciar cárdio" → Corrida → "Iniciar com GPS" → "Iniciar" → conferir o caminho "sem sensor": no Simulador `CMPedometer.isStepCountingAvailable()` devolve false, então `pedometroDisponivel()` dá false, `prepararCadencia` não pede permissão e `ativa` fica false → **não aparece diálogo de Movimento e a célula de cadência some**, e o resto da tela funciona; Bike → também nenhuma célula de cadência. **Aparelho físico iOS e Android** (não dá no Simulador): o diálogo de Movimento (iOS) / "Atividade física" (Android) ao iniciar corrida/caminhada → "Permitir" → a grade mostra "passos/min" com o número real; negar em outra rodada (iOS: Ajustes → Privacidade → Movimento) → a célula some e o resto funciona.
+**Notas:**
+- Pedômetro só entrega eventos com o app em primeiro plano (nas duas plataformas): com a tela bloqueada a cadência ao vivo para e volta ao desbloquear; o tempo fora entra como falta de cobertura (o iOS recupera o total pelo `getStepCountAsync` no resumo).
+- O estado da cadência fica só em memória (não vai ao SQLite): se o app morrer, no Android a média some por falta de cobertura; no iOS o resumo usa o `getStepCountAsync`. Não mexa no `cardioDraft.ts` nem no store do GPS.
+- Nunca chame `pedirPermissaoPedometro()` fora do toque em "Iniciar"/"Começar assim mesmo" (contexto claro para o usuário).
+- Não use `Pedometer` na task de localização em segundo plano.
+- Não forçar a célula de cadência para o teste passar no Simulador.
+
+---
+
+### T25 — Arte do card de compartilhar (Foto e Mapa, Story e Feed) e store de entrada
+**Onda:** 11 · **Visual:** não · **Depende de:** T21, T22 · **Status:** pendente
+**O quê:** O card visual que vira a imagem: fundo Foto (asset embutido, ampliado no Story) ou Mapa (snapshot real do mapa com a rota verde por cima; se o snapshot falhar, a rota em SVG sobre fundo escuro), logo do Persona Fit no canto superior esquerdo, nome da atividade em caixa alta, 3 números grandes com rótulos pequenos numa faixa escurecida/desfocada embaixo, e no modo Foto a rota em traço branco fino no canto inferior direito. Mais o store mínimo que leva os dados do resumo/detalhe até a tela de compartilhar.
+**Arquivos:** `src/components/cardio/compartilhar/CardCompartilhar.tsx`, `src/components/cardio/compartilhar/MapaSnapshot.tsx`, `src/components/cardio/compartilhar/RotaCard.tsx`, `src/stores/useCompartilharCardioStore.ts`
+**Da spec:**
+- CA-20: "Story 1080×1920 e Feed 1080×1350; fundo **Foto** (asset embutido) ou **Mapa** (mapa real com a rota; se o snapshot falhar, a rota em SVG sobre fundo escuro)." "Logo do Persona Fit no canto superior esquerdo; nome da atividade em caixa alta; 3 números grandes (distância, duração, calorias) com rótulos pequenos; no modo Foto a rota em traço branco fino no canto inferior direito." ""Esconder início e fim" (corta 200 m de cada ponta) **ligado** por padrão."
+- Dev: "no Story a foto é ampliada para a pessoa ocupar o quadro e há uma faixa escurecida/desfocada embaixo com os dados"; "Mapa (snapshot do MapaRota via takeSnapshot do react-native-maps; se falhar, a rota em SVG sobre fundo escuro)"; "fonte condensada (a POC usa Barlow Condensed; se não houver fonte no app, usar a do sistema em peso forte)".
+- Créditos da foto: James Lee, Unsplash License, https://unsplash.com/photos/a-blurry-photo-of-a-person-running-_QvszySFByg.
+- POC (`cardio-poc-celular.html`): marca = logo redondo + "PERSONA FIT" (itálico, negrito, espaçado, sombra); Story: título e rota na mesma linha acima dos números (rota 24% da largura, à direita); Feed: rota (40%) acima do título, alinhada à direita; números em 3 colunas (esquerda, centro, direita); modo Mapa: véu `rgba(4,5,7,.55) → .35 (45%) → .8`, rota verde `#39FF14` 3,5 com halo `rgba(57,255,20,.25)` 9, marcador de início (branco com borda verde) só sem corte e marcador de fim verde; modo Foto: rota branca 2,6 com halo `rgba(0,0,0,.35)` 5,5, véu do Feed `transparente até 55% → rgba(0,0,0,.6)` e do Story `transparente até 70% → rgba(0,0,0,.35)`; faixa de dados com desfoque e escurecimento (`blur(12px) brightness(.72)`) e borda de cima esmaecida.
+**Ler antes:**
+- `src/lib/cardioCompartilhar.ts` (T22: `CardioParaCompartilhar`, `FormatoCard`, `FundoCard`, `esconderPontas`, `numerosCard`, `tituloCard`, `rotuloAcessivelCard`, `medidasCard`, `enquadrarFoto`, `FOTO_STORY`, `FOTO_FEED`, `LimitesMapa`, `projetarNoMapa`) e `src/lib/polyline.ts` (`decodePolyline`, `rotaParaPathSvg`, `Ponto`).
+- `.specs/features/2026-12-19-cardio/assets/cardio-poc-celular.html` linhas 117-142 (CSS) e 679-714 (`CardShare`).
+- `src/components/cardio/MapaRota.tsx` (MapView com `ref`, `fitToCoordinates` com `edgePadding` no `onMapReady`, `propsMapaEscuro`, sem scroll/zoom) e `src/components/cardio/mapaEstilo.ts` (`propsMapaEscuro`, `containerMapa`, `paraCoords`).
+- Tipos do `react-native-maps` 1.20.1: `node_modules/react-native-maps/lib/MapView.d.ts` (`takeSnapshot(args: SnapshotOptions): Promise<string>` na linha ~653 com `{ width, height, format: 'png', quality, result: 'file' }`, `getMapBoundaries()`, `onMapReady`, `onMapLoaded` (Android), `fitToCoordinates`).
+- `src/components/cardio/MiniRota.tsx` (como o projeto desenha rota com `react-native-svg`: `Svg` + `Path`, decodificação defensiva).
+- `src/components/ui/Logo.tsx` e `src/components/ui/logo-symbol.png` (símbolo do Persona Fit, 512×512 **com transparência**: é o logo a usar; alternativa `assets/logotipo.png`, 1024×1024 com transparência).
+- `src/lib/theme.ts` (`colors.accent` `#39FF14`, `colors.bg`, `colors.bgDeep`).
+- Visual: `.specs/features/2026-12-19-cardio/assets/cardio-poc-celular.html`, tela "Compartilhar" (Foto e Mapa, Story e Feed); foto `assets/cardio/pernas-corrida.jpg` (copiada pela T21).
+**Pronto quando:**
+- `src/stores/useCompartilharCardioStore.ts` (zustand): `{ dados: CardioParaCompartilhar | null; abrir(dados): void; limpar(): void }` (só memória; a tela de compartilhar lê daqui).
+- `RotaCard`: props `{ pontos: { x: number; y: number }[] | null; path?: string; largura; altura; variante: 'branca' | 'verde'; medidas }`; desenha o halo e o traço com `strokeLinecap`/`strokeLinejoin` `round` (branca: halo `rgba(0,0,0,.35)` + `#FFFFFF`; verde: halo `rgba(57,255,20,.25)` + `colors.accent`); menos de 2 pontos → `null`.
+- `MapaSnapshot`: props `{ pontos: Ponto[]; largura; altura; area: { x; y; largura; altura }; onPronto(r: { uri: string; limites: LimitesMapa }): void; onFalha(): void }`. Renderiza um `MapView` (tema escuro do `propsMapaEscuro`, sem gestos, **sem** polyline nem marcadores) do tamanho do card (`largura`/`altura` = as do `CardCompartilhar`, ou seja, a largura real de captura, nunca a da prévia reduzida), enquadra a rota com `fitToCoordinates` usando `edgePadding` que deixa a rota dentro de `area`, espera os tiles (Android `onMapLoaded`; iOS `onMapReady` + ~1,2 s), lê `getMapBoundaries()` e chama `takeSnapshot({ width: largura, height: altura, format: 'png', quality: 1, result: 'file' })` → `onPronto({ uri, limites })`. Erro ou mais de 8 s sem resposta → `onFalha()`. Chama só uma vez por montagem.
+- `CardCompartilhar` (`forwardRef` para a `View` raiz com `collapsable={false}`, que é o que a T26 captura): props `{ dados: CardioParaCompartilhar; formato: FormatoCard; fundo: FundoCard; esconderInicioFim: boolean; largura: number; onProntoMudou?: (pronto: boolean) => void; testID?: string }`. `largura` é a largura **real** do card em dp, a da captura (`ARTE[formato].largura / PixelRatio.get()`, ex.: 360 dp com PixelRatio 3), e não a da prévia: a T26 mostra o card reduzido com `transform: scale` num wrapper externo. O componente não aplica escala nem transform próprio.
+  - Medidas por `medidasCard(formato, largura)`; rota = `decodePolyline(dados.polyline)` passada por `esconderPontas` quando `esconderInicioFim`.
+  - **Foto:** `Image` da `require`/import de `assets/cardio/pernas-corrida.jpg` (comentário com o crédito James Lee / Unsplash License / link) posicionado por `enquadrarFoto` (Story `FOTO_STORY`, Feed `FOTO_FEED`); véu em `LinearGradient` (`expo-linear-gradient`, já instalado) com as paradas da POC; rota `RotaCard` branca (via `rotaParaPathSvg`) no canto inferior direito (Story: na linha do título; Feed: acima do título), com a largura `medidas.rotaLargura` e altura proporcional.
+  - **Mapa:** enquanto não há snapshot, o `MapaSnapshot` ocupa o fundo; com o snapshot, troca por `Image` do `uri` e desenha a rota verde por cima com `projetarNoMapa(pontos, limites, largura, altura)`, marcador de início (branco, borda verde) só quando a rota **não** foi cortada e marcador de fim (verde); véu do modo Mapa. Falhou → fundo escuro (`colors.bgDeep`) com a rota verde por `rotaParaPathSvg` dentro de `medidas.areaRotaMapa`. Sem polyline, o fundo Mapa não é oferecido (a T26 desabilita o chip), mas o componente não quebra: cai no fundo escuro sem rota.
+  - **Faixa de dados** (Story nos dois fundos; Feed no Mapa; no Feed com Foto o véu basta): faixa absoluta embaixo, altura `medidas.faixaAltura`, com `overflow: hidden` contendo a mesma imagem de fundo na mesma posição com `blurRadius` (~12) e escurecida (`rgba(0,0,0,.28)`), e um `LinearGradient` de transparente para a cor da faixa nos ~34 px de cima (borda esmaecida). Nada de `BlurView` (no Android a captura de `BlurView` não é confiável).
+  - **Marca:** `Image` do `logo-symbol.png` (redondo, `medidas.logo`) + "PERSONA FIT" (itálico, negrito, `letterSpacing` ~0,08 × fonte, sombra de texto) no canto superior esquerdo (`medidas.margem`).
+  - **Textos:** título `tituloCard` e `numerosCard` em branco, fonte condensada do sistema em peso forte: `Platform.select({ ios: 'AvenirNextCondensed-Bold', android: 'sans-serif-condensed' })` (Android com `fontWeight: '700'`), tamanhos e espaçamentos de `medidasCard`, `fontVariant: ['tabular-nums']` nos números, rótulos com `letterSpacing` ~0,22 × fonte e opacidade .9; 3 colunas alinhadas à esquerda, ao centro e à direita.
+  - `accessibilityLabel` = `rotuloAcessivelCard(dados, fundo)`; `onProntoMudou(true)` quando a arte está completa (Foto: imagem carregada (`onLoad`); Mapa: snapshot pronto ou fallback desenhado), `false` enquanto carrega. Trocar formato, fundo ou "esconder" refaz o snapshot do Mapa (o enquadramento muda).
+- Nenhum componente chama Supabase nem envia nada pela rede.
+- `npx tsc --noEmit` limpo.
+**Verificar:** `npx tsc --noEmit`, `npx eslint src/components/cardio/compartilhar/CardCompartilhar.tsx src/components/cardio/compartilhar/MapaSnapshot.tsx src/components/cardio/compartilhar/RotaCard.tsx src/stores/useCompartilharCardioStore.ts`, `npx vitest run` verde. Tela conferida pelo chat principal no Simulador iOS depois da T26 (tela "Compartilhar"), comparando com `assets/cardio-poc-celular.html` tela "Compartilhar" nos 4 casos (Foto/Mapa × Story/Feed).
+**Notas:**
+- **Por que a rota do Mapa é desenhada por nós:** o `takeSnapshot` pode não incluir overlays (polyline/marcadores) de forma igual nas duas plataformas, e o `react-native-view-shot` não captura `MapView` no Android (pesquisa 7.1). Snapshot só do mapa base + rota em SVG projetada com os limites lidos depois do `fitToCoordinates` dá o mesmo resultado em iOS e Android.
+- O `MapView` do `MapaSnapshot` fica **dentro** do card, na posição do fundo (não fora da tela com `left: -9999`: o Google Maps no Android pode não carregar tiles fora da janela). Depois do snapshot ele desmonta.
+- Android sem `GOOGLE_MAPS_ANDROID_KEY` (pendência do dev) mostra mapa em branco: o snapshot sai cinza. Não há como detectar; o teste visual é no iOS (Apple Maps, sem chave).
+- No iOS o snapshot do Apple Maps traz o selo legal do mapa: não remover.
+- O card é desenhado em dp proporcionais à largura (`medidasCard`): o preview na tela e a captura em 1080 px têm o mesmo layout. Não use tamanhos fixos.
+- **Resolução:** o `takeSnapshot` recebe `width`/`height` em dp do `MapView`, que tem a largura real do card (ex.: 360×640 dp com PixelRatio 3 → 1080×1920 px). Se o snapshot fosse tirado no tamanho da prévia (~260 dp no Story), o mapa sairia borrado ao ampliar para 1080 px. A redução para a prévia é um `transform` num ancestral (T26) e não muda o layout nem o tamanho do snapshot.
+- Sem fonte nova (nada de `expo-font`/Barlow): se `AvenirNextCondensed-Bold` não existir em algum iOS, o sistema cai na fonte padrão sem quebrar.
+- **`pronto` no fundo Foto:** `onProntoMudou(true)` depende do `onLoad` do `Image`. Ao trocar o formato (Story/Feed) ou o "Esconder início e fim", o mesmo `Image` com o mesmo `require` pode não disparar `onLoad` de novo, e o botão "Compartilhar" (T26) ficaria desabilitado para sempre. Regra: no modo Foto, só voltar `pronto` para `false` quando o fundo **muda para** Foto (ou remontar o `Image` com `key` por formato); nunca ao trocar formato ou "esconder" se a foto já carregou.
+
+---
+
+### T26 — Tela "Compartilhar": prévia, opções, captura em 1080 px e envio pelo sistema
+**Onda:** 12 · **Visual:** não · **Depende de:** T21, T22, T25 · **Status:** pendente
+**O quê:** A tela `app/cardio/compartilhar.tsx` com a prévia do card, os chips de fundo (Foto/Mapa) e de formato (Story 9:16/Feed 4:5), o switch "Esconder início e fim" ligado por padrão e o botão "Compartilhar". O botão captura o card em PNG de 1080×1920 ou 1080×1350 no aparelho, com o card renderizado na resolução real e só reduzido na tela, e abre o menu de compartilhamento do sistema. Os botões de entrada ("Compartilhar imagem" no resumo e no detalhe) são da T27.
+**Arquivos:** `app/cardio/compartilhar.tsx`, `src/services/cardioCompartilhar.ts`
+**Da spec:**
+- CA-20: "Story 1080×1920 e Feed 1080×1350; fundo **Foto** (asset embutido) ou **Mapa**". ""Esconder início e fim" (corta 200 m de cada ponta) **ligado** por padrão." "Gerado no aparelho (view-shot) e enviado pelo compartilhamento do sistema. Nada sobe ao servidor."
+- Dev: "Entrada: botão Compartilhar no resumo pós-atividade (app/cardio/resumo.tsx) e no detalhe do cárdio." (as duas entradas são da T27; esta tarefa cria a rota que elas abrem)
+- Textos da POC (tela "Compartilhar", linhas 716-735): título "Compartilhar", subtítulo "Story 1080×1920" ou "Feed 1080×1350"; chips "Foto" e "Mapa"; linha "Esconder início e fim" com "Corta 200 m de cada ponta da rota" e switch; chips "Story 9:16" e "Feed 4:5"; botão "Compartilhar"; rodapé "Card montado e capturado no celular. Nada sobe para o servidor."
+- Pesquisa 7.2: "`captureRef(ref, { format: 'png', quality: 1, result: 'tmpfile', width: 1080/PixelRatio.get(), height: 1920/PixelRatio.get() })` → arte 1080×1920 (Stories) ou 1080×1350 (feed)"; "`Sharing.shareAsync(uri, { mimeType: 'image/png', dialogTitle: 'Compartilhar atividade' })` → menu nativo (Instagram, WhatsApp...)"; "Salvar na galeria (`expo-media-library`) é opcional [...] deixar para depois; o menu de compartilhar já tem "Salvar imagem" no iOS."
+**Ler antes:**
+- `src/components/cardio/compartilhar/CardCompartilhar.tsx` (T25: props `dados`, `formato`, `fundo`, `esconderInicioFim`, `largura` (largura **real** do card, a de captura), `onProntoMudou`, `ref` para captura) e `src/stores/useCompartilharCardioStore.ts` (T25: `dados`, `abrir`, `limpar`).
+- `src/lib/cardioCompartilhar.ts` (T22: `ARTE`, `opcoesCaptura(formato, pixelRatio)`, `FormatoCard`, `FundoCard`).
+- API instalada pela T21: `node_modules/react-native-view-shot/src/index.d.ts` (ou `lib/index.d.ts`: `captureRef(ref, options)`), `node_modules/expo-sharing/build/Sharing.d.ts` (`isAvailableAsync`, `shareAsync(url, { mimeType, dialogTitle, UTI })`).
+- `src/components/cardio/CardioTelaHeader.tsx` (cabeçalho pronto: props `titulo`, `subtitulo`, `voltarTestID`; voltar com `router.back()`), `app/cardio/index.tsx` (tela empilhada com `Screen variant="hero" edges={["top","bottom"]}` + `CardioTelaHeader`) e a função `LinhaAutoPausa` de `app/cardio/ativo.tsx` (padrão de linha com título, descrição e `Switch` com as cores do tema).
+- `src/components/ui/SegmentedControl.tsx`, **só como referência visual**: copie as classes e a sombra do `SegmentedVariant` (container `flex-row rounded-2xl border border-border bg-surface-muted p-1`; opção ativa `bg-surface-raised` com sombra `colors.accent` e texto `text-accent`; inativa `text-text-dim`; `minHeight: 44`). **Não importe nem altere** esse componente: o tipo `Option` dele é só `{ value, label }`, sem `disabled` nem `testID`.
+- `src/components/ui/Button.tsx` (`variant` `'primary' | 'secondary' | 'ghost' | 'danger'`, `loading`, `disabled`, `fullWidth`, prop `icon`).
+- Visual: `.specs/features/2026-12-19-cardio/assets/cardio-poc-celular.html`, tela "Compartilhar".
+**Pronto quando:**
+- `src/services/cardioCompartilhar.ts`: `capturarCard(ref, formato)` → `captureRef(ref, opcoesCaptura(formato, PixelRatio.get()))` devolvendo o `uri` do PNG temporário; `compartilharImagem(uri)` → se `!(await Sharing.isAvailableAsync())` lança `Error('compartilhar_indisponivel')`; senão `Sharing.shareAsync(uri, { mimeType: 'image/png', dialogTitle: 'Compartilhar atividade', UTI: 'public.png' })`. Nenhuma chamada de rede.
+- `app/cardio/compartilhar.tsx`:
+  - Lê `dados` do `useCompartilharCardioStore`; sem dados → `router.back()` (ou volta para a aba Treino se não houver para onde voltar). Limpa o store ao desmontar.
+  - Cabeçalho "Compartilhar" com subtítulo "Story 1080×1920" / "Feed 1080×1350" e voltar.
+  - **Prévia reduzida, captura em tamanho real:** `larguraCaptura = ARTE[formato].largura / PixelRatio.get()` e `alturaCaptura = ARTE[formato].altura / PixelRatio.get()` (dp; ex.: 360×640 no Story com PixelRatio 3). `larguraPrevia` = largura da tela − 40 dp no Feed; no Story limitada para caber com os controles (altura máxima ~55% da tela, largura = altura × 9/16). `escala = larguraPrevia / larguraCaptura`. Estrutura:
+    - container visível com `width: larguraPrevia`, `height: larguraPrevia × alturaCaptura / larguraCaptura`, `overflow: 'hidden'`, centralizado;
+    - dentro, um wrapper `position: 'absolute'`, `left: 0`, `top: 0`, `width: larguraCaptura`, `height: alturaCaptura`, com `transform: [{ scale: escala }]` e `transformOrigin: 'top left'` (RN 0.81 suporta; alternativa equivalente: sem `transformOrigin`, deslocar com `left/top = (tamanhoPrevia − tamanhoCaptura) / 2`);
+    - dentro do wrapper, o `CardCompartilhar` (`ref` da captura, `testID="cardio-card-preview"`) com `largura={larguraCaptura}`. O `ref` capturado é o do card, **nunca** o do wrapper com transform.
+  - Chips de fundo e de formato **locais**, definidos neste arquivo (`ChipsOpcao` com opções `{ valor, rotulo, testID, desabilitado? }`), com o visual do `SegmentedVariant` (acima); opção desabilitada com opacidade ~0,4, sem `onPress` e `accessibilityState={{ disabled: true }}`; cada opção com `accessibilityRole="button"` e `accessibilityState.selected`.
+  - Chips de fundo "Foto" (`testID="cardio-shr-foto"`) e "Mapa" (`testID="cardio-shr-mapa"`), padrão Foto. Sem `polyline`, o "Mapa" fica desabilitado e o switch de esconder some.
+  - Linha "Esconder início e fim" / "Corta 200 m de cada ponta da rota" com `Switch` (`testID="cardio-shr-esconder"`), **ligado** por padrão.
+  - Chips "Story 9:16" (`testID="cardio-shr-story"`) e "Feed 4:5" (`testID="cardio-shr-feed"`), padrão Story.
+  - Botão "Compartilhar" (`testID="cardio-shr-enviar"`): desabilitado enquanto `onProntoMudou` não deu `true`; com loading e trava contra duplo toque; `capturarCard` → `compartilharImagem`; fechar o menu do sistema sem escolher não é erro. Erro `compartilhar_indisponivel` → `alert.showAlert({ title: 'Compartilhamento indisponível', message: 'Este aparelho não permite compartilhar imagens agora.', type: 'warning' })`; outros erros → `alert.showError(err)`.
+  - Rodapé "Card montado e capturado no celular. Nada sobe para o servidor."
+- A imagem gerada tem exatamente 1080×1920 (Story) ou 1080×1350 (Feed), com texto e mapa nítidos: o card é renderizado com a largura real de captura, e não ampliado de uma prévia de ~260 dp.
+- `npx tsc --noEmit` limpo.
+**Verificar:** `npx tsc --noEmit`, `npx eslint app/cardio/compartilhar.tsx src/services/cardioCompartilhar.ts`, `npx vitest run` verde. Roteiro para o chat principal no Simulador iOS (Maestro, dev client novo), comparando com `assets/cardio-poc-celular.html` tela "Compartilhar" (a entrada pelo detalhe e pelo resumo vem da T27, na mesma onda): aba Treino → "Último cárdio" GPS → detalhe → "Compartilhar imagem" → tela "Compartilhar" com subtítulo "Story 1080×1920", card com a foto, logo, "CORRIDA" e os 3 números, rota branca no canto, prévia inteira visível (não cortada pela escala) → "Mapa" → mapa real com a rota verde (sem marcador de início com "Esconder início e fim" ligado; desligar mostra o início) → "Feed 4:5" → subtítulo "Feed 1080×1350" → "Compartilhar" abre o menu do sistema → "Salvar imagem" → conferir na Fotos (ou pelos metadados via `xcrun simctl`) que a imagem tem 1080×1920 (Story) e 1080×1350 (Feed) e que texto e mapa estão nítidos ao ampliar. Cárdio manual: "Mapa" desabilitado e sem o switch de esconder.
+**Notas:**
+- **Por que renderizar em tamanho real:** o `captureRef` com `width = 1080/PixelRatio` só redimensiona o bitmap da view. Se a view capturada tivesse o tamanho da prévia (~260 dp no Story, ~780 px), o resultado seria ampliado para 1080 px e sairia borrado, e o `takeSnapshot` do `MapaSnapshot` (T25), que usa o tamanho do card, também. Com o card no tamanho real (`larguraCaptura` dp × PixelRatio = 1080 px), a captura sai nativa. O `transform: scale` fica num **ancestral** e não entra na captura (o view-shot desenha a view pelo próprio layout).
+- Se mesmo assim a imagem não sair com 1080 px de largura (confira com `Image.getSize(uri)` durante o teste), corrija **nesta tela** (ex.: arredondamento de `larguraCaptura`) e registre no commit. Não altere `src/lib/cardioCompartilhar.ts` (é da T22): se `opcoesCaptura` precisar mudar, avise o chat principal.
+- Android: o `MapView` dentro de um ancestral com `transform: scale` pode desenhar a prévia fora de escala. O `takeSnapshot` não é afetado, mas se a prévia quebrar no Android registre a observação no commit. O teste visual é no iOS.
+- Nada vai para Supabase/Storage: o PNG fica no diretório temporário do app.
+- Não adicione `expo-media-library` ("Salvar imagem" já vem no menu do sistema).
+- Os botões "Compartilhar imagem" do resumo e do detalhe são da T27 (mesma onda). Esta tarefa não mexe em `app/cardio/[id].tsx`, `CardioDetalheScreen.tsx` nem `CardioDetailView.tsx`.
+
+---
+
+### T27 — Resumo e detalhe: cadência média e botões "Compartilhar imagem"
+**Onda:** 12 · **Visual:** não · **Depende de:** T22, T23, T24, T25 · **Status:** pendente
+**O quê:** No resumo pós-atividade: calcular a cadência média (iOS pelo total de passos da janela; Android pelos passos contados quando a cobertura foi de pelo menos 80%), mostrar "passos/min" e enviá-la no payload, sem perder a cadência se a pessoa salvar antes de o cálculo terminar. Incluir o botão "Compartilhar imagem" que abre a tela de compartilhar com os números da atividade. No detalhe do cárdio (dono e professor), mostrar "Cadência média" quando houver; para o dono, botão "Compartilhar imagem" antes de "Excluir cárdio".
+**Arquivos:** `app/cardio/resumo.tsx`, `src/lib/cardioResumo.ts`, `src/lib/cardioResumo.test.ts`, `src/components/cardio/CardioDetailView.tsx`, `src/components/cardio/CardioDetalheScreen.tsx`, `src/components/cardio/types.ts`, `app/cardio/[id].tsx`
+**Da spec:**
+- CA-21: "Pedômetro: passos/min ao vivo em corrida e caminhada." "Negou ou sem sensor → a métrica some, o resto funciona. Bike: mostra km/h, sem RPM."
+- Dev: "média no resumo/detalhe".
+- CA-20 + dev: "Entrada: botão Compartilhar no resumo pós-atividade (app/cardio/resumo.tsx) e no detalhe do cárdio."
+- CA-05: o professor vê "números e, quando houver, a rota" (a cadência média entra nos números; o professor **não** compartilha).
+- POC (tela "Resumo", linhas 653 e 667 do `cardio-poc-celular.html`): célula com o número e "passos/min" (só fora da bike); botão "Compartilhar imagem" (ícone de compartilhar) entre "Salvar como treino" e "Descartar".
+- Pesquisa seção 5: "iOS: `getStepCountAsync(início, fim)` → `cadência média = passos / moving_s × 60`. Confiável." "Android: [...] no resumo, só se houver cobertura ≥ 80 % do tempo; caso contrário omitir."
+**Ler antes:**
+- `app/cardio/resumo.tsx` inteiro: carregamento por `fase`/`hidratar` (dois `useEffect` nas linhas ~61-95), `rota` e `metricas` por `useMemo` (linhas ~100-104), o **retorno antecipado** de carregamento na linha ~106 (`if (!pronto || !sessao || !metricas) return ...`), grade `Numero` com "em movimento", "tempo total", "≈ kcal", "km/h máx.", `salvar()` (linha ~127, trava `travado`, `montarPayloadResumo`), botões "Salvar como treino" e "Descartar", `limpar()` do store do GPS depois de salvar.
+- `src/lib/cardioResumo.ts` (`montarPayloadResumo` → `montarPayloadGps`) e `src/lib/cardioResumo.test.ts` (como a sessão finalizada e os pontos são montados no teste).
+- `src/lib/cardioSessao.ts` linhas 28-36 (`SessaoGps`: `iniciadoEm`, `finalizadoEm`, `movimentoAcumuladoMs`, `movimentoDesde`, `pausa`; **não guarda** a lista de intervalos em movimento).
+- `src/lib/cardioActivity.ts` (T23: `montarPayloadGps({ ..., cadencia?: { passos; mediaSpm } | null })`, `modalidade(tipo).temCadencia`).
+- `src/lib/cardioCadencia.ts` (T23: `cadenciaParaSalvar({ passosIos, estado, totalMs, movingS })`, `formatCadencia`, `formatPassos`).
+- `src/stores/useCadenciaStore.ts` (T24: `draftId`, `estado`, `ativa`) e `src/services/cardioPedometro.ts` (T24: `passosEntre(inicio, fim)` só iOS, nunca lança).
+- `src/lib/cardioCompartilhar.ts` (T22: `dadosParaCompartilhar`) e `src/stores/useCompartilharCardioStore.ts` (T25: `abrir(dados)`).
+- `src/components/cardio/CardioDetailView.tsx` (props `cardio`, `onDelete`, `deleting`; grade `Numero` com `rotulo`, `valor`, `nota`; `valido`; seções "Rota" e "Notas"; botão "Excluir cárdio" `variant="danger"` no fim, linhas ~155-166), `src/components/cardio/CardioDetalheScreen.tsx` (props `onDelete`/`deleting` repassadas ao `CardioDetailView`; mesma tela para dono e professor) e `src/components/cardio/types.ts` (`CardioExibivel`; `CardioActivity` em `src/types/database.ts` já tem `steps` e `avg_cadence_spm`).
+- `app/cardio/[id].tsx` (dono: `ehDono`, `cardio` do `useCardioDetail`, `onDelete={ehDono ? confirmarExclusao : undefined}`).
+**Pronto quando:**
+- `src/lib/cardioResumo.ts`: `montarPayloadResumo` aceita `cadencia?: { passos: number; mediaSpm: number } | null` e repassa para `montarPayloadGps`. Teste novo em `cardioResumo.test.ts`: com cadência numa corrida o payload leva `steps` e `avg_cadence_spm`; sem cadência, ambos `null`; bike com cadência → `null`. Testes antigos verdes.
+- `app/cardio/resumo.tsx`:
+  - **Cálculo da cadência, com hooks antes do retorno antecipado:** o `useState`/`useRef`/`useEffect` da cadência ficam **acima** do `if (!pronto || !sessao || !metricas) return ...` (linha ~106), junto dos outros hooks; hook depois desse `return` quebra a regra dos hooks. O efeito roda quando `pronto` e `metricas` existem, uma vez por `draftId`. Com `modalidade(sessao.tipo).temCadencia`, cria uma promessa `calcularCadencia()`: `passosIos = await passosEntre(new Date(sessao.iniciadoEm), new Date(sessao.finalizadoEm))` e `cadenciaParaSalvar({ passosIos, estado: useCadenciaStore.getState().draftId === draftId ? useCadenciaStore.getState().estado : null, totalMs: metricas.totalS × 1000, movingS: metricas.movimentoS })`. Sem `temCadencia`, a promessa resolve `null` na hora. A promessa fica num `useRef` (`calculoCadencia.current`) e o resultado vai para o estado `cadencia` (com guarda `vivo` contra desmontagem).
+  - **Salvar não perde a cadência:** `salvar()`, logo depois da trava `travado`, faz `const cad = calculoCadencia.current ? await calculoCadencia.current : cadencia` e passa `cad` para `montarPayloadResumo` (o envio pela fila leva junto). O botão "Salvar como treino" continua habilitado: tocar antes de o cálculo terminar só espera a promessa, que nunca rejeita porque `passosEntre` não lança. Na dúvida, envolva com `.catch(() => null)`.
+  - Com `cadencia`, a grade ganha a célula `Numero` "passos/min" com o número (`testID="cardio-resumo-cadencia"`); sem, não aparece nada (bike, negou, sem sensor, cobertura baixa ou cálculo ainda rodando).
+  - Botão "Compartilhar imagem" (`variant="secondary"`, ícone `Share2` de `lucide-react-native`, `testID="cardio-gps-compartilhar"`) entre "Salvar como treino" e "Descartar", desabilitado durante o envio: `useCompartilharCardioStore.getState().abrir(dadosParaCompartilhar({ tipo: sessao.tipo, distanceM: metricas.distanciaM, elapsedS: metricas.totalS, movingS: metricas.movimentoS, kcal: metricas.kcal, polyline: rota?.polyline ?? null }))` + `router.push('/cardio/compartilhar' as Href)`. Compartilhar não salva nem descarta: a pessoa volta ao resumo e segue.
+- `src/components/cardio/types.ts`: `CardioExibivel` ganha `steps: number | null` e `avg_cadence_spm: number | null` (mesmos nomes da tabela; `CardioActivity` continua atribuível).
+- `src/components/cardio/CardioDetailView.tsx`:
+  - Com `avg_cadence_spm` válido > 0 e `modalidade(activity_type).temCadencia`, `Numero` "Cadência média" com `formatCadencia(avg_cadence_spm)` e, com `steps` > 0, nota `formatPassos(steps)` (`testID="cardio-detalhe-cadencia"`). Sem cadência, nada muda. Vale para o dono e para o professor (mesmo componente).
+  - Nova prop opcional `onCompartilhar?: () => void`: quando existe, botão "Compartilhar imagem" (`variant="secondary"`, ícone `Share2`, `fullWidth`, `testID="cardio-compartilhar"`) depois das seções ("Rota"/"Notas") e **antes** de "Excluir cárdio", na mesma ordem do resumo (compartilhar antes da ação destrutiva).
+- `src/components/cardio/CardioDetalheScreen.tsx`: nova prop opcional `onCompartilhar?: () => void`, repassada ao `CardioDetailView`. O professor não passa: nada muda para ele.
+- `app/cardio/[id].tsx`: só para o dono (`ehDono`), `onCompartilhar` = `useCompartilharCardioStore.getState().abrir(dadosParaCompartilhar({ tipo: cardio.activity_type, distanceM: cardio.distance_m, elapsedS: cardio.elapsed_s, movingS: cardio.moving_s, kcal: cardio.calories_kcal, polyline: cardio.route_polyline }))` + `router.push('/cardio/compartilhar' as Href)`. Cárdio manual (sem rota) também compartilha, só com fundo Foto.
+- `npx tsc --noEmit` limpo.
+**Verificar:** `npx vitest run src/lib/cardioResumo.test.ts`, `npx vitest run` verde, `npx tsc --noEmit`, `npx eslint app/cardio/resumo.tsx src/lib/cardioResumo.ts src/lib/cardioResumo.test.ts src/components/cardio/CardioDetailView.tsx src/components/cardio/CardioDetalheScreen.tsx src/components/cardio/types.ts "app/cardio/[id].tsx"`. Roteiro para o chat principal no Simulador iOS (Maestro, dev client novo), comparando com `assets/cardio-poc-celular.html` telas "Resumo" e "Compartilhar": gravar uma corrida (City Run) com a permissão de Movimento concedida → parar → resumo com "Compartilhar imagem" entre "Salvar como treino" e "Descartar" → tocar abre "Compartilhar" com os números do resumo → voltar ao resumo → "Salvar como treino" logo em seguida (não pode travar nem perder dados) → detalhe do cárdio salvo com "Compartilhar imagem" acima de "Excluir cárdio" (no Simulador não há passos: a "Cadência média" não aparece; com passos reais, em aparelho, aparece "Cadência média" "N passos/min"). Bike: resumo sem "passos/min". Professor: detalhe do cárdio do aluno sem "Compartilhar imagem".
+**Notas:**
+- Não mostre cadência calculada de distância nem um "—" fixo: sem dado confiável, a célula some.
+- O `useCadenciaStore` guarda só a atividade atual; confira `draftId` antes de usar o estado (depois de uma recuperação de rascunho num processo novo o estado está vazio: no Android a média some, no iOS o `passosEntre` resolve).
+- O `limpar()` do store do GPS depois de salvar zera a fase para `ocioso`, e a T24 zera a cadência junto. Por isso o cálculo usa o estado lido antes de salvar, e o `salvar()` aguarda a promessa já criada em vez de recalcular.
+- **Aproximação aceita no iOS:** `passosEntre(iniciadoEm, finalizadoEm)` conta também os passos dados durante as pausas, e a média divide pelo `movingS`. Quem anda pausado tem a cadência média um pouco inflada. A sessão (`SessaoGps`) não guarda a lista de intervalos em movimento, só o acumulado, então somar `getStepCountAsync` por intervalo exigiria mudar o modelo da sessão e o rascunho, fora do escopo. `cadenciaParaSalvar`/`cadenciaMediaSpm` já descartam médias fora de 1..300. No Android não acontece: a T24 só soma passos com `sessao.pausa === null`. Registre isso num comentário curto no `resumo.tsx`.
+- `CardioDetailView`/`CardioDetalheScreen` ficam só nesta tarefa nesta onda; a T26 cria a tela `/cardio/compartilhar` (como `router.push` usa `as Href`, compila mesmo antes da rota existir).
