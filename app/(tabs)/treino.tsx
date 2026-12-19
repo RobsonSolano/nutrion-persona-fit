@@ -38,6 +38,8 @@ import StartCardioSheet from '@/components/cardio/StartCardioSheet';
 import CardioActivityCard from '@/components/cardio/CardioActivityCard';
 import type { CardioExibivel } from '@/components/cardio/types';
 import { useLastCardio } from '@/hooks/useCardio';
+import CardioEmAndamentoCard from '@/components/cardio/CardioEmAndamentoCard';
+import CardioPendentesLinha from '@/components/cardio/CardioPendentesLinha';
 import { DailyLimitError } from '@/lib/dailyLimit';
 import {
   canGenerateWorkout,
@@ -206,6 +208,11 @@ export default function TreinoScreen() {
     router.push(`/cardio/${lastCardio.id}` as Href);
   }, [lastCardio, router]);
 
+  const abrirCardioAtivo = useCallback(() => {
+    void Haptics.selectionAsync();
+    router.push('/cardio/ativo' as Href);
+  }, [router]);
+
   const abrirHistoricoCardio = useCallback(() => {
     void Haptics.selectionAsync();
     router.push('/cardio' as Href);
@@ -252,7 +259,9 @@ export default function TreinoScreen() {
       </View>
 
       {/* Bloco próprio (fora do FlatList): vale também nos estados vazios. */}
-      <View className="px-5 pb-1">
+      <View className="px-5 pb-1 gap-2">
+        <CardioEmAndamentoCard onOpen={abrirCardioAtivo} />
+        <CardioPendentesLinha />
         <Pressable
           onPress={openCardio}
           testID="iniciar-cardio"

@@ -11,6 +11,7 @@ import { useActiveWorkoutHeartbeat } from '@/hooks/useActiveWorkoutHeartbeat';
 import { useCardioFila } from '@/hooks/useCardioEnvio';
 import { useAccessGate } from '@/hooks/useAccessGate';
 import { PendingWorkoutModal } from '@/components/workout/PendingWorkoutModal';
+import CardioRecuperacaoModal from '@/components/cardio/CardioRecuperacaoModal';
 import EnrollmentOutcomeGate from '@/components/coach/EnrollmentOutcomeGate';
 import { StudentAnnouncementGate } from '@/components/AnnouncementGate';
 import { useUiStore } from '@/stores/useUiStore';
@@ -164,6 +165,7 @@ export default function TabsLayout() {
       />
     </Tabs>
     <PendingWorkoutModal />
+    <CardioRecuperacaoModal />
     <EnrollmentOutcomeGate />
     <StudentAnnouncementGate />
     </>
