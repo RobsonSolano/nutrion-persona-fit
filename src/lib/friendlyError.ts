@@ -7,6 +7,8 @@
 // "502 · 400: Failed to validate JSON" do Groq aparecer na tela de refeição
 // em 2026-11-09.
 
+import { MSG_CARDIO } from '@/lib/cardioActivity';
+
 export const INSTABILIDADE =
   'Tivemos uma instabilidade neste recurso. Por favor, tente novamente mais tarde.';
 
@@ -81,6 +83,20 @@ export function parseError(err: unknown): { title: string; message: string } {
       title: 'Credencial obrigatória',
       message: 'Informe seu CREF (Educação Física) ou CRN (Nutrição).',
     };
+  }
+  // Códigos da RPC log_cardio_activity (mantenha a grafia da migration).
+  const cardio: [string, string][] = [
+    ['cardio_tipo_invalido', MSG_CARDIO.tipo],
+    ['cardio_origem_invalida', MSG_CARDIO.origem],
+    ['cardio_duracao_invalida', MSG_CARDIO.duracaoServidor],
+    ['cardio_distancia_invalida', MSG_CARDIO.distancia],
+    ['cardio_velocidade_impossivel', MSG_CARDIO.velocidade],
+    ['cardio_rpm_invalido', MSG_CARDIO.rpm],
+    ['cardio_calorias_invalidas', MSG_CARDIO.calorias],
+    ['cardio_data_futura', MSG_CARDIO.futuro],
+  ];
+  for (const [codigo, message] of cardio) {
+    if (lower.includes(codigo)) return { title: 'Confira os números', message };
   }
   if (lower.includes('rate_limit') || lower.match(/^429\b/)) {
     // Extrai segundos do detail (ex: "Aguarda ~45s e tenta de novo")
