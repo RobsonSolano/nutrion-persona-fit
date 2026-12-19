@@ -1,5 +1,12 @@
 // Types das tabelas Supabase (sincronizado com supabase/migrations/20260419220000_init.sql)
 
+import type {
+  CaloriesSource,
+  CardioActivityType,
+  CardioSource,
+} from '@/lib/cardioActivity';
+import type { CardioSplit } from '@/lib/cardioFormat';
+
 export type Sex = 'm' | 'f' | 'o';
 export type GoalType =
   | 'lose_fat'
@@ -594,3 +601,43 @@ export type StudentAnamnesePatch = Partial<
   Omit<StudentAnamnese, 'user_id' | 'updated_at'>
 >;
 
+/** Linha de `cardio_activities` (1:1 com `workout_sessions`). */
+export type CardioActivity = {
+  id: string;
+  client_id: string;
+  user_id: string;
+  session_id: string;
+  activity_type: CardioActivityType;
+  source: CardioSource;
+  started_at: string;
+  ended_at: string | null;
+  day: string;
+  elapsed_s: number;
+  moving_s: number | null;
+  distance_m: number | null;
+  avg_speed_mps: number | null;
+  max_speed_mps: number | null;
+  avg_pace_s_km: number | null;
+  elevation_gain_m: number | null;
+  calories_kcal: number | null;
+  calories_source: CaloriesSource | null;
+  steps: number | null;
+  avg_cadence_spm: number | null;
+  avg_rpm: number | null;
+  route_polyline: string | null;
+  route_bbox: {
+    minLat: number;
+    minLng: number;
+    maxLat: number;
+    maxLng: number;
+  } | null;
+  start_lat: number | null;
+  start_lng: number | null;
+  splits: CardioSplit[] | null;
+  /** JSON livre gravado pelo rastreador de GPS (sem formato fixo em lib). */
+  gps_quality: unknown;
+  device_platform: string | null;
+  app_version: string | null;
+  notes: string | null;
+  created_at: string;
+};
