@@ -293,7 +293,7 @@
 ---
 
 ### T09 — Aba Treino: card "Último cárdio" e link "Ver histórico"
-**Onda:** 4 · **Visual:** não · **Depende de:** T04, T05, T06, T07 · **Status:** pendente
+**Onda:** 4 · **Visual:** não · **Depende de:** T04, T05, T06, T07 · **Status:** finalizado — conferência visual no Simulador no fim da fase
 **O quê:** Mostrar na aba Treino só o último cárdio da pessoa (card que abre o detalhe) com o link "Ver histórico", que abre a lista de cárdios.
 **Arquivos:** `app/(tabs)/treino.tsx`
 **Da spec:**
