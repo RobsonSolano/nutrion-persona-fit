@@ -621,7 +621,7 @@ Cobertura: CA-10 → T17 (textos do sistema na T10) · CA-11 → T18 (+ `gpsPron
 ---
 
 ### T16 — Motor de gravação: task de localização, rastreio em segundo plano e store do cárdio GPS
-**Onda:** 7 · **Visual:** não · **Depende de:** T10, T11, T13, T14 · **Status:** pendente
+**Onda:** 7 · **Visual:** não · **Depende de:** T10, T11, T13, T14 · **Status:** finalizado — conferência no Simulador fica para o chat principal
 **O quê:** A peça que grava de verdade: a task do `TaskManager` (definida no escopo de módulo e importada no layout raiz) recebe os lotes de localização mesmo com a tela bloqueada e os entrega ao store; o serviço de rastreio liga e desliga o `startLocationUpdatesAsync` com as opções certas (foreground service no Android, `pausesUpdatesAutomatically: false` no iOS); o store zustand mantém a sessão viva, grava pontos e estado no SQLite a cada lote e expõe as ações para as telas.
 **Arquivos:** `src/services/cardioTracking.ts`, `src/tasks/cardioLocationTask.ts`, `src/stores/useCardioGpsStore.ts`, `app/_layout.tsx`
 **Da spec:**
