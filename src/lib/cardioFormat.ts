@@ -29,10 +29,15 @@ export const dois = (n: number) => String(n).padStart(2, '0');
 export const formatHora = (d: Date) => `${dois(d.getHours())}:${dois(d.getMinutes())}`;
 export const virgula = (n: number, casas: number) => n.toFixed(casas).replace('.', ',');
 
+/** 6500 → "6,50" (sem a unidade). */
+export function formatDistanciaKmValor(metros: number | null | undefined): string {
+  const m = valido(metros) && metros > 0 ? metros : 0;
+  return virgula(m / 1000, 2);
+}
+
 /** 6500 → "6,50 km". */
 export function formatDistanciaKm(metros: number | null | undefined): string {
-  const m = valido(metros) && metros > 0 ? metros : 0;
-  return `${virgula(m / 1000, 2)} km`;
+  return `${formatDistanciaKmValor(metros)} km`;
 }
 
 /** 2400 → "40:00"; 3912 → "1:05:12". */
@@ -49,23 +54,38 @@ function minSeg(segundos: number): string {
   return `${Math.floor(total / 60)}'${dois(total % 60)}"`;
 }
 
+/** 332 → `5'32"` (sem a unidade). Inválido, ≤ 0 ou > 1 h/km → `–'––"`. */
+export function formatRitmoValor(segPorKm: number | null | undefined): string {
+  if (!valido(segPorKm) || segPorKm <= 0 || segPorKm > MAX_RITMO_S_KM) {
+    return RITMO_INVALIDO;
+  }
+  return minSeg(segPorKm);
+}
+
 /** 332 → `5'32"/km`. Inválido, ≤ 0 ou > 1 h/km → `–'––"/km`. */
 export function formatRitmo(segPorKm: number | null | undefined): string {
-  if (!valido(segPorKm) || segPorKm <= 0 || segPorKm > MAX_RITMO_S_KM) {
-    return `${RITMO_INVALIDO}/km`;
-  }
-  return `${minSeg(segPorKm)}/km`;
+  return `${formatRitmoValor(segPorKm)}/km`;
+}
+
+/** 6.75 m/s → "24,3" (sem a unidade). */
+export function formatVelocidadeValor(mps: number | null | undefined): string {
+  const v = valido(mps) && mps > 0 ? mps : 0;
+  return virgula(v * 3.6, 1);
 }
 
 /** 6.75 m/s → "24,3 km/h". */
 export function formatVelocidade(mps: number | null | undefined): string {
-  const v = valido(mps) && mps > 0 ? mps : 0;
-  return `${virgula(v * 3.6, 1)} km/h`;
+  return `${formatVelocidadeValor(mps)} km/h`;
+}
+
+/** 412.4 → "412" (sem a unidade nem o "≈"). */
+export function formatKcalValor(kcal: number): string {
+  return String(Math.round(valido(kcal) && kcal > 0 ? kcal : 0));
 }
 
 /** Estimada (ou sem fonte) → "≈ 412 kcal"; informada pela pessoa → "412 kcal". */
 export function formatKcal(kcal: number, fonte: FonteCalorias): string {
-  const valor = Math.round(valido(kcal) && kcal > 0 ? kcal : 0);
+  const valor = formatKcalValor(kcal);
   return fonte === 'user' ? `${valor} kcal` : `≈ ${valor} kcal`;
 }
 

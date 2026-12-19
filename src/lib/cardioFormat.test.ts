@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   formatDistanciaKm,
+  formatDistanciaKmValor,
+  formatKcalValor,
+  formatRitmoValor,
+  formatVelocidadeValor,
   formatKcal,
   formatRitmo,
   formatSplit,
@@ -186,5 +190,16 @@ describe('formatSplit', () => {
   });
   it('tempo inválido mostra traço', () => {
     expect(formatSplit({ km: 2, duration_s: 0 }).tempo).toBe('–\'––"');
+  });
+});
+
+describe('formatos sem unidade', () => {
+  it('devolvem só o valor, o mesmo que as versões com unidade', () => {
+    expect(formatDistanciaKmValor(6500)).toBe('6,50');
+    expect(formatVelocidadeValor(6.75)).toBe('24,3');
+    expect(formatRitmoValor(332)).toBe('5\'32"');
+    expect(formatRitmoValor(null)).toBe('–\'––"');
+    expect(formatKcalValor(412.4)).toBe('412');
+    expect(formatKcalValor(-1)).toBe('0');
   });
 });

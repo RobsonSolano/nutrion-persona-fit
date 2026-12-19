@@ -73,6 +73,11 @@ export function modalidade(tipo: CardioActivityType): Modalidade {
   return acharModalidade(tipo) as Modalidade;
 }
 
+/** Param de rota (string solta) → tipo do catálogo, ou null se não existir. */
+export function tipoDoParametro(p: string | string[] | undefined): CardioActivityType | null {
+  return typeof p === 'string' ? (acharModalidade(p)?.tipo ?? null) : null;
+}
+
 /** Rótulo para exibição; chave desconhecida (dado antigo/futuro) vira "Cárdio". */
 export function rotuloModalidade(tipo: string): string {
   return acharModalidade(tipo)?.rotulo ?? 'Cárdio';

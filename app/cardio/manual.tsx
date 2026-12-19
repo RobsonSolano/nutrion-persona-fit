@@ -18,7 +18,6 @@ import { useProfile } from '@/hooks/useProfile';
 import { colors } from '@/lib/theme';
 import { diaLocalIso, somarDias } from '@/lib/diaLocal';
 import {
-  CARDIO_MODALIDADES,
   MSG_CARDIO,
   estimarCalorias,
   modalidade,
@@ -29,7 +28,7 @@ import {
   parseDistanciaKm,
   parseHora,
   validarLancamentoManual,
-  type CardioActivityType,
+  tipoDoParametro,
 } from '@/lib/cardioActivity';
 import {
   formatHora,
@@ -53,8 +52,7 @@ export default function CardioManualScreen() {
   const log = useLogCardio();
   const params = useLocalSearchParams<{ tipo?: string }>();
 
-  const tipo: CardioActivityType =
-    CARDIO_MODALIDADES.find((m) => m.tipo === params.tipo)?.tipo ?? 'corrida';
+  const tipo = tipoDoParametro(params.tipo) ?? 'corrida';
   const mod = modalidade(tipo);
 
   // Chave de idempotência: uma por abertura da tela; reenviar reaproveita.
