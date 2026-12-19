@@ -18,6 +18,8 @@ export type CardioExibivel = {
   calories_kcal: number | null;
   calories_source: CaloriesSource | null;
   avg_rpm: number | null;
+  steps: number | null;
+  avg_cadence_spm: number | null;
   route_polyline: string | null;
   splits: CardioSplit[] | null;
   notes: string | null;

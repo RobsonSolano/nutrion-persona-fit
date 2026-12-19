@@ -16,6 +16,8 @@ type Props = {
   /** Só o dono passa estes dois; sem `onDelete` a tela é somente leitura. */
   onDelete?: () => void;
   deleting?: boolean;
+  /** Só o dono passa: abre a tela de compartilhar imagem. */
+  onCompartilhar?: () => void;
   testIDPrefix: string;
 };
 
@@ -28,6 +30,7 @@ export default function CardioDetalheScreen({
   onRetry,
   onDelete,
   deleting,
+  onCompartilhar,
   testIDPrefix,
 }: Props) {
   const router = useRouter();
@@ -55,7 +58,12 @@ export default function CardioDetalheScreen({
             <Button label="Voltar" variant="secondary" onPress={() => router.back()} />
           </CardioVazio>
         ) : (
-          <CardioDetailView cardio={cardio} onDelete={onDelete} deleting={deleting} />
+          <CardioDetailView
+            cardio={cardio}
+            onDelete={onDelete}
+            onCompartilhar={onCompartilhar}
+            deleting={deleting}
+          />
         )}
       </ScrollView>
     </Screen>

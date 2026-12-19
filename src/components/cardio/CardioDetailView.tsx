@@ -1,5 +1,6 @@
 import { ReactNode } from 'react';
 import { Text, View } from 'react-native';
+import { Share2 } from 'lucide-react-native';
 import { Button, Card } from '@/components/ui';
 import { modalidade, rotuloModalidade } from '@/lib/cardioActivity';
 import {
@@ -11,13 +12,17 @@ import {
   formatVelocidade,
   valido,
 } from '@/lib/cardioFormat';
+import { formatCadencia, formatPassos } from '@/lib/cardioCadencia';
 import { ritmoMedioSegKm } from '@/lib/cardioGps';
+import { colors } from '@/lib/theme';
 import MapaRota from './MapaRota';
 import type { CardioExibivel } from './types';
 
 type Props = {
   cardio: CardioExibivel;
   onDelete?: () => void;
+  /** Só o dono passa; sem ela o botão não aparece. */
+  onCompartilhar?: () => void;
   deleting?: boolean;
 };
 
@@ -29,9 +34,19 @@ function dataHora(iso: string): string {
   return `${d.getDate()} ${MESES[d.getMonth()]} ${d.getFullYear()} · ${formatHora(d)}`;
 }
 
-function Numero({ rotulo, valor, nota }: { rotulo: string; valor: string; nota?: string }) {
+function Numero({
+  rotulo,
+  valor,
+  nota,
+  testID,
+}: {
+  rotulo: string;
+  valor: string;
+  nota?: string;
+  testID?: string;
+}) {
   return (
-    <View className="w-1/2 p-1.5">
+    <View className="w-1/2 p-1.5" testID={testID}>
       <View className="rounded-2xl border border-border bg-surface-muted p-3">
         <Text className="text-text-muted text-[11px] uppercase tracking-wide">{rotulo}</Text>
         <Text className="text-text text-xl font-bold mt-1">{valor}</Text>
@@ -50,7 +65,7 @@ function Secao({ titulo, children }: { titulo: string; children: ReactNode }) {
   );
 }
 
-export default function CardioDetailView({ cardio, onDelete, deleting = false }: Props) {
+export default function CardioDetailView({ cardio, onDelete, onCompartilhar, deleting = false }: Props) {
   const mod = modalidade(cardio.activity_type);
   const gps = cardio.source === 'gps';
   const distancia = valido(cardio.distance_m) && cardio.distance_m > 0 ? cardio.distance_m : null;
@@ -76,6 +91,11 @@ export default function CardioDetailView({ cardio, onDelete, deleting = false }:
     valido(cardio.calories_kcal) && cardio.calories_kcal > 0
       ? Math.round(cardio.calories_kcal)
       : null;
+  const cadencia =
+    mod.temCadencia && valido(cardio.avg_cadence_spm) && cardio.avg_cadence_spm > 0
+      ? cardio.avg_cadence_spm
+      : null;
+  const passos = valido(cardio.steps) && cardio.steps > 0 ? cardio.steps : null;
   const splits = cardio.splits ?? [];
 
   return (
@@ -111,6 +131,14 @@ export default function CardioDetailView({ cardio, onDelete, deleting = false }:
             rotulo="Calorias"
             valor={`${kcal} kcal`}
             nota={cardio.calories_source === 'user' ? 'informado por você' : 'estimativa'}
+          />
+        )}
+        {cadencia !== null && (
+          <Numero
+            rotulo="Cadência média"
+            valor={formatCadencia(cadencia)}
+            nota={passos !== null ? formatPassos(passos) : undefined}
+            testID="cardio-detalhe-cadencia"
           />
         )}
         {valido(cardio.avg_rpm) && cardio.avg_rpm > 0 && (
@@ -151,8 +179,21 @@ export default function CardioDetailView({ cardio, onDelete, deleting = false }:
         </Secao>
       )}
 
-      {onDelete && (
+      {onCompartilhar && (
         <View className="mt-6">
+          <Button
+            label="Compartilhar imagem"
+            variant="secondary"
+            icon={<Share2 size={18} color={colors.text} />}
+            onPress={onCompartilhar}
+            fullWidth
+            testID="cardio-compartilhar"
+          />
+        </View>
+      )}
+
+      {onDelete && (
+        <View className={onCompartilhar ? 'mt-3' : 'mt-6'}>
           <Button
             label="Excluir cárdio"
             variant="danger"

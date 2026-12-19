@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { Share2 } from 'lucide-react-native';
 import Constants from 'expo-constants';
 import * as Haptics from 'expo-haptics';
 import { Button, Card, Input, Screen } from '@/components/ui';
@@ -10,6 +11,8 @@ import ParciaisBarras from '@/components/cardio/ParciaisBarras';
 import { useAuth } from '@/hooks/useAuth';
 import { useEnviarCardioGps } from '@/hooks/useCardioEnvio';
 import { useProfile } from '@/hooks/useProfile';
+import { useAbrirCompartilharCardio } from '@/hooks/useAbrirCompartilharCardio';
+import { useCadenciaDoResumo } from '@/hooks/useCadenciaDoResumo';
 import { useCardioGpsStore } from '@/stores/useCardioGpsStore';
 import { modalidade, rotuloModalidade } from '@/lib/cardioActivity';
 import type { PontoGps } from '@/lib/cardioGps';
@@ -57,7 +60,6 @@ export default function CardioResumoScreen() {
   const [notas, setNotas] = useState('');
   const [salvando, setSalvando] = useState(false);
   const travado = useRef(false);
-
   // Sem sessão finalizada no store: tenta o rascunho do disco; se não houver, volta para o Treino.
   useEffect(() => {
     if (fase === 'finalizado') return;
@@ -103,6 +105,10 @@ export default function CardioResumoScreen() {
     [sessao, pesoKg],
   );
 
+  // Os hooks ficam acima do retorno antecipado.
+  const { cadencia, aguardar } = useCadenciaDoResumo(sessao, metricas, draftId, pronto);
+  const abrirTelaCompartilhar = useAbrirCompartilharCardio();
+
   if (!pronto || !sessao || !metricas) {
     return (
       <Screen variant="hero" edges={['top', 'bottom']}>
@@ -129,6 +135,7 @@ export default function CardioResumoScreen() {
     travado.current = true;
     setSalvando(true);
     try {
+      const cad = await aguardar();
       const payload = montarPayloadResumo({
         sessao,
         clientId,
@@ -137,6 +144,7 @@ export default function CardioResumoScreen() {
         notas,
         devicePlatform: Platform.OS === 'android' ? 'android' : 'ios',
         appVersion: Constants.expoConfig?.version ?? null,
+        cadencia: cad,
       });
       const r = await enviar(draftId, payload);
       if (r === 'enviado') {
@@ -161,6 +169,18 @@ export default function CardioResumoScreen() {
       travado.current = false;
       setSalvando(false);
     }
+  }
+
+  function abrirCompartilhar() {
+    if (!sessao || !metricas) return;
+    abrirTelaCompartilhar({
+      tipo: sessao.tipo,
+      distanceM: metricas.distanciaM,
+      elapsedS: metricas.totalS,
+      movingS: metricas.movimentoS,
+      kcal: metricas.kcal,
+      polyline: rota?.polyline ?? null,
+    });
   }
 
   function pedirDescarte() {
@@ -237,6 +257,13 @@ export default function CardioResumoScreen() {
             <Numero rotulo="tempo total" valor={formatTempo(metricas.totalS)} />
             <Numero rotulo="≈ kcal" valor={formatKcalValor(metricas.kcal)} />
             {comDistancia && <Numero rotulo="km/h máx." valor={formatVelocidadeValor(maxMps)} />}
+            {cadencia && (
+              <Numero
+                rotulo="passos/min"
+                valor={String(Math.round(cadencia.mediaSpm))}
+                testID="cardio-resumo-cadencia"
+              />
+            )}
           </View>
 
           {barras.length > 0 && (
@@ -271,6 +298,15 @@ export default function CardioResumoScreen() {
               disabled={salvando || enviandoRede}
               fullWidth
               testID="cardio-gps-salvar"
+            />
+            <Button
+              label="Compartilhar imagem"
+              variant="secondary"
+              icon={<Share2 size={18} color={colors.text} />}
+              onPress={abrirCompartilhar}
+              disabled={salvando || enviandoRede}
+              fullWidth
+              testID="cardio-gps-compartilhar"
             />
             <Button
               label="Descartar"

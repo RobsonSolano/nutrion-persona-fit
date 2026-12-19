@@ -4,6 +4,7 @@ import * as Haptics from 'expo-haptics';
 import { useAlert } from '@/components/GlobalAlertProvider';
 import CardioDetalheScreen from '@/components/cardio/CardioDetalheScreen';
 import { useAuth } from '@/hooks/useAuth';
+import { useAbrirCompartilharCardio } from '@/hooks/useAbrirCompartilharCardio';
 import { useCardioDetail, useDeleteCardio } from '@/hooks/useCardio';
 
 export default function DetalheCardio() {
@@ -14,7 +15,20 @@ export default function DetalheCardio() {
   const detailQ = useCardioDetail(id);
   const deleteM = useDeleteCardio();
   const cardio = detailQ.data ?? null;
+  const abrirTelaCompartilhar = useAbrirCompartilharCardio();
   const ehDono = !!cardio && !!user?.id && cardio.user_id === user.id;
+
+  function abrirCompartilhar() {
+    if (!cardio) return;
+    abrirTelaCompartilhar({
+      tipo: cardio.activity_type,
+      distanceM: cardio.distance_m,
+      elapsedS: cardio.elapsed_s,
+      movingS: cardio.moving_s,
+      kcal: cardio.calories_kcal,
+      polyline: cardio.route_polyline,
+    });
+  }
 
   function confirmarExclusao() {
     if (!cardio) return;
@@ -50,6 +64,7 @@ export default function DetalheCardio() {
       error={detailQ.error}
       onRetry={() => void detailQ.refetch()}
       onDelete={ehDono ? confirmarExclusao : undefined}
+      onCompartilhar={ehDono ? abrirCompartilhar : undefined}
       deleting={deleteM.isPending}
     />
   );
