@@ -15,13 +15,16 @@ type Props = {
   onClose: () => void;
   /** Modo "Lançar manualmente" com a modalidade escolhida. */
   onManual: (tipo: CardioActivityType) => void;
+  /** Modo "Iniciar com GPS" (só modalidades com GPS). */
+  onGps: (tipo: CardioActivityType) => void;
 };
 
-/** "Iniciar cárdio" (CA-01): modalidade + modo. GPS fica "em breve" na fase 1. */
+/** "Iniciar cárdio" (CA-01): modalidade + modo. GPS só em corrida, caminhada e bike. */
 export default function StartCardioSheet({
   visible,
   onClose,
   onManual,
+  onGps,
 }: Props) {
   const [tipo, setTipo] = useState<CardioActivityType>("corrida");
 
@@ -80,12 +83,20 @@ export default function StartCardioSheet({
 
         <Opcao
           testID="cardio-iniciar-gps"
-          icone={<MapPin size={22} color={colors.textMuted} />}
-          cor={colors.textMuted}
+          icone={
+            <MapPin
+              size={22}
+              color={mod.gps ? colors.accent : colors.textMuted}
+            />
+          }
+          cor={mod.gps ? colors.accent : colors.textMuted}
           titulo="Iniciar com GPS"
           descricao={gpsTexto}
-          selo="em breve"
-          desabilitada
+          desabilitada={!mod.gps}
+          onPress={() => {
+            void Haptics.selectionAsync();
+            onGps(tipo);
+          }}
         />
         <Opcao
           testID="cardio-lancar-manual"

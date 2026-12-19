@@ -4,6 +4,7 @@ import { useRouter, type Href } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useActiveWorkout } from './useActiveWorkout';
 import { startAction } from '@/lib/workoutTimer';
+import { gpsEmAndamento, useCardioGpsStore } from '@/stores/useCardioGpsStore';
 
 /**
  * Orquestra "iniciar treino" a partir de uma rotina. Trata o caso de já haver
@@ -13,10 +14,27 @@ import { startAction } from '@/lib/workoutTimer';
 export function useStartWorkoutFlow() {
   const router = useRouter();
   const { active, start } = useActiveWorkout();
+  const gpsAtivo = useCardioGpsStore(gpsEmAndamento);
 
   const requestStart = useCallback(
     (routine: { id: string | null; name: string }) => {
       const open = () => router.push('/treino-ativo' as Href);
+
+      // CA-16: com cárdio GPS em andamento não inicia musculação (nem troca).
+      if (gpsAtivo) {
+        Alert.alert(
+          'Cárdio em andamento',
+          'Finalize o cárdio com GPS antes de iniciar um treino de musculação.',
+          [
+            { text: 'Cancelar', style: 'cancel' },
+            {
+              text: 'Ver cárdio',
+              onPress: () => router.push('/cardio/ativo' as Href),
+            },
+          ],
+        );
+        return;
+      }
       const action = startAction(active, routine.id);
 
       if (action === 'open') {
@@ -48,7 +66,7 @@ export function useStartWorkoutFlow() {
         ],
       );
     },
-    [active, start, router],
+    [active, start, router, gpsAtivo],
   );
 
   return { requestStart, active };

@@ -27,6 +27,7 @@ import { useDeleteRoutine, useRoutines } from '@/hooks/useRoutines';
 import { useGenerateWorkout } from '@/hooks/useGenerateWorkout';
 import { useDailyWorkoutUsage } from '@/hooks/useAiUsage';
 import { useStartWorkoutFlow } from '@/hooks/useStartWorkoutFlow';
+import { useIniciarCardioGps } from '@/hooks/useIniciarCardioGps';
 import { useExerciseGroups } from '@/hooks/useExercises';
 import { queryKeys } from '@/lib/queryKeys';
 import { shouldShowPlanRationale } from '@/lib/planRationale';
@@ -60,6 +61,7 @@ export default function TreinoScreen() {
   const lastCardio = useLastCardio().data ?? null;
   const groupsQ = useExerciseGroups();
   const { requestStart } = useStartWorkoutFlow();
+  const { iniciar: iniciarGps } = useIniciarCardioGps();
 
   const isStudent = profileQ.data?.role === 'aluno';
   const alert = useAlert();
@@ -328,6 +330,10 @@ export default function TreinoScreen() {
         onManual={(tipo) => {
           setCardioOpen(false);
           router.push(`/cardio/manual?tipo=${tipo}` as Href);
+        }}
+        onGps={(tipo) => {
+          setCardioOpen(false);
+          void iniciarGps(tipo);
         }}
       />
 
