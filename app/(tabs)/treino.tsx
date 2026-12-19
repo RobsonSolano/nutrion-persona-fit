@@ -33,6 +33,7 @@ import { shouldShowPlanRationale } from '@/lib/planRationale';
 import { Button, Card, Screen } from '@/components/ui';
 import { useAlert } from '@/components/GlobalAlertProvider';
 import GenerateWorkoutModal from '@/components/routine/GenerateWorkoutModal';
+import StartCardioSheet from '@/components/cardio/StartCardioSheet';
 import { DailyLimitError } from '@/lib/dailyLimit';
 import {
   canGenerateWorkout,
@@ -63,6 +64,7 @@ export default function TreinoScreen() {
   const generations = useDailyWorkoutUsage(canGenerate);
   const generate = useGenerateWorkout();
   const [generateOpen, setGenerateOpen] = useState(false);
+  const [cardioOpen, setCardioOpen] = useState(false);
 
   const routines = routinesQ.data ?? [];
   const groupsById = useMemo(
@@ -86,6 +88,11 @@ export default function TreinoScreen() {
   function openNew() {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     router.push('/rotina/nova' as Href);
+  }
+
+  function openCardio() {
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    setCardioOpen(true);
   }
 
   // GN-02: abre a escolha; com a cota do dia esgotada, avisa antes (o 429 do
@@ -216,6 +223,18 @@ export default function TreinoScreen() {
         )}
       </View>
 
+      {/* Bloco próprio (fora do FlatList): vale também nos estados vazios. */}
+      <View className="px-5 pb-1">
+        <Pressable
+          onPress={openCardio}
+          testID="iniciar-cardio"
+          className="flex-row items-center justify-center gap-2 rounded-2xl border border-accent/40 bg-accent/10 py-3 active:opacity-70"
+        >
+          <Activity size={18} color={colors.accent} />
+          <Text className="text-accent text-sm font-bold">Iniciar cárdio</Text>
+        </Pressable>
+      </View>
+
       {isEmpty ? (
         isStudent ? (
           <EmptyStudentState />
@@ -272,6 +291,15 @@ export default function TreinoScreen() {
           <Plus size={26} color={colors.textInverse} strokeWidth={3} />
         </Pressable>
       )}
+
+      <StartCardioSheet
+        visible={cardioOpen}
+        onClose={() => setCardioOpen(false)}
+        onManual={(tipo) => {
+          setCardioOpen(false);
+          router.push(`/cardio/manual?tipo=${tipo}` as Href);
+        }}
+      />
 
       <GenerateWorkoutModal
         visible={generateOpen}
