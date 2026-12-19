@@ -126,3 +126,20 @@ export function useCardioPendentes() {
     enabled: !!userId,
   });
 }
+
+/** "Tentar agora": processa a fila do usuário logado, com estado de carregamento. */
+export function useTentarEnviarFila() {
+  const { user } = useAuth();
+  const userId = user?.id;
+  const [tentando, setTentando] = useState(false);
+  const tentar = useCallback(async () => {
+    if (!userId) return;
+    setTentando(true);
+    try {
+      await processarFilaCardio(userId);
+    } finally {
+      setTentando(false);
+    }
+  }, [userId]);
+  return { tentar, tentando };
+}
