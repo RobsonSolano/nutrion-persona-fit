@@ -17,8 +17,11 @@ export const INSTABILIDADE =
 const TECHNICAL_MARKERS =
   /\bjson\b|failed_generation|failed to validate|violates|constraint|row-level security|undefined|cannot read|is not a function|non-2xx|stack trace|exception/i;
 
+/** Marcadores de falha de rede (fetch do React Native e do navegador). */
+export const MARCADORES_REDE = ['network request failed', 'fetch failed', 'failed to fetch'];
+
 /** PostgrestError do supabase-js é objeto simples { message, ... }, não Error. */
-function mensagemDoErro(err: unknown): string {
+export function mensagemDoErro(err: unknown): string {
   if (err instanceof Error) return err.message;
   if (typeof err === 'object' && err !== null) {
     const { message } = err as { message?: unknown };
@@ -159,11 +162,7 @@ export function parseError(err: unknown): { title: string; message: string } {
       message: 'Usuário e/ou senha incorreto.',
     };
   }
-  if (
-    lower.includes('network request failed') ||
-    lower.includes('fetch failed') ||
-    lower.includes('failed to fetch')
-  ) {
+  if (MARCADORES_REDE.some((m) => lower.includes(m))) {
     return {
       title: 'Sem conexão',
       message:
