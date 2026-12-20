@@ -1667,6 +1667,17 @@ expo-task-manager, react-native-maps, expo-sqlite, react-native-view-shot, expo-
 - Política de privacidade citando localização, rota e passos.
 - Teste em aparelho físico: cadência real (o Simulador não tem pedômetro), tela bloqueada, Android que mata o app.
 
+### Liberação gradual (2026-12-20)
+- Flag: `app_config.cardio_liberado` (false) + tabela `cardio_liberados` (sem policies; hoje: dev, revisão Apple,
+  revisão Google). Liberar para todos: `update app_config set cardio_liberado = true` (sem build/OTA) + anunciar.
+- Corrigido antes da loja: GPS ficava impossível de salvar quando um salto de pontos passava do teto da modalidade
+  (RPC recusava); agora GPS só tem limite de sanidade de 50 m/s (migration 20261220130000).
+- Vídeo da declaração de FGS da Play: `~/Desktop/persona-cardio-play.mp4` (emulador Pixel 8, APK preview build 9).
+
+### Próxima melhoria (OTA na 1.6.0, só JS)
+- O Cárdio GPS não pede `POST_NOTIFICATIONS`; no Android 13+ quem negou push não vê a notificação fixa "Caminhada em
+  andamento" (a gravação funciona). Pedir a permissão ao iniciar o GPS, sem bloquear se negar.
+
 ### Lições
 - Maestro neste app: o tester é Playwright e o app não roda na web → marcar tudo `visual=false` e dizer no contexto que o
   implementador termina "finalizado"; o teste de tela é do chat principal (Simulador + Maestro). A T05 ficou "bloqueada"
