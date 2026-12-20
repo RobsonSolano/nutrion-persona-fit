@@ -1685,9 +1685,14 @@ expo-task-manager, react-native-maps, expo-sqlite, react-native-view-shot, expo-
 - **Depois das duas no ar** (conferir a 1.6.0 na página das duas lojas): `app_config.recommended_version = '1.6.0'`.
 - Pendente (não urgente): classificação etária da Apple (localização e encontros), obrigatória a partir de 15/01/2027.
 
-### Próxima melhoria (OTA na 1.6.0, só JS)
-- O Cárdio GPS não pede `POST_NOTIFICATIONS`; no Android 13+ quem negou push não vê a notificação fixa "Caminhada em
-  andamento" (a gravação funciona). Pedir a permissão ao iniciar o GPS, sem bloquear se negar.
+### Na develop, esperando o primeiro OTA da 1.6.0 (só JS)
+- **Permissão de notificação no GPS (20/12):** `comecar` (`app/cardio/ativo.tsx`) pede `POST_NOTIFICATIONS` antes do
+  `iniciar`, aguardado e antes do pedido de movimento (dois diálogos de permissão ao mesmo tempo no Android é arriscado).
+  Só Android, só se ainda pode perguntar; negar não bloqueia. Fica na tela, não no store: a recuperação de gravação
+  nunca abre diálogo. Regra em `src/lib/cardioNotificacaoRegra.ts`. **Conferir o diálogo no emulador Android 13+
+  antes do OTA** (não foi visto em tela).
+- **Plural na visão do aluno pelo professor (20/12):** "refeiçãoões" e "anotaçãoões" corrigidos.
+- OTA só depois das duas lojas aprovarem: o da `develop` só chega a quem já tem a 1.6.0.
 
 ### Lições
 - Maestro neste app: o tester é Playwright e o app não roda na web → marcar tudo `visual=false` e dizer no contexto que o

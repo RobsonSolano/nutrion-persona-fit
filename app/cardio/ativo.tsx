@@ -24,6 +24,7 @@ import {
 import { PRECISAO_MAX_M, gpsPronto } from '@/lib/cardioGps';
 import { metricasAoVivo, type SessaoGps } from '@/lib/cardioSessao';
 import { colors } from '@/lib/theme';
+import { pedirPermissaoNotificacaoGps } from '@/services/cardioPermissao';
 import { useCadenciaAoVivo, useCadenciaStore } from '@/stores/useCadenciaStore';
 import { gpsEmAndamento, useCardioGpsStore } from '@/stores/useCardioGpsStore';
 
@@ -151,7 +152,9 @@ export default function CardioAtivoScreen() {
     iniciandoRef.current = true;
     setIniciando(true); // desliga o observador antes de iniciar o rastreio
     try {
-      // Pede a permissão de movimento no início, em paralelo: não bloqueia a gravação nem lança.
+      // Notificação primeiro e aguardada: o diálogo fecha antes do foreground service ligar e
+      // não disputa a tela com o de movimento. Nenhum dos dois bloqueia a gravação nem lança.
+      await pedirPermissaoNotificacaoGps();
       void useCadenciaStore.getState().prepararCadencia(tipoParam);
       await useCardioGpsStore.getState().iniciar({ tipo: tipoParam, autoPausa, userId: user.id });
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
