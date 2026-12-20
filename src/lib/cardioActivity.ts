@@ -373,8 +373,9 @@ export function montarPayloadGps(i: {
   const mod = acharModalidade(i.tipo);
   if (!mod || !mod.gps) throw new Error('cardio_origem_invalida');
 
-  const elapsed = Math.max(1, Math.round(i.elapsedS));
-  const moving = Math.min(elapsed, Math.max(1, Math.round(i.movingS)));
+  // Math.floor: a mesma regra do formatTempo, para Resumo e detalhe mostrarem o mesmo tempo.
+  const elapsed = Math.max(1, Math.floor(i.elapsedS));
+  const moving = Math.min(elapsed, Math.max(1, Math.floor(i.movingS)));
   const dist = Math.round(i.distanciaM);
   const distanceM = Number.isFinite(dist) && dist >= 1 ? dist : null;
 

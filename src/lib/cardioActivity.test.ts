@@ -370,7 +370,7 @@ describe('montarPayloadGps', () => {
       started_at: base.inicio.toISOString(),
       day: '2026-12-19',
       elapsed_s: 1800,
-      moving_s: 1701,
+      moving_s: 1700,
       distance_m: 5079,
       max_speed_mps: 4.123,
       elevation_gain_m: null,
@@ -412,6 +412,12 @@ describe('montarPayloadGps', () => {
     expect(nula.steps).toBeNull();
     expect(nula.avg_cadence_spm).toBeNull();
     expect(montarPayloadGps({ ...base, tipo: 'caminhada', cadencia: { passos: 10, mediaSpm: 100 } }).steps).toBe(10);
+  });
+
+  it('trunca o tempo (mesma regra do formatTempo): 1168,7 s grava 1168', () => {
+    const p = montarPayloadGps({ ...base, elapsedS: 1168.9, movingS: 1168.7 });
+    expect(p.moving_s).toBe(1168);
+    expect(p.elapsed_s).toBe(1168);
   });
 
   it('limita moving_s ao elapsed_s e ao mínimo 1', () => {
