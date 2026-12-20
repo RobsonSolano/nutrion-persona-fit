@@ -1301,7 +1301,7 @@ renderizar o botão. testIDs: `cardio-iniciar` (existente) e `cardio-em-breve`.
 | 16 | T32 |
 
 ### T32 — Atividade GPS nunca fica impossível de salvar por velocidade média
-**Onda:** 16 · **Visual:** não · **Depende de:** T01–T31 · **Status:** pendente
+**Onda:** 16 · **Visual:** não · **Depende de:** T01–T31 · **Status:** finalizado
 **O quê:** Achado no teste E2E de 2026-12-20: uma caminhada GPS com salto de pontos no começo deu ritmo de 3'50"/km
 (~4,35 m/s), acima do teto de 4 m/s da caminhada. Ao tocar em "Salvar como treino", a validação recusou ("Confira os
 números — Essa distância não combina com o tempo informado", `src/lib/cardioActivity.ts` ~linha 236), e como o Resumo
