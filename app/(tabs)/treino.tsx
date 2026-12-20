@@ -1,5 +1,6 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
+  Alert,
   FlatList,
   Pressable,
   RefreshControl,
@@ -8,23 +9,48 @@ import {
 } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter, type Href } from 'expo-router';
-import { Dumbbell, Plus, ChevronRight, BookOpen, Activity, GraduationCap, Play } from 'lucide-react-native';
+import {
+  Dumbbell,
+  Plus,
+  ChevronRight,
+  BookOpen,
+  Activity,
+  GraduationCap,
+  Play,
+  Sparkles,
+} from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import { useAuth } from '@/hooks/useAuth';
 import { useProfile } from '@/hooks/useProfile';
-import { useRoutines } from '@/hooks/useRoutines';
+import { useDeleteRoutine, useRoutines } from '@/hooks/useRoutines';
+import { useGenerateWorkout } from '@/hooks/useGenerateWorkout';
+import { useDailyWorkoutUsage } from '@/hooks/useAiUsage';
 import { useStartWorkoutFlow } from '@/hooks/useStartWorkoutFlow';
+import { useIniciarCardioGps } from '@/hooks/useIniciarCardioGps';
 import { useExerciseGroups } from '@/hooks/useExercises';
 import { queryKeys } from '@/lib/queryKeys';
 import { shouldShowPlanRationale } from '@/lib/planRationale';
 import { Button, Card, Screen } from '@/components/ui';
+import { useAlert } from '@/components/GlobalAlertProvider';
+import GenerateWorkoutModal from '@/components/routine/GenerateWorkoutModal';
+import StartCardioSheet from '@/components/cardio/StartCardioSheet';
+import CardioActivityCard from '@/components/cardio/CardioActivityCard';
+import type { CardioExibivel } from '@/components/cardio/types';
+import { useLastCardio } from '@/hooks/useCardio';
+import BotaoIniciarCardio from '@/components/cardio/BotaoIniciarCardio';
+import CardioEmAndamentoCard from '@/components/cardio/CardioEmAndamentoCard';
+import CardioPendentesLinha from '@/components/cardio/CardioPendentesLinha';
+import { DailyLimitError } from '@/lib/dailyLimit';
+import {
+  canGenerateWorkout,
+  needsReplaceConfirm,
+  workoutLimitAlert,
+} from '@/lib/generateWorkout';
+import type { GenerateWorkoutRequest } from '@/services/workoutGenerator';
 import { PlanRationaleCard } from '@/components/routine/PlanRationaleCard';
 import { colors } from '@/lib/theme';
-import type {
-  WorkoutRoutineListItem,
-  ExerciseGroup,
-} from '@/types/database';
+import type { WorkoutRoutineListItem, ExerciseGroup } from '@/types/database';
 
 export default function TreinoScreen() {
   const router = useRouter();
@@ -35,21 +61,37 @@ export default function TreinoScreen() {
   const [refreshing, setRefreshing] = useState(false);
 
   const routinesQ = useRoutines();
+  const lastCardio = useLastCardio().data ?? null;
   const groupsQ = useExerciseGroups();
   const { requestStart } = useStartWorkoutFlow();
+  const { iniciar: iniciarGps } = useIniciarCardioGps();
 
   const isStudent = profileQ.data?.role === 'aluno';
+  const alert = useAlert();
+  const { mutateAsync: deleteRoutine } = useDeleteRoutine();
+  const canGenerate = canGenerateWorkout(profileQ.data?.role);
+  const generations = useDailyWorkoutUsage(canGenerate);
+  const generate = useGenerateWorkout();
+  const [generateOpen, setGenerateOpen] = useState(false);
+  const [cardioOpen, setCardioOpen] = useState(false);
 
   const routines = routinesQ.data ?? [];
-  const groupsById = new Map<string, ExerciseGroup>(
-    (groupsQ.data ?? []).map((g) => [g.id, g]),
+  const groupsById = useMemo(
+    () =>
+      new Map<string, ExerciseGroup>(
+        (groupsQ.data ?? []).map((g) => [g.id, g]),
+      ),
+    [groupsQ.data],
   );
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
     try {
       if (!user?.id) return;
-      await qc.invalidateQueries({ queryKey: queryKeys.routines(user.id) });
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: queryKeys.routines(user.id) }),
+        qc.invalidateQueries({ queryKey: queryKeys.cardioLast(user.id) }),
+      ]);
     } finally {
       setRefreshing(false);
     }
@@ -60,20 +102,130 @@ export default function TreinoScreen() {
     router.push('/rotina/nova' as Href);
   }
 
+  function openCardio() {
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    setCardioOpen(true);
+  }
+
+  // GN-02: abre a escolha; com a cota do dia esgotada, avisa antes (o 429 do
+  // servidor continua sendo a autoridade).
+  function openGenerate() {
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    if (generations.limitReached) {
+      alert.showAlert(workoutLimitAlert(generations.limit));
+      return;
+    }
+    setGenerateOpen(true);
+  }
+
+  async function runGenerate(req: GenerateWorkoutRequest) {
+    try {
+      const created = await generate.mutateAsync(req);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      if (req.mode === 'target' && created[0]) {
+        router.push(`/rotina/${created[0].id}` as Href);
+        return;
+      }
+      alert.showAlert({
+        title: 'Treino novo pronto 💪',
+        message: `${created.length} treino${created.length > 1 ? 's' : ''} montado${created.length > 1 ? 's' : ''} pelo seu objetivo. Os anteriores saíram da lista, e o histórico continua salvo.`,
+        type: 'success',
+      });
+    } catch (err) {
+      if (err instanceof DailyLimitError) {
+        alert.showAlert(workoutLimitAlert(err.limit ?? generations.limit));
+        return;
+      }
+      alert.showError(err);
+    } finally {
+      setGenerateOpen(false);
+    }
+  }
+
+  // GN-03: o completo substitui os treinos atuais → confirma antes.
+  function onPickGenerate(req: GenerateWorkoutRequest) {
+    if (needsReplaceConfirm(req.mode, routines.length)) {
+      Alert.alert(
+        'Criar um treino novo?',
+        'Seu treino atual será removido. Deseja criar um novo?',
+        [
+          { text: 'Cancelar', style: 'cancel' },
+          { text: 'Sim, criar novo', onPress: () => void runGenerate(req) },
+        ],
+      );
+      return;
+    }
+    void runGenerate(req);
+  }
+
+  // GN-06: segurar o card exclui (mesma regra da tela de detalhe).
+  const confirmDelete = useCallback(
+    (item: WorkoutRoutineListItem) => {
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+      Alert.alert(
+        `Excluir "${item.name}"?`,
+        'Essa ação não pode ser desfeita. As sessões antigas mantêm o nome salvo.',
+        [
+          { text: 'Cancelar', style: 'cancel' },
+          {
+            text: 'Excluir',
+            style: 'destructive',
+            onPress: async () => {
+              try {
+                await deleteRoutine(item.id);
+                void Haptics.notificationAsync(
+                  Haptics.NotificationFeedbackType.Success,
+                );
+              } catch (err) {
+                alert.showError(err);
+              }
+            },
+          },
+        ],
+      );
+    },
+    [deleteRoutine, alert],
+  );
+
   const renderItem = useCallback(
     ({ item }: { item: WorkoutRoutineListItem }) => (
       <RoutineCard
         routine={item}
-        group={item.group_id ? groupsById.get(item.group_id) ?? null : null}
+        group={item.group_id ? (groupsById.get(item.group_id) ?? null) : null}
         onPress={() => {
           void Haptics.selectionAsync();
           router.push(`/rotina/${item.id}` as Href);
         }}
         onStart={() => requestStart({ id: item.id, name: item.name })}
+        onLongPress={isStudent ? undefined : () => confirmDelete(item)}
       />
     ),
-    [groupsById, router, requestStart],
+    [groupsById, router, requestStart, isStudent, confirmDelete],
   );
+
+  const abrirUltimoCardio = useCallback(() => {
+    if (!lastCardio) return;
+    void Haptics.selectionAsync();
+    router.push(`/cardio/${lastCardio.id}` as Href);
+  }, [lastCardio, router]);
+
+  const abrirCardioAtivo = useCallback(() => {
+    void Haptics.selectionAsync();
+    router.push('/cardio/ativo' as Href);
+  }, [router]);
+
+  const abrirHistoricoCardio = useCallback(() => {
+    void Haptics.selectionAsync();
+    router.push('/cardio' as Href);
+  }, [router]);
+
+  const ultimoCardio = lastCardio ? (
+    <UltimoCardioSecao
+      cardio={lastCardio}
+      onOpen={abrirUltimoCardio}
+      onHistory={abrirHistoricoCardio}
+    />
+  ) : null;
 
   const isEmpty = !routinesQ.isLoading && routines.length === 0;
   const planRationale = profileQ.data?.plan_rationale ?? null;
@@ -94,27 +246,53 @@ export default function TreinoScreen() {
             </Text>
           </View>
         </View>
+        {canGenerate && (
+          <Pressable
+            onPress={openGenerate}
+            className="flex-row items-center gap-1.5 rounded-full border border-violet/40 bg-violet/10 px-3 py-2 active:opacity-70"
+          >
+            <Sparkles size={14} color={colors.violetSoft} />
+            <Text className="text-violet-soft text-xs font-semibold">
+              Gerar novo treino
+            </Text>
+          </Pressable>
+        )}
+      </View>
+
+      {/* Bloco próprio (fora do FlatList): vale também nos estados vazios. */}
+      <View className="px-5 pt-3 pb-1 gap-2">
+        <CardioEmAndamentoCard onOpen={abrirCardioAtivo} />
+        <CardioPendentesLinha />
+        <BotaoIniciarCardio onPress={openCardio} />
       </View>
 
       {isEmpty ? (
-        isStudent ? (
-          <EmptyStudentState />
-        ) : (
-          <EmptyState onCreate={openNew} />
-        )
+        <>
+          {ultimoCardio ? <View className="px-5 pt-3">{ultimoCardio}</View> : null}
+          {isStudent ? (
+            <EmptyStudentState />
+          ) : (
+            <EmptyState
+              onCreate={openNew}
+              onGenerate={canGenerate ? openGenerate : undefined}
+            />
+          )}
+        </>
       ) : (
         <FlatList
           data={routines}
           keyExtractor={(r) => r.id}
           renderItem={renderItem}
           ListHeaderComponent={
-            planRationale && shouldShowPlanRationale(planRationale, routines.length) ? (
+            planRationale &&
+            shouldShowPlanRationale(planRationale, routines.length) ? (
               <PlanRationaleCard
                 rationale={planRationale}
                 generatedAt={profileQ.data?.plan_rationale_at ?? null}
               />
             ) : null
           }
+          ListFooterComponent={ultimoCardio}
           contentContainerStyle={{
             padding: 20,
             gap: 12,
@@ -148,7 +326,57 @@ export default function TreinoScreen() {
           <Plus size={26} color={colors.textInverse} strokeWidth={3} />
         </Pressable>
       )}
+
+      <StartCardioSheet
+        visible={cardioOpen}
+        onClose={() => setCardioOpen(false)}
+        onManual={(tipo) => {
+          setCardioOpen(false);
+          router.push(`/cardio/manual?tipo=${tipo}` as Href);
+        }}
+        onGps={(tipo) => {
+          setCardioOpen(false);
+          void iniciarGps(tipo);
+        }}
+      />
+
+      <GenerateWorkoutModal
+        visible={generateOpen}
+        onClose={() => setGenerateOpen(false)}
+        remaining={generations.isSuccess ? generations.remaining : null}
+        loading={generate.isPending}
+        onPick={onPickGenerate}
+      />
     </Screen>
+  );
+}
+
+function UltimoCardioSecao({
+  cardio,
+  onOpen,
+  onHistory,
+}: {
+  cardio: CardioExibivel;
+  onOpen: () => void;
+  onHistory: () => void;
+}) {
+  return (
+    <View className="mt-2">
+      <View className="flex-row items-center justify-between mb-2">
+        <Text className="text-text-dim text-xs font-semibold uppercase tracking-wider">
+          Último cárdio
+        </Text>
+        <Pressable
+          onPress={onHistory}
+          hitSlop={10}
+          testID="ver-historico-cardio"
+          className="active:opacity-70"
+        >
+          <Text className="text-accent text-xs font-semibold">Ver histórico</Text>
+        </Pressable>
+      </View>
+      <CardioActivityCard cardio={cardio} onPress={onOpen} testID="ultimo-cardio" />
+    </View>
   );
 }
 
@@ -157,11 +385,13 @@ function RoutineCard({
   group,
   onPress,
   onStart,
+  onLongPress,
 }: {
   routine: WorkoutRoutineListItem;
   group: ExerciseGroup | null;
   onPress: () => void;
   onStart: () => void;
+  onLongPress?: () => void;
 }) {
   const exercisesLabel =
     routine.exercises_count === 1
@@ -169,14 +399,21 @@ function RoutineCard({
       : `${routine.exercises_count} exercícios`;
   const fromCoach = !!routine.created_by_coach;
   return (
-    <Pressable onPress={onPress} className="active:opacity-80">
+    <Pressable
+      onPress={onPress}
+      onLongPress={onLongPress}
+      className="active:opacity-80"
+    >
       <Card padding="md">
         <View className="flex-row items-center gap-3">
           <View className="h-11 w-11 rounded-2xl bg-accent/10 border border-accent/30 items-center justify-center">
             <Text className="text-lg">{group?.icon ?? '💪'}</Text>
           </View>
           <View className="flex-1">
-            <Text className="text-text text-base font-semibold" numberOfLines={1}>
+            <Text
+              className="text-text text-base font-semibold"
+              numberOfLines={1}
+            >
               {routine.name}
             </Text>
             <Text className="text-text-dim text-xs mt-0.5" numberOfLines={1}>
@@ -226,7 +463,13 @@ function EmptyStudentState() {
   );
 }
 
-function EmptyState({ onCreate }: { onCreate: () => void }) {
+function EmptyState({
+  onCreate,
+  onGenerate,
+}: {
+  onCreate: () => void;
+  onGenerate?: () => void;
+}) {
   return (
     <View className="flex-1 items-center justify-center px-8 pb-20 gap-4">
       <View className="h-16 w-16 rounded-full bg-accent/10 border border-accent/30 items-center justify-center">
@@ -247,6 +490,16 @@ function EmptyState({ onCreate }: { onCreate: () => void }) {
           icon={<Activity size={18} color={colors.textInverse} />}
         />
       </View>
+      {onGenerate && (
+        <View className="w-full">
+          <Button
+            label="Gerar com IA"
+            onPress={onGenerate}
+            variant="secondary"
+            icon={<Sparkles size={18} color={colors.violetSoft} />}
+          />
+        </View>
+      )}
     </View>
   );
 }

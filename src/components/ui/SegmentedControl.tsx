@@ -1,7 +1,7 @@
 import { Pressable, Text, View } from 'react-native';
 import { colors } from '@/lib/theme';
 
-type Option<T extends string> = { value: T; label: string };
+type Option<T extends string> = { value: T; label: string; disabled?: boolean; testID?: string };
 
 type Variant = 'segmented' | 'tabs';
 
@@ -40,9 +40,12 @@ function SegmentedVariant<T extends string>({
         return (
           <Pressable
             key={opt.value}
-            onPress={() => onChange(opt.value)}
+            testID={opt.testID}
+            onPress={opt.disabled ? undefined : () => onChange(opt.value)}
+            accessibilityState={{ selected: active, disabled: !!opt.disabled }}
             className="flex-1"
             hitSlop={4}
+            style={opt.disabled ? { opacity: 0.4 } : undefined}
           >
             <View
               className={`items-center justify-center py-3.5 rounded-xl ${

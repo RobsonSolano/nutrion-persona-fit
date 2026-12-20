@@ -1623,3 +1623,65 @@ feed (12:30) e 2 stories (12:35 "post novo no feed" e 19:00 dica, Brasília) a p
 - Semana 2 da fila precisa entrar antes de sáb 05/12.
 - Gravar os avisos do Instagram em `push_history` e unificar o envio de Gmail com o `coach-send-credentials`
   ficaram fora do escopo (achados do /simplify).
+
+## Gerar novo treino (2026-12-19)
+
+Spec `2026-12-18-gerar-novo-treino`, branch `feature/gerar-novo-treino`. Usuário comum gera pela aba Treinos
+um plano completo (arquiva os atuais) ou 1 rotina de alvo específico (12 alvos). Cota: free/trial/pro 1/dia,
+premium/elite 2/dia (`dailyAiQuota().workout`), feature `workout_generate`, conta `status = 'success'`
+(o plano reserva entregue também é success, com `error_code` `<motivo>_fallback`). Aluno e professor: 403.
+
+### Publicado em produção (19/12)
+- Migration `20261218120000_ai_usage_workout_generate` (dry-run mostrou só ela pendente).
+- Edge `generate-workout`. Falta só o OTA (notas já no `app.config.ts`).
+- As mudanças em `_shared` (esqueleto explícito em `generatePlan`/`buildFallbackPlan`) **não** foram
+  publicadas em `onboarding-plan`/`coach-generate-plan`: comportamento idêntico, sem pressa de redeploy.
+
+### Verificação
+- Simulador iOS 26.5 (dev client de 3/12, sem dependência nativa nova) com `comum@` e `aluno1@`: alvo Peito
+  (IA real, 6 exercícios, abre a rotina), aviso de limite no app, 429/403/400/422 direto na função, completo
+  com confirmação (arquivou 2, criou 3, "Por que esse plano" atualizado), excluir segurando, aluno sem botão.
+- `comum@` restaurada no fim (só "Cardio", sem logs, `plan_rationale` null).
+
+### Lições
+- No iOS os modais viram um elemento só de acessibilidade: no Maestro, tocar por coordenada.
+- Prettier sem config no repo troca aspas para duplas: rodar com `--single-quote` (ou não rodar).
+
+## Cárdio: manual, GPS e compartilhar (2026-12-19)
+
+Spec `2026-12-19-cardio` (fases 1 a 3 de `.specs/research/cardio-gps.md`), branch `feature/cardio`, implementada com a
+Maestro em 12 ondas / 27 tarefas (~7 M tokens no total, ~100 agentes). Grátis para todos; comum e aluno gravam; professor
+lê (rota e números). Auto-pausa desligada por padrão. Versão **1.6.0** (módulos nativos novos: expo-location,
+expo-task-manager, react-native-maps, expo-sqlite, react-native-view-shot, expo-sharing, expo-sensors) → **não sai por OTA**.
+
+### Ordem de deploy
+1. Migrations do cárdio em ordem: `20261219120000_cardio_activities`, `20261219130000_cardio_gps`,
+   `20261219140000_cardio_cadencia` (`supabase db push`, depois de um `--dry-run` mostrando só elas).
+2. Build de loja 1.6.0 (iOS e Android). OTA para 1.5.0 não recebe nada disto.
+
+### Pendências manuais do dev
+- `GOOGLE_MAPS_ANDROID_KEY` no EAS (chave restrita por pacote e SHA-1); sem ela o mapa do Android fica em branco e o
+  snapshot do card sai cinza.
+- Play Console: declaração de foreground service de localização (com vídeo) e Data Safety (localização, atividade física).
+- App Store: rótulo de privacidade (localização, movimento).
+- Política de privacidade citando localização, rota e passos.
+- Teste em aparelho físico: cadência real (o Simulador não tem pedômetro), tela bloqueada, Android que mata o app.
+
+### Liberação gradual (2026-12-20)
+- Flag: `app_config.cardio_liberado` (false) + tabela `cardio_liberados` (sem policies; hoje: dev, revisão Apple,
+  revisão Google). Liberar para todos: `update app_config set cardio_liberado = true` (sem build/OTA) + anunciar.
+- Corrigido antes da loja: GPS ficava impossível de salvar quando um salto de pontos passava do teto da modalidade
+  (RPC recusava); agora GPS só tem limite de sanidade de 50 m/s (migration 20261220130000).
+- Vídeo da declaração de FGS da Play: `~/Desktop/persona-cardio-play.mp4` (emulador Pixel 8, APK preview build 9).
+
+### Próxima melhoria (OTA na 1.6.0, só JS)
+- O Cárdio GPS não pede `POST_NOTIFICATIONS`; no Android 13+ quem negou push não vê a notificação fixa "Caminhada em
+  andamento" (a gravação funciona). Pedir a permissão ao iniciar o GPS, sem bloquear se negar.
+
+### Lições
+- Maestro neste app: o tester é Playwright e o app não roda na web → marcar tudo `visual=false` e dizer no contexto que o
+  implementador termina "finalizado"; o teste de tela é do chat principal (Simulador + Maestro). A T05 ficou "bloqueada"
+  à toa antes dessa instrução.
+- `commitar-onda.py` às vezes deixa de fora os `arquivos_fora_das_tarefas` (refactors do /simplify): conferir
+  `git status` e commitar à mão.
+- `ios/` e `android/` são ignorados pelo git: dá para rodar prebuild + xcodebuild em paralelo com uma onda.

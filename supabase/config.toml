@@ -40,6 +40,10 @@ verify_jwt = false
 [functions.onboarding-plan]
 verify_jwt = false
 
+[functions.generate-workout]
+# Mesmo motivo do chat-ai: token validado na função via auth.getUser().
+verify_jwt = false
+
 [functions.cron-inactivity-reminders]
 # Cron e' chamado server-to-server sem user logado. Validacao real
 # fica no X-Cron-Secret check da propria function.

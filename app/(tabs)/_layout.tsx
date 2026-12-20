@@ -8,8 +8,10 @@ import { useProfile } from '@/hooks/useProfile';
 import { useUnreadStudentRequests } from '@/hooks/useRequests';
 import { useAutoRequestPushPermission } from '@/hooks/useAutoRequestPushPermission';
 import { useActiveWorkoutHeartbeat } from '@/hooks/useActiveWorkoutHeartbeat';
+import { useCardioFila } from '@/hooks/useCardioEnvio';
 import { useAccessGate } from '@/hooks/useAccessGate';
 import { PendingWorkoutModal } from '@/components/workout/PendingWorkoutModal';
+import CardioRecuperacaoModal from '@/components/cardio/CardioRecuperacaoModal';
 import EnrollmentOutcomeGate from '@/components/coach/EnrollmentOutcomeGate';
 import { StudentAnnouncementGate } from '@/components/AnnouncementGate';
 import { useUiStore } from '@/stores/useUiStore';
@@ -27,6 +29,7 @@ export default function TabsLayout() {
 
   useAutoRequestPushPermission();
   useActiveWorkoutHeartbeat();
+  useCardioFila();
 
   if (isBootstrapping) return null;
   // Trava redirects enquanto signup-professor está em curso (evita
@@ -162,6 +165,7 @@ export default function TabsLayout() {
       />
     </Tabs>
     <PendingWorkoutModal />
+    <CardioRecuperacaoModal />
     <EnrollmentOutcomeGate />
     <StudentAnnouncementGate />
     </>
