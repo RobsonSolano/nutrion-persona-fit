@@ -27,6 +27,9 @@ export const mapaEstiloEscuro = [
 export const propsMapaEscuro = {
   userInterfaceStyle: 'dark',
   customMapStyle: Platform.OS === 'android' ? mapaEstiloEscuro : undefined,
+  showsPointsOfInterest: false,
+  showsBuildings: false,
+  showsTraffic: false,
   pitchEnabled: false,
   toolbarEnabled: false,
 } as const;

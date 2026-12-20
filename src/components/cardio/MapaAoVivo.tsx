@@ -28,6 +28,7 @@ export default function MapaAoVivo({ posicao, segmentos, aguardando = false, alt
   const ref = useRef<MapView>(null);
   const pronto = useRef(false);
   const ultimaCamera = useRef(0);
+  const seguirAgendado = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [seguindo, setSeguindo] = useState(true);
 
   const coords = useMemo(() => paraCoords(segmentos), [segmentos]);
@@ -38,23 +39,46 @@ export default function MapaAoVivo({ posicao, segmentos, aguardando = false, alt
     return ult && ult.length > 0 ? ult[ult.length - 1] : null;
   }, [posicao, coords]);
 
+  const cancelarAgendado = useCallback(() => {
+    if (seguirAgendado.current) {
+      clearTimeout(seguirAgendado.current);
+      seguirAgendado.current = null;
+    }
+  }, []);
+
   const irPara = useCallback(
     (forcar: boolean) => {
       if (!centro || !pronto.current) return;
+      const animar = () => {
+        ultimaCamera.current = Date.now();
+        ref.current?.animateCamera(
+          { center: centro, zoom: ZOOM_PERTO, altitude: ALTITUDE_PERTO_M },
+          { duration: 600 },
+        );
+      };
       const agora = Date.now();
-      if (!forcar && agora - ultimaCamera.current < INTERVALO_SEGUIR_MS) return;
-      ultimaCamera.current = agora;
-      ref.current?.animateCamera(
-        { center: centro, zoom: ZOOM_PERTO, altitude: ALTITUDE_PERTO_M },
-        { duration: 600 },
-      );
+      cancelarAgendado();
+      const falta = INTERVALO_SEGUIR_MS - (agora - ultimaCamera.current);
+      if (!forcar && falta > 0) {
+        // Trailing do throttle: garante uma última animação para a posição mais recente.
+        seguirAgendado.current = setTimeout(() => {
+          seguirAgendado.current = null;
+          animar();
+        }, falta);
+        return;
+      }
+      animar();
     },
-    [centro],
+    [centro, cancelarAgendado],
   );
 
   useEffect(() => {
     if (seguindo) irPara(false);
-  }, [seguindo, irPara]);
+    return () => {
+      // Posição mudou de novo, parou de seguir ou desmontou: cancela a animação agendada.
+      cancelarAgendado();
+    };
+  }, [seguindo, irPara, cancelarAgendado]);
 
   const recentrar = () => {
     setSeguindo(true);
