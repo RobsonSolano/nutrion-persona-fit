@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { Platform, View } from 'react-native';
 import MapView from 'react-native-maps';
+import { captureRef } from 'react-native-view-shot';
 import type { Ponto } from '@/lib/polyline';
 import type { LimitesMapa } from '@/lib/cardioCompartilhar';
 import { propsMapaEscuro } from '../mapaEstilo';
@@ -17,6 +18,7 @@ type Props = {
 };
 
 const ESPERA_IOS_MS = 1200;
+const ESPERA_IOS_EXTRA_MS = 1500;
 const ESPERA_ANDROID_MS = 300;
 const LIMITE_MS = 8000;
 
@@ -28,6 +30,10 @@ const comEsquema = (uri: string) => (/^[a-z][a-z0-9+.-]*:/i.test(uri) ? uri : `f
  */
 export default function MapaSnapshot({ pontos, largura, altura, area, onPronto, onFalha }: Props) {
   const ref = useRef<MapView>(null);
+  const caixa = useRef<View>(null);
+  // iOS: a captura só sai depois do piso de espera E do mapa terminar de renderizar.
+  const pisoIos = useRef(false);
+  const mapaRenderizado = useRef(false);
   const encerrado = useRef(false);
   const capturando = useRef(false);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
@@ -53,30 +59,47 @@ export default function MapaSnapshot({ pontos, largura, altura, area, onPronto, 
     };
   }, [agendar, falhar]);
 
+  const tirarFoto = useCallback(
+    (mapa: MapView): Promise<string | undefined> => {
+      if (Platform.OS !== 'ios') {
+        return mapa.takeSnapshot({ width: largura, height: altura, format: 'png', quality: 1, result: 'file' });
+      }
+      // O MKMapSnapshotter (takeSnapshot) ignora showsPointsOfInterest: captura o próprio MapView.
+      if (!caixa.current) throw new Error('mapa indisponível');
+      return captureRef(caixa, { format: 'png', quality: 1, result: 'tmpfile', width: largura, height: altura });
+    },
+    [altura, largura],
+  );
+
   const capturar = useCallback(async () => {
     if (encerrado.current || capturando.current) return;
     capturando.current = true;
     try {
       const mapa = ref.current;
       if (!mapa) throw new Error('mapa indisponível');
-      const caixa = await mapa.getMapBoundaries();
-      const uri = await mapa.takeSnapshot({ width: largura, height: altura, format: 'png', quality: 1, result: 'file' });
+      const uri = await tirarFoto(mapa);
+      const limitesMapa = await mapa.getMapBoundaries();
       if (encerrado.current) return;
       if (!uri) throw new Error('snapshot vazio');
       encerrado.current = true;
       cb.current.onPronto({
         uri: comEsquema(uri),
         limites: {
-          norte: caixa.northEast.latitude,
-          sul: caixa.southWest.latitude,
-          leste: caixa.northEast.longitude,
-          oeste: caixa.southWest.longitude,
+          norte: limitesMapa.northEast.latitude,
+          sul: limitesMapa.southWest.latitude,
+          leste: limitesMapa.northEast.longitude,
+          oeste: limitesMapa.southWest.longitude,
         },
       });
     } catch {
       falhar();
     }
-  }, [altura, falhar, largura]);
+  }, [falhar, tirarFoto]);
+
+  // iOS: captura quando o piso de espera passou E o mapa terminou de renderizar.
+  const tentarCapturarIos = useCallback(() => {
+    if (pisoIos.current && mapaRenderizado.current) void capturar();
+  }, [capturar]);
 
   const enquadrar = useCallback(() => {
     ref.current?.fitToCoordinates(
@@ -91,15 +114,33 @@ export default function MapaSnapshot({ pontos, largura, altura, area, onPronto, 
         animated: false,
       },
     );
-    if (Platform.OS === 'ios') agendar(capturar, ESPERA_IOS_MS);
-  }, [agendar, altura, area, capturar, largura, pontos]);
+    if (Platform.OS === 'ios') {
+      agendar(() => {
+        pisoIos.current = true;
+        tentarCapturarIos();
+      }, ESPERA_IOS_MS);
+      // Se o mapa não avisar que terminou, captura mesmo assim depois de uma espera maior.
+      agendar(() => void capturar(), ESPERA_IOS_MS + ESPERA_IOS_EXTRA_MS);
+    }
+  }, [agendar, altura, area, capturar, largura, pontos, tentarCapturarIos]);
+
+  const aoRenderizarIos = useCallback(() => {
+    mapaRenderizado.current = true;
+    tentarCapturarIos();
+  }, [tentarCapturarIos]);
 
   const aoCarregar = useCallback(() => {
     if (Platform.OS === 'android') agendar(capturar, ESPERA_ANDROID_MS);
-  }, [agendar, capturar]);
+    else aoRenderizarIos();
+  }, [agendar, aoRenderizarIos, capturar]);
 
   return (
-    <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: largura, height: altura }}>
+    <View
+      ref={caixa}
+      collapsable={false}
+      pointerEvents="none"
+      style={{ position: 'absolute', left: 0, top: 0, width: largura, height: altura }}
+    >
       <MapView
         ref={ref}
         style={{ width: largura, height: altura }}
@@ -109,6 +150,7 @@ export default function MapaSnapshot({ pontos, largura, altura, area, onPronto, 
         rotateEnabled={false}
         onMapReady={enquadrar}
         onMapLoaded={aoCarregar}
+        onRegionChangeComplete={Platform.OS === 'ios' ? aoRenderizarIos : undefined}
       />
     </View>
   );
