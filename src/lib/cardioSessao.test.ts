@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   alternarAutoPausa,
+  avaliarParadaPorTempo,
   congelarParaRecuperacao,
   finalizar,
   finalizarRota,
   iniciarSessao,
+  marcarVivo,
   metricasAoVivo,
   pausar,
   processarLote,
@@ -231,5 +233,89 @@ describe('serialização e métricas', () => {
     );
     expect(r.gravar).toHaveLength(0);
     expect(metricasAoVivo(r.sessao, T0 + 1000, null).pontoDescartado).toBe(true);
+  });
+});
+
+describe('parada por tempo sem ponto aceito', () => {
+  const comPonto = (auto = true) => {
+    const s = iniciarSessao('corrida', T0, auto);
+    return processarLote(s, [leitura(T0 + 2_000, -23.58, -46.65)], T0 + 2_000).sessao;
+  };
+
+  it('8 s sem ponto aceito pausa em auto, fechando o movimento no último ponto', () => {
+    const r = avaliarParadaPorTempo(comPonto(), T0 + 10_000);
+    expect(r.evento).toBe('autoPausou');
+    expect(r.sessao.pausa).toBe('auto');
+    expect(r.sessao.movimentoDesde).toBeNull();
+    expect(tempoMovimentoMs(r.sessao, T0 + 99_000)).toBe(2_000);
+    expect(r.sessao.segmento).toBe(0);
+  });
+
+  it('7 s não pausa', () => {
+    const s = comPonto();
+    const r = avaliarParadaPorTempo(s, T0 + 9_000);
+    expect(r.evento).toBeNull();
+    expect(r.sessao).toBe(s);
+  });
+
+  it('auto-pausa desligada nunca pausa', () => {
+    const s = comPonto(false);
+    expect(avaliarParadaPorTempo(s, T0 + 600_000).sessao).toBe(s);
+  });
+
+  it('pausa manual não é mexida', () => {
+    const s = pausar(comPonto(), T0 + 3_000);
+    expect(avaliarParadaPorTempo(s, T0 + 600_000).sessao).toBe(s);
+  });
+
+  it('sessão finalizada não é mexida', () => {
+    const s = finalizar(comPonto(), T0 + 3_000);
+    expect(avaliarParadaPorTempo(s, T0 + 600_000).sessao).toBe(s);
+  });
+
+  it('GPS sumido por 15 min: pausa e o movimento não corre depois', () => {
+    const r = avaliarParadaPorTempo(comPonto(), T0 + 15 * 60_000);
+    expect(r.sessao.pausa).toBe('auto');
+    expect(tempoMovimentoMs(r.sessao, T0 + 15 * 60_000)).toBeLessThanOrEqual(10_000);
+    // Idempotente: já pausada, não faz nada.
+    expect(avaliarParadaPorTempo(r.sessao, T0 + 16 * 60_000).sessao).toBe(r.sessao);
+  });
+
+  it('sem nenhum ponto, conta a partir do início', () => {
+    const s = iniciarSessao('corrida', T0, true);
+    expect(avaliarParadaPorTempo(s, T0 + 7_000).sessao).toBe(s);
+    expect(avaliarParadaPorTempo(s, T0 + 8_000).sessao.pausa).toBe('auto');
+  });
+
+  it('a retomada automática por leituras em movimento continua valendo', () => {
+    const p = avaliarParadaPorTempo(comPonto(), T0 + 10_000).sessao;
+    const ls: LeituraGps[] = [];
+    for (let i = 0; i < 8; i++) ls.push(leitura(T0 + 20_000 + i * 1_000, -23.58 + i * 0.00004, -46.65));
+    const r = rodar(p, ls, 1);
+    expect(r.eventos).toContain('autoRetomou');
+    expect(r.s.pausa).toBeNull();
+    expect(r.s.segmento).toBe(1);
+  });
+});
+
+describe('marcarVivo', () => {
+  it('avança ultimoVivoEm e nunca recua', () => {
+    const s = iniciarSessao('corrida', T0);
+    const a = marcarVivo(s, T0 + 5_000);
+    expect(a.ultimoVivoEm).toBe(T0 + 5_000);
+    expect(marcarVivo(a, T0 + 1_000)).toBe(a);
+  });
+
+  it('não mexe em sessão finalizada', () => {
+    const f = finalizar(iniciarSessao('corrida', T0), T0 + 1_000);
+    expect(marcarVivo(f, T0 + 9_000)).toBe(f);
+  });
+
+  it('depois de 32 s sem lote, a recuperação fecha ~32 s e não ~1 s', () => {
+    let s = iniciarSessao('corrida', T0);
+    s = processarLote(s, [leitura(T0 + 1_000, -23.58, -46.65)], T0 + 1_000).sessao;
+    for (let t = 5_000; t <= 32_000; t += 5_000) s = marcarVivo(s, T0 + t);
+    s = marcarVivo(s, T0 + 32_000);
+    expect(tempoMovimentoMs(congelarParaRecuperacao(s), T0 + 9_999_999)).toBe(32_000);
   });
 });

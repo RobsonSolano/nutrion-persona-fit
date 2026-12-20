@@ -3,9 +3,11 @@ import { novoUuidV4, type CardioActivityType } from '@/lib/cardioActivity';
 import { segmentosParaDesenho, type PontoGps } from '@/lib/cardioGps';
 import {
   alternarAutoPausa as alternarAutoPausaLogic,
+  avaliarParadaPorTempo,
   congelarParaRecuperacao,
   finalizar,
   iniciarSessao,
+  marcarVivo,
   pausar as pausarLogic,
   processarLote,
   retomar as retomarLogic,
@@ -64,12 +66,18 @@ type State = {
   finalizarAposQueda: () => Promise<void>;
   lerPontosDoRascunho: () => Promise<PontoGps[]>;
   limpar: () => void;
+  /** Tique do relógio (1 s), chamado pelo timer ligado ao estado. */
+  tiqueRelogio: () => Promise<void>;
 };
 
 export const gpsEmAndamento = (s: Pick<State, 'fase'>): boolean =>
   s.fase === 'gravando' || s.fase === 'pausado';
 
 const INTERVALO_DESENHO_MS = 3000;
+/** Período do tique do relógio (parada por tempo e "estou vivo"). */
+const RELOGIO_MS = 1000;
+/** Cadência mínima entre gravações do "estou vivo" no disco. */
+const VIVO_MS = 5000;
 const MAX_PONTOS_SEGMENTO = 500;
 const TOLERANCIA_DESENHO_M = 2;
 
@@ -163,6 +171,10 @@ function sessaoValida(e: unknown): e is SessaoGps {
   );
 }
 
+// Relógio de 1 s ligado só enquanto há gravação deste processo (gravando ou pausado); o ciclo de
+// vida é guiado pelo estado (ver o subscribe no fim do arquivo).
+let relogioId: ReturnType<typeof setInterval> | null = null;
+
 export const useCardioGpsStore = create<State>((set, get) => {
   async function hidratarInterno(userIdParam?: string): Promise<ResultadoHidratar> {
     const atual = get();
@@ -249,6 +261,24 @@ export const useCardioGpsStore = create<State>((set, get) => {
     const nova = fn(sessao, Date.now());
     if (nova === sessao) return;
     set({ sessao: nova, fase: faseDaSessao(nova) });
+    await salvarEstado(draftId, nova);
+  }
+
+  /**
+   * Tique do relógio (1 s): avalia a parada por tempo sem ponto e, a cada 5 s, o "estou vivo"
+   * (sem depender de leituras). Só escreve no disco quando algo mudou.
+   */
+  async function tiqueRelogioInterno(): Promise<void> {
+    const { sessao, draftId, origem, fase } = get();
+    if (!sessao || !draftId || origem !== 'execucao' || !gpsEmAndamento({ fase })) return;
+    const agora = Date.now();
+    const parada = avaliarParadaPorTempo(sessao, agora);
+    let nova = parada.sessao;
+    if (agora - nova.ultimoVivoEm >= VIVO_MS) nova = marcarVivo(nova, agora);
+    if (nova === sessao) return;
+    const patch: Partial<State> = { sessao: nova, fase: faseDaSessao(nova) };
+    if (parada.evento) patch.ultimoEvento = { tipo: parada.evento, em: agora };
+    set(patch);
     await salvarEstado(draftId, nova);
   }
 
@@ -355,5 +385,18 @@ export const useCardioGpsStore = create<State>((set, get) => {
       zerarDesenho();
       set(ESTADO_ZERO);
     },
+
+    tiqueRelogio: () =>
+      enfileirar(tiqueRelogioInterno).catch((e) => captureError(e, { onde: 'relogioCardio' })),
   };
+});
+
+useCardioGpsStore.subscribe((s) => {
+  const ativo = s.origem === 'execucao' && gpsEmAndamento(s) && !!s.sessao;
+  if (ativo && relogioId === null) {
+    relogioId = setInterval(() => void useCardioGpsStore.getState().tiqueRelogio(), RELOGIO_MS);
+  } else if (!ativo && relogioId !== null) {
+    clearInterval(relogioId);
+    relogioId = null;
+  }
 });

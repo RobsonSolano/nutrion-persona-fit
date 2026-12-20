@@ -331,3 +331,46 @@ describe('parar, descartar e seletor', () => {
     expect(await get().lerPontosDoRascunho()).toEqual([]);
   });
 });
+
+describe('relógio do store (estou vivo e parada por tempo)', () => {
+  it('sem lotes, o "estou vivo" avança e persiste o ultimoVivoEm a cada ~5 s', async () => {
+    await iniciar();
+    await vi.advanceTimersByTimeAsync(32_000);
+    expect((bd.rasc?.estado as SessaoGps).ultimoVivoEm).toBeGreaterThanOrEqual(T0 + 30_000);
+    expect(get().sessao?.ultimoVivoEm).toBeGreaterThanOrEqual(T0 + 30_000);
+  });
+
+  it('a recuperação depois de ~32 s sem lote mostra ~32 s em movimento', async () => {
+    await iniciar();
+    await vi.advanceTimersByTimeAsync(32_000);
+    get().limpar(); // o processo morre; o SQLite fica
+    expect(await get().hidratar('u1')).toBe('recuperacao');
+    const ms = get().sessao?.movimentoAcumuladoMs ?? 0;
+    expect(ms).toBeGreaterThanOrEqual(30_000);
+    expect(ms).toBeLessThanOrEqual(32_000);
+  });
+
+  it('com auto-pausa ligada e sem leituras, pausa em ~8 s e não cria segmento', async () => {
+    await iniciar(true);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(get().fase).toBe('pausado');
+    expect(get().sessao?.pausa).toBe('auto');
+    expect(get().sessao?.segmento).toBe(0);
+    expect(get().ultimoEvento?.tipo).toBe('autoPausou');
+    expect((get().sessao?.movimentoAcumuladoMs ?? 0)).toBeLessThanOrEqual(1_000);
+  });
+
+  it('com auto-pausa desligada continua gravando', async () => {
+    await iniciar(false);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(get().fase).toBe('gravando');
+  });
+
+  it('para o relógio ao parar: nada mais é salvo', async () => {
+    await iniciar();
+    await get().parar();
+    bd.chamadas = [];
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(bd.chamadas).toEqual([]);
+  });
+});

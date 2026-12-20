@@ -18,7 +18,9 @@ export async function iniciarRastreio(tipo: CardioActivityType): Promise<void> {
   await Location.startLocationUpdatesAsync(CARDIO_TASK, {
     accuracy: Location.Accuracy.BestForNavigation,
     timeInterval: 2000,
-    distanceInterval: 5,
+    // No iOS só o distanceInterval dispara leituras: 2 m mantém ~3 s entre leituras caminhando.
+    // A parada é detectada pelo relógio do store.
+    distanceInterval: 2,
     activityType: Location.ActivityType.Fitness,
     // Com true o iOS pausa no semáforo e, com permissão "Ao usar", não retoma em segundo plano.
     pausesUpdatesAutomatically: false,

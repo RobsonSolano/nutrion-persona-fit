@@ -236,6 +236,33 @@ export function processarLote(
   return { sessao, gravar, evento };
 }
 
+/**
+ * Parada detectada pelo relógio, não por leitura: o sistema deixa de mandar pontos quando a pessoa
+ * para (e o GPS pode sumir). Com auto-pausa ligada e gravando, sem ponto aceito há
+ * `AUTOPAUSA_PARADO_MS`, pausa em 'auto' fechando o movimento no último ponto aceito. Não cria
+ * segmento nem mexe no trajeto; a retomada continua sendo a de `aplicarAutoPausa`.
+ */
+export function avaliarParadaPorTempo(
+  s: SessaoGps,
+  agora: number,
+): { sessao: SessaoGps; evento: EventoSessao } {
+  if (s.finalizadoEm !== null || !s.autoPausaLigada || s.pausa !== null) {
+    return { sessao: s, evento: null };
+  }
+  const ref = Math.max(s.trajeto.ultimoAceito?.ts ?? s.iniciadoEm, s.movimentoDesde ?? 0);
+  if (agora - ref < AUTOPAUSA_PARADO_MS) return { sessao: s, evento: null };
+  return {
+    sessao: { ...acumularMovimento(s, ref), pausa: 'auto', autoPausa: AUTO_ZERADA() },
+    evento: 'autoPausou',
+  };
+}
+
+/** "Estou vivo": avança `ultimoVivoEm` (nunca recua) para a recuperação não perder o tempo. */
+export function marcarVivo(s: SessaoGps, agora: number): SessaoGps {
+  if (s.finalizadoEm !== null || agora <= s.ultimoVivoEm) return s;
+  return { ...s, ultimoVivoEm: agora };
+}
+
 /** Congela tempos em `agora`; idempotente. */
 export function finalizar(s: SessaoGps, agora: number): SessaoGps {
   if (s.finalizadoEm !== null) return s;
