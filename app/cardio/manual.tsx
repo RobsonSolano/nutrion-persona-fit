@@ -14,6 +14,7 @@ import { ChevronLeft, ChevronRight, X } from 'lucide-react-native';
 import { Button, Card, Input, Screen } from '@/components/ui';
 import { useAlert } from '@/components/GlobalAlertProvider';
 import { useLogCardio } from '@/hooks/useCardio';
+import { useGuardaCardioLiberado } from '@/hooks/useGuardaCardio';
 import { useProfile } from '@/hooks/useProfile';
 import { colors } from '@/lib/theme';
 import { diaLocalIso, somarDias } from '@/lib/diaLocal';
@@ -51,6 +52,7 @@ export default function CardioManualScreen() {
   const profileQ = useProfile();
   const log = useLogCardio();
   const params = useLocalSearchParams<{ tipo?: string }>();
+  useGuardaCardioLiberado();
 
   const tipo = tipoDoParametro(params.tipo) ?? 'corrida';
   const mod = modalidade(tipo);
