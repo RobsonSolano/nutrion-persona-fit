@@ -10,6 +10,7 @@
 //
 // Funções que dependem do relógio recebem `agora` por parâmetro.
 
+import { distanciaSalvaM, movimentoSalvoS } from '@/lib/cardioMedias';
 import { MAX_CADENCIA_SPM, MAX_PASSOS, type CadenciaSalva } from '@/lib/cardioCadencia';
 import {
   formatDistanciaKm,
@@ -375,9 +376,8 @@ export function montarPayloadGps(i: {
 
   // Math.floor: a mesma regra do formatTempo, para Resumo e detalhe mostrarem o mesmo tempo.
   const elapsed = Math.max(1, Math.floor(i.elapsedS));
-  const moving = Math.min(elapsed, Math.max(1, Math.floor(i.movingS)));
-  const dist = Math.round(i.distanciaM);
-  const distanceM = Number.isFinite(dist) && dist >= 1 ? dist : null;
+  const moving = movimentoSalvoS(i.movingS, elapsed);
+  const distanceM = distanciaSalvaM(i.distanciaM);
 
   const cadencia = mod.temCadencia ? (i.cadencia ?? null) : null;
   const passos = cadencia ? Math.round(cadencia.passos) : null;

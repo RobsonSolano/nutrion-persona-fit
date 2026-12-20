@@ -15,7 +15,8 @@ import { useAbrirCompartilharCardio } from '@/hooks/useAbrirCompartilharCardio';
 import { useCadenciaDoResumo } from '@/hooks/useCadenciaDoResumo';
 import { useCardioGpsStore } from '@/stores/useCardioGpsStore';
 import { modalidade, rotuloModalidade } from '@/lib/cardioActivity';
-import type { PontoGps } from '@/lib/cardioGps';
+import { segmentosParaDesenho, type PontoGps } from '@/lib/cardioGps';
+import { mediasDoResumo } from '@/lib/cardioMedias';
 import { finalizarRota, metricasAoVivo } from '@/lib/cardioSessao';
 import { barrasParciais, montarPayloadResumo, textoQualidadeGps } from '@/lib/cardioResumo';
 import {
@@ -100,9 +101,18 @@ export default function CardioResumoScreen() {
   const pronto = fase === 'finalizado' && !!sessao && sessao.finalizadoEm !== null && pontos !== null;
 
   const rota = useMemo(() => (pontos ? finalizarRota(pontos) : null), [pontos]);
+  const segmentos = useMemo(() => (pontos ? segmentosParaDesenho(pontos) : undefined), [pontos]);
   const metricas = useMemo(
     () => (sessao && sessao.finalizadoEm !== null ? metricasAoVivo(sessao, sessao.finalizadoEm, pesoKg) : null),
     [sessao, pesoKg],
+  );
+
+  const medias = useMemo(
+    () =>
+      metricas
+        ? mediasDoResumo({ movimentoS: metricas.movimentoS, distanciaM: metricas.distanciaM, totalS: metricas.totalS })
+        : null,
+    [metricas],
   );
 
   // Os hooks ficam acima do retorno antecipado.
@@ -228,7 +238,7 @@ export default function CardioResumoScreen() {
           showsVerticalScrollIndicator={false}
         >
           {rota ? (
-            <MapaRota polyline={rota.polyline} altura={220} testID="cardio-resumo-mapa" />
+            <MapaRota polyline={rota.polyline} segmentos={segmentos} altura={220} testID="cardio-resumo-mapa" />
           ) : null}
 
           {comDistancia && (
@@ -245,8 +255,8 @@ export default function CardioResumoScreen() {
                 </Text>
                 <Text className="text-text text-lg font-bold" testID="cardio-resumo-ritmo">
                   {mod.usaKmh
-                    ? formatVelocidade(metricas.velocidadeMediaMps)
-                    : formatRitmo(metricas.ritmoMedioSegKm)}
+                    ? formatVelocidade(medias?.velocidadeMediaMps ?? null)
+                    : formatRitmo(medias?.ritmoMedioSegKm ?? null)}
                 </Text>
               </View>
             </View>
