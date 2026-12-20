@@ -1172,7 +1172,7 @@ Achados do teste E2E no Simulador iOS (2026-12-19). Plano curto, duas tarefas **
 **Fora do escopo:** o plural "refeiçãoões" na Visão do aluno do professor não é do cárdio.
 
 ### T28 — Motor: auto-pausa, "estou vivo" e arredondamento do tempo em movimento
-**Onda:** 13 · **Visual:** não · **Depende de:** T13, T16, T20, T27 · **Status:** pendente
+**Onda:** 13 · **Visual:** não · **Depende de:** T13, T16, T20, T27 · **Status:** finalizado
 **O quê:** Três correções do motor de gravação. (1) A auto-pausa nunca dispara com a pessoa parada: `aplicarAutoPausa` exige ≥ 2 leituras numa janela de 10 s durante 8 s, mas `iniciarRastreio` usa `distanceInterval: 5` e o sistema para de mandar leituras quando a pessoa para (e GPS sumido por 15 min também não pausa). Detectar parada também por tempo sem ponto aceito. (2) A recuperação perde o tempo: `ultimoVivoEm` só avança em `processarLote` e `congelarParaRecuperacao` fecha o tempo em movimento nesse instante (gravou ~32 s, recuperou "0,01 km · 00:01"). Criar um "estou vivo" periódico. (3) O tempo em movimento difere 1 s entre o Resumo (19:28) e o detalhe (19:29): o resumo formata com `Math.floor` e o payload grava com `Math.round`.
 **Arquivos:** `src/lib/cardioSessao.ts`, `src/lib/cardioSessao.test.ts`, `src/lib/cardioActivity.ts`, `src/lib/cardioActivity.test.ts`, `src/lib/cardioGpsStore.test.ts`, `src/services/cardioTracking.ts`, `src/stores/useCardioGpsStore.ts`
 **Da spec:**
@@ -1197,7 +1197,7 @@ Achados do teste E2E no Simulador iOS (2026-12-19). Plano curto, duas tarefas **
 - Pausa de auto-pausa por tempo não pode criar segmento novo no trajeto nem descartar pontos; só fecha o tempo em movimento.
 
 ### T29 — Acabamento visual e permissão de movimento no início
-**Onda:** 13 · **Visual:** não · **Depende de:** T06, T15, T17, T18, T24 · **Status:** pendente
+**Onda:** 13 · **Visual:** não · **Depende de:** T06, T15, T17, T18, T24 · **Status:** finalizado
 **O quê:** (1) A folha "Iniciar cárdio" aparece como card flutuante no meio da tela; na POC é uma folha presa ao rodapé, com cantos de cima arredondados (bottom sheet): criar um componente de folha inferior e usá-lo no `StartCardioSheet`. (2) Na aba Treino, o botão "Iniciar cárdio" está colado no subtítulo "N treinos salvos": dar respiro. (3) Os mapas mostram pontos de interesse coloridos do Apple Maps que poluem e saem borrados no card: desligar POIs, edifícios e tráfego. (4) `MapaAoVivo` nem sempre recentraliza depois de um salto: a posição muda dentro dos 2 s do intervalo e depois fica parada, e a câmera não anda; garantir uma última animação (trailing do throttle). (5) A permissão de "Movimento e preparo físico" só aparece no Resumo, depois de parar: pedir no início da gravação (corrida/caminhada), sem bloquear a gravação se negar.
 **Arquivos:** `src/components/ui/FolhaInferior.tsx`, `src/components/ui/index.ts`, `src/components/cardio/StartCardioSheet.tsx`, `app/(tabs)/treino.tsx`, `src/components/cardio/mapaEstilo.ts`, `src/components/cardio/MapaAoVivo.tsx`, `app/cardio/ativo.tsx`
 **Da spec:**
