@@ -17,6 +17,8 @@ type Props = {
 
 const INTERVALO_SEGUIR_MS = 2000;
 const ZOOM_PERTO = 17;
+/** Apple Maps (iOS) ignora `zoom` no animateCamera; ele usa a altitude da câmera, em metros. */
+const ALTITUDE_PERTO_M = 700;
 const BRANCO = '#FFFFFF';
 /** colors.info com alfa 0,15. */
 const PRECISAO_FILL = 'rgba(56,189,248,0.15)';
@@ -42,7 +44,10 @@ export default function MapaAoVivo({ posicao, segmentos, aguardando = false, alt
       const agora = Date.now();
       if (!forcar && agora - ultimaCamera.current < INTERVALO_SEGUIR_MS) return;
       ultimaCamera.current = agora;
-      ref.current?.animateCamera({ center: centro, zoom: ZOOM_PERTO }, { duration: 600 });
+      ref.current?.animateCamera(
+        { center: centro, zoom: ZOOM_PERTO, altitude: ALTITUDE_PERTO_M },
+        { duration: 600 },
+      );
     },
     [centro],
   );
