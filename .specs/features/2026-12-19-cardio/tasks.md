@@ -1274,7 +1274,7 @@ Achados do reteste no Simulador iOS (2026-12-19), depois da onda 13. Uma tarefa 
 | 15 | T31 |
 
 ### T31 — Feature flag do Cárdio (app_config + RPC + bloqueio no app)
-**Onda:** 15 · **Visual:** não · **Depende de:** T01–T30 · **Status:** pendente
+**Onda:** 15 · **Visual:** não · **Depende de:** T01–T30 · **Status:** finalizado
 **O quê:** Implementar o CA-30 da spec: colunas `cardio_liberado` e `cardio_liberado_ids` em `app_config` com os
 valores iniciais, RPC `cardio_liberado()`, regra pura testada, hook `useCardioLiberado`, botão "Iniciar cárdio" com selo
 "Em breve" quando não liberado, e guarda nas rotas de iniciar cárdio, sem bloquear gravação em andamento/recuperação.
