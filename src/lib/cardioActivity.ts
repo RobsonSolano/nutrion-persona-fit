@@ -242,6 +242,26 @@ export const MSG_CARDIO = {
   parciais: 'As parciais por km vieram inválidas. Tente salvar de novo.',
 } as const;
 
+/**
+ * Limite de sanidade (m/s) da velocidade média no GPS, igual para todas as
+ * modalidades. Espelha a RPC log_cardio_activity.
+ */
+export const MAX_VELOCIDADE_GPS_MPS = 50;
+
+function velocidadeAcimaDoTeto(distanciaM: number, elapsedS: number, tetoMps: number): boolean {
+  return elapsedS > 0 && distanciaM / elapsedS > tetoMps;
+}
+
+/** O teto por modalidade só vale no manual; o GPS já vem filtrado, aqui só o limite de sanidade. */
+export function validarPayloadGps(
+  p: Pick<PayloadCardioGps, 'distance_m' | 'elapsed_s'>,
+): string | null {
+  if (p.distance_m != null && velocidadeAcimaDoTeto(p.distance_m, p.elapsed_s, MAX_VELOCIDADE_GPS_MPS)) {
+    return MSG_CARDIO.velocidade;
+  }
+  return null;
+}
+
 /** Mesmas regras e limites da RPC. Devolve a mensagem ou null se estiver ok. */
 export function validarLancamentoManual(
   f: FormManual,
@@ -260,7 +280,7 @@ export function validarLancamentoManual(
     if (!mod.temDistancia && d > 0) return MSG_CARDIO.distancia;
     if (
       mod.tetoVelocidadeMps != null &&
-      d / f.elapsedS > mod.tetoVelocidadeMps
+      velocidadeAcimaDoTeto(d, f.elapsedS, mod.tetoVelocidadeMps)
     ) {
       return MSG_CARDIO.velocidade;
     }

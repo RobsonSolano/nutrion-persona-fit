@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   CARDIO_MODALIDADES,
+  MAX_VELOCIDADE_GPS_MPS,
   PESO_PADRAO_KG,
   estimarCalorias,
   modalidade,
@@ -14,6 +15,7 @@ import {
   parseHora,
   rotuloModalidade,
   validarLancamentoManual,
+  validarPayloadGps,
   type FormManual,
 } from './cardioActivity';
 
@@ -469,5 +471,41 @@ describe('MSG_CARDIO (GPS)', () => {
     expect(MSG_CARDIO.tempoMovimento).toBe('O tempo em movimento não combina com a duração total.');
     expect(MSG_CARDIO.rota).toBe('Não foi possível ler o trajeto gravado. Tente salvar de novo.');
     expect(MSG_CARDIO.parciais).toBe('As parciais por km vieram inválidas. Tente salvar de novo.');
+  });
+});
+
+describe('velocidade média: GPS só tem limite de sanidade', () => {
+  const baseGps = {
+    clientId: '11111111-2222-4333-8444-555555555555',
+    inicio: new Date(2026, 11, 20, 7, 0),
+    movingS: 1000,
+    maxVelocidadeMps: null,
+    calorias: null,
+    rota: null,
+    splits: [],
+    qualidade: null,
+    notas: '',
+    devicePlatform: 'android' as const,
+    appVersion: '1.6.0',
+  };
+
+  it('caminhada GPS acima do teto da modalidade e abaixo do limite de sanidade é válida', () => {
+    // 4,35 m/s (ritmo 3'50"/km): acima do teto manual de 4 m/s.
+    const p = montarPayloadGps({ ...baseGps, tipo: 'caminhada', elapsedS: 1000, distanciaM: 4350 });
+    expect(validarPayloadGps(p)).toBeNull();
+  });
+
+  it('GPS acima do limite de sanidade é recusado', () => {
+    const d = (MAX_VELOCIDADE_GPS_MPS + 1) * 1000;
+    const p = montarPayloadGps({ ...baseGps, tipo: 'corrida', elapsedS: 1000, distanciaM: d });
+    expect(validarPayloadGps(p)).toBe(MSG_CARDIO.velocidade);
+  });
+
+  it('manual acima do teto da modalidade continua recusado', () => {
+    const msg = validarLancamentoManual(
+      form({ tipo: 'caminhada', elapsedS: 1000, distanciaM: 4350 }),
+      agora,
+    );
+    expect(msg).toBe(MSG_CARDIO.velocidade);
   });
 });
