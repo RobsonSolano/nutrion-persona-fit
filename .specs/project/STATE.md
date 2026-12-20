@@ -1674,6 +1674,17 @@ expo-task-manager, react-native-maps, expo-sqlite, react-native-view-shot, expo-
   (RPC recusava); agora GPS só tem limite de sanidade de 50 m/s (migration 20261220130000).
 - Vídeo da declaração de FGS da Play: `~/Desktop/persona-cardio-play.mp4` (emulador Pixel 8, APK preview build 9).
 
+### Envio às lojas (2026-12-20)
+- **Play:** 1.6.0 (versionCode 11) enviada em produção, rollout 100%, junto com Data safety (+ localização precisa;
+  condicionamento físico já estava), declaração Health apps (Activity and fitness + Nutrition; texto do
+  ACTIVITY_RECOGNITION = pedômetro do cárdio) e declaração de FGS (location, vídeo do YouTube). Managed publishing
+  desligado: **publica sozinha ao aprovar**. Backup do Data safety: `~/Desktop/data_safety_export.csv`.
+- **Apple:** 1.6.0 (build 7) enviada à revisão; Privacidade do app publicada com Localização precisa (funcionalidade,
+  vinculada, sem rastreamento); notas para o revisor reescritas (inclui o "Em breve" da liberação gradual).
+  Lançamento **manual**: depois de aprovada, o dev clica em lançar.
+- **Depois das duas no ar** (conferir a 1.6.0 na página das duas lojas): `app_config.recommended_version = '1.6.0'`.
+- Pendente (não urgente): classificação etária da Apple (localização e encontros), obrigatória a partir de 15/01/2027.
+
 ### Próxima melhoria (OTA na 1.6.0, só JS)
 - O Cárdio GPS não pede `POST_NOTIFICATIONS`; no Android 13+ quem negou push não vê a notificação fixa "Caminhada em
   andamento" (a gravação funciona). Pedir a permissão ao iniciar o GPS, sem bloquear se negar.
