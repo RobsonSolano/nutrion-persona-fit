@@ -1293,3 +1293,28 @@ ninguém; gravação em andamento sempre pode continuar) passam; tsc e eslint li
 pelo agente.
 **Notas:** A RPC devolve `boolean` e nunca a lista. `grant execute` para `authenticated`. No app, enquanto carrega, não
 renderizar o botão. testIDs: `cardio-iniciar` (existente) e `cardio-em-breve`.
+
+## Correção: GPS impossível de salvar (onda 16)
+
+| Onda | Tarefas |
+|---|---|
+| 16 | T32 |
+
+### T32 — Atividade GPS nunca fica impossível de salvar por velocidade média
+**Onda:** 16 · **Visual:** não · **Depende de:** T01–T31 · **Status:** pendente
+**O quê:** Achado no teste E2E de 2026-12-20: uma caminhada GPS com salto de pontos no começo deu ritmo de 3'50"/km
+(~4,35 m/s), acima do teto de 4 m/s da caminhada. Ao tocar em "Salvar como treino", a validação recusou ("Confira os
+números — Essa distância não combina com o tempo informado", `src/lib/cardioActivity.ts` ~linha 236), e como o Resumo
+do GPS não permite editar números, a única saída era descartar: **perda de dados**. Correção: o teto de velocidade por
+modalidade vale só para o lançamento **manual**. Para `source = 'gps'` (pontos já filtrados no aparelho), aceitar o que
+veio, mantendo apenas um limite de sanidade alto e igual para todas as modalidades (ex.: 50 m/s, contra lixo/erro de
+relógio). Aplicar nos dois lados: a validação/montagem do payload no app (`src/lib/cardioActivity.ts` e o que mais usar o
+teto no caminho do GPS) e a RPC `log_cardio_activity` no banco (nova migration com `create or replace function`, timestamp
+maior que 20261220120000), que hoje também confere distance_m/elapsed_s pelo teto da modalidade.
+**Arquivos:** `src/lib/cardioActivity.ts`, `src/lib/cardioActivity.test.ts`, `supabase/migrations/<novo>_cardio_gps_sem_teto.sql`
+(novo); outros só se o caminho do GPS usar o teto em outro lugar (diga no relatório).
+**Ler antes:** a RPC atual na migration mais recente que a redefine (`grep -l "function public.log_cardio_activity"
+supabase/migrations/*.sql`), para copiar a função inteira e mudar só a checagem de velocidade.
+**Pronto quando:** testes: GPS com velocidade acima do teto da modalidade e abaixo do limite de sanidade → payload válido;
+GPS acima do limite de sanidade → recusado; manual acima do teto da modalidade → continua recusado (comportamento atual
+preservado). tsc e eslint limpos. Migration idempotente, NÃO aplicada pelo agente.
