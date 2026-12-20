@@ -4,6 +4,7 @@
 - **Escopo deste plano:** Fase 1 — Cárdio manual (CA-01 a CA-05). Fases 2 (GPS) e 3 (compartilhar e cadência) ficam para outro plano.
 - **Fase 2 (GPS, CA-10 a CA-16):** planejada na seção "Fase 2 — GPS" no fim deste arquivo (T10 a T20, ondas 5 a 9).
 - **Fase 3 (compartilhar e cadência, CA-20 e CA-21):** planejada na seção "Fase 3 — Compartilhar e cadência" no fim deste arquivo (T21 a T27, ondas 10 a 12).
+- **Correções do teste E2E (onda 13):** planejadas na seção "Correções do teste E2E (onda 13)" no fim deste arquivo (T28 e T29, onda 13).
 - **Data:** 2026-12-19
 - **Branch:** `feature/cardio`
 - **Pesquisa técnica:** `.specs/research/cardio-gps.md` (seções 1, 4.6, 6.2, 6.3 e 9 "Fase 1")
@@ -1155,3 +1156,72 @@ Cobertura: CA-20 → T21 (dependências e foto), T22 (corte de 200 m, números, 
 - O `limpar()` do store do GPS depois de salvar zera a fase para `ocioso`, e a T24 zera a cadência junto. Por isso o cálculo usa o estado lido antes de salvar, e o `salvar()` aguarda a promessa já criada em vez de recalcular.
 - **Aproximação aceita no iOS:** `passosEntre(iniciadoEm, finalizadoEm)` conta também os passos dados durante as pausas, e a média divide pelo `movingS`. Quem anda pausado tem a cadência média um pouco inflada. A sessão (`SessaoGps`) não guarda a lista de intervalos em movimento, só o acumulado, então somar `getStepCountAsync` por intervalo exigiria mudar o modelo da sessão e o rascunho, fora do escopo. `cadenciaParaSalvar`/`cadenciaMediaSpm` já descartam médias fora de 1..300. No Android não acontece: a T24 só soma passos com `sessao.pausa === null`. Registre isso num comentário curto no `resumo.tsx`.
 - `CardioDetailView`/`CardioDetalheScreen` ficam só nesta tarefa nesta onda; a T26 cria a tela `/cardio/compartilhar` (como `router.push` usa `as Href`, compila mesmo antes da rota existir).
+
+---
+
+## Correções do teste E2E (onda 13)
+
+Achados do teste E2E no Simulador iOS (2026-12-19). Plano curto, duas tarefas **paralelas e sem arquivo em comum**.
+
+## Ondas da correção
+
+| Onda | Tarefas |
+|---|---|
+| 13 | T28 — Motor: auto-pausa por tempo sem leitura, "estou vivo" periódico e arredondamento único do tempo em movimento · T29 — Acabamento visual (folha embaixo, respiro no botão, mapas limpos, recentralizar) e permissão de movimento no início |
+
+**Fora do escopo:** o plural "refeiçãoões" na Visão do aluno do professor não é do cárdio.
+
+### T28 — Motor: auto-pausa, "estou vivo" e arredondamento do tempo em movimento
+**Onda:** 13 · **Visual:** não · **Depende de:** T13, T16, T20, T27 · **Status:** pendente
+**O quê:** Três correções do motor de gravação. (1) A auto-pausa nunca dispara com a pessoa parada: `aplicarAutoPausa` exige ≥ 2 leituras numa janela de 10 s durante 8 s, mas `iniciarRastreio` usa `distanceInterval: 5` e o sistema para de mandar leituras quando a pessoa para (e GPS sumido por 15 min também não pausa). Detectar parada também por tempo sem ponto aceito. (2) A recuperação perde o tempo: `ultimoVivoEm` só avança em `processarLote` e `congelarParaRecuperacao` fecha o tempo em movimento nesse instante (gravou ~32 s, recuperou "0,01 km · 00:01"). Criar um "estou vivo" periódico. (3) O tempo em movimento difere 1 s entre o Resumo (19:28) e o detalhe (19:29): o resumo formata com `Math.floor` e o payload grava com `Math.round`.
+**Arquivos:** `src/lib/cardioSessao.ts`, `src/lib/cardioSessao.test.ts`, `src/lib/cardioActivity.ts`, `src/lib/cardioActivity.test.ts`, `src/lib/cardioGpsStore.test.ts`, `src/services/cardioTracking.ts`, `src/stores/useCardioGpsStore.ts`
+**Da spec:**
+- CA-14: "auto-pausa (quando ligada) após ~8 s parado."
+- CA-12: "Continua gravando com a tela bloqueada e o app em segundo plano"; recuperação do rascunho ao reabrir com o tempo até a última vez em que o app estava vivo.
+- CA-15/CA-05: o detalhe mostra os mesmos números do resumo (tempo em movimento igual nas duas telas).
+**Ler antes:**
+- `src/lib/cardioSessao.ts` inteiro: `aplicarAutoPausa` (janela de 10 s, 8 s parado, mínimo de 2 leituras), `processarLote` (único lugar onde `ultimoVivoEm` avança), `acumularMovimento`, `congelarParaRecuperacao` (linha ~250), `metricasAoVivo` e `SessaoGps` (`ultimoVivoEm`, `pausa`, `autoPausa`) e o `src/lib/cardioSessao.test.ts` (como a sessão é montada).
+- `src/stores/useCardioGpsStore.ts`: `iniciar`, `processarLoteInterno`, `hidratarInterno` (linha ~196), `salvarEstado` (persistência do rascunho), `pausar`/`retomar`/`parar` e o estado `fase`. `src/lib/cardioGpsStore.test.ts` mostra como o store é testado.
+- `src/services/cardioTracking.ts` (`iniciarRastreio`, `distanceInterval: 5`, `timeInterval: 2000`).
+- `src/lib/cardioActivity.ts` linhas ~370-395 (`montarPayloadGps`: `Math.round` em `elapsed`, `moving`) e `app/cardio/resumo.tsx` linhas ~256-257 e `src/components/cardio/CardioDetailView.tsx` linhas ~121-122 (ambos usam `formatTempo` de `src/lib/cardioFormat.ts`, que faz `Math.floor`). **Só leitura**: essas duas telas e `cardioFormat.ts` não entram nesta tarefa.
+**Pronto quando:**
+- Função pura nova em `cardioSessao.ts` (ex.: `avaliarParadaPorTempo(sessao, agora)`) que, com auto-pausa ligada e gravando, pausa a sessão quando não há ponto aceito há ≥ 8 s (mesmo `evento` de auto-pausa de hoje) e que não conflita com `aplicarAutoPausa`. Quando chega leitura nova em movimento, a retomada automática continua como hoje. Testes vitest em `cardioSessao.test.ts`: parado sem leituras por 8 s → pausa; 7 s → não pausa; auto-pausa desligada → nunca; pausa manual → não mexe; GPS sumido por 15 min → pausa e o tempo em movimento não corre depois dos 8 s.
+- `useCardioGpsStore.ts`: um relógio (ex.: `setInterval` de 1 s só enquanto `fase === 'gravando'`, limpo ao pausar/parar/recuperar) avalia a parada por tempo e, a cada 5 s, o "estou vivo": atualiza `ultimoVivoEm` e persiste no rascunho (`salvarEstado`), independente de pontos. Função pura correspondente em `cardioSessao.ts` (ex.: `marcarVivo(sessao, agora)`, nunca recua `ultimoVivoEm`) com teste: depois de 32 s sem lote, `congelarParaRecuperacao` fecha o tempo em ~32 s, não em ~1 s. Teste no `cardioGpsStore.test.ts` se o store permitir (timers falsos do vitest).
+- Decisão do `distanceInterval` documentada em comentário curto em `cardioTracking.ts` (manter 5 m com o relógio por tempo, ou `distanceInterval: 0` com `timeInterval`, avaliando o custo de bateria). O relógio por tempo é a correção principal e vale com qualquer das duas escolhas.
+- Arredondamento único: `montarPayloadGps` passa a gravar `elapsed_s` e `moving_s` com `Math.floor` (mesma regra do `formatTempo`), de modo que Resumo e detalhe mostrem o mesmo tempo. Teste novo em `cardioActivity.test.ts` (ex.: `movingS = 1168.7` → `moving_s = 1168`) e testes antigos ajustados só onde dependiam do `round`. Manter `moving <= elapsed` e o mínimo de 1 s.
+- `npx tsc --noEmit` limpo.
+**Verificar:** `npx vitest run src/lib/cardioSessao.test.ts src/lib/cardioActivity.test.ts src/lib/cardioGpsStore.test.ts`, `npx vitest run` verde, `npx tsc --noEmit`, `npx eslint src/lib/cardioSessao.ts src/lib/cardioSessao.test.ts src/lib/cardioActivity.ts src/lib/cardioActivity.test.ts src/lib/cardioGpsStore.test.ts src/services/cardioTracking.ts src/stores/useCardioGpsStore.ts`. Roteiro para o chat principal no Simulador iOS: gravar com "Auto-pausa" ligada, trocar a localização para um ponto fixo → em ~8-10 s aparece "AUTO-PAUSA" e o tempo em movimento para; gravar ~30 s, matar o app e reabrir → o modal de recuperação mostra ~30 s, não 00:01; salvar e comparar o "em movimento" do Resumo com o do detalhe (iguais).
+**Notas:**
+- Não mexa em `app/cardio/ativo.tsx` nem em `app/cardio/resumo.tsx` (a T29 tem o `ativo.tsx`); o relógio vive no store, para a tela não precisar mudar.
+- O "estou vivo" persiste no SQLite a cada 5 s: mantenha a escrita barata (só o campo/linha do estado da sessão) e só enquanto grava.
+- Pausa de auto-pausa por tempo não pode criar segmento novo no trajeto nem descartar pontos; só fecha o tempo em movimento.
+
+### T29 — Acabamento visual e permissão de movimento no início
+**Onda:** 13 · **Visual:** não · **Depende de:** T06, T15, T17, T18, T24 · **Status:** pendente
+**O quê:** (1) A folha "Iniciar cárdio" aparece como card flutuante no meio da tela; na POC é uma folha presa ao rodapé, com cantos de cima arredondados (bottom sheet): criar um componente de folha inferior e usá-lo no `StartCardioSheet`. (2) Na aba Treino, o botão "Iniciar cárdio" está colado no subtítulo "N treinos salvos": dar respiro. (3) Os mapas mostram pontos de interesse coloridos do Apple Maps que poluem e saem borrados no card: desligar POIs, edifícios e tráfego. (4) `MapaAoVivo` nem sempre recentraliza depois de um salto: a posição muda dentro dos 2 s do intervalo e depois fica parada, e a câmera não anda; garantir uma última animação (trailing do throttle). (5) A permissão de "Movimento e preparo físico" só aparece no Resumo, depois de parar: pedir no início da gravação (corrida/caminhada), sem bloquear a gravação se negar.
+**Arquivos:** `src/components/ui/FolhaInferior.tsx`, `src/components/ui/index.ts`, `src/components/cardio/StartCardioSheet.tsx`, `app/(tabs)/treino.tsx`, `src/components/cardio/mapaEstilo.ts`, `src/components/cardio/MapaAoVivo.tsx`, `app/cardio/ativo.tsx`
+**Da spec:**
+- CA-01: folha "Iniciar cárdio" com modalidade e modo (POC: folha de rodapé).
+- CA-13: "Mapa com a posição e a linha percorrida, seguindo a pessoa."
+- CA-21: "Pedômetro: passos/min ao vivo em corrida e caminhada." "Negou ou sem sensor → a métrica some, o resto funciona."
+- POC (`assets/cardio-poc-celular.html`, tela "Iniciar cárdio"): folha ancorada embaixo, cantos de cima arredondados; aba Treino com o botão "Iniciar cárdio" separado do subtítulo.
+**Ler antes:**
+- `src/components/ui/ModalCentral.tsx` (`Modal` transparente, fundo escuro que fecha ao toque, cabeçalho com título, subtítulo e botão X, props `visible`, `onClose`, `title`, `subtitle`, `testID`, `closeTestID`) e `src/components/ui/index.ts` (exportações). **Não altere `ModalCentral`**: outras telas o usam. Crie `FolhaInferior.tsx` com as mesmas props, `justifyContent: 'flex-end'`, cantos de cima `rounded-t-3xl`, padding inferior com `useSafeAreaInsets().bottom` e a barrinha de arraste da POC.
+- `src/components/cardio/StartCardioSheet.tsx` (usa `ModalCentral`; manter todos os `testID`: `cardio-folha`, `cardio-folha-fechar`, `cardio-modalidade-*` e os botões de modo, e os textos).
+- `app/(tabs)/treino.tsx` linhas ~255-275 (bloco `px-5 pb-1 gap-2` com `CardioEmAndamentoCard`, `CardioPendentesLinha` e o botão `testID="iniciar-cardio"`) e o cabeçalho acima dele, onde está o subtítulo "N treinos salvos" (use a margem/espaçamento dos outros blocos da tela).
+- `src/components/cardio/mapaEstilo.ts` (`propsMapaEscuro`, usado por `MapaAoVivo`, `MapaRota` e `compartilhar/MapaSnapshot.tsx`; os dois últimos **não** entram na lista de arquivos porque herdam do estilo comum) e `src/components/cardio/MapaAoVivo.tsx` (`irPara`, `INTERVALO_SEGUIR_MS = 2000`, `ultimaCamera`, efeito `if (seguindo) irPara(false)`).
+- `app/cardio/ativo.tsx` linhas ~130-175 (`iniciar`, chamada `useCardioGpsStore.getState().iniciar({ tipo: tipoParam, autoPausa, userId })`) e `src/stores/useCadenciaStore.ts` linhas ~110-135 (a permissão do pedômetro é pedida lá com `statusPermissaoPedometro`/`pedirPermissaoPedometro`; hoje só é acionada no resumo) e `src/services/cardioPedometro.ts`. **Só leitura**: o `useCadenciaStore` e o serviço do pedômetro não entram nesta tarefa; chame o que já existe a partir de `ativo.tsx`.
+- Tipos do `react-native-maps` instalado (1.20.1) em `node_modules/react-native-maps/lib/MapView.d.ts` para confirmar `showsPointsOfInterest`, `showsBuildings`, `showsTraffic` e se `pointOfInterestFilter` existe.
+**Pronto quando:**
+- `src/components/ui/FolhaInferior.tsx` novo, exportado em `index.ts`, e `StartCardioSheet` o usa no lugar de `ModalCentral`, com os mesmos `testID` e textos; a folha abre ancorada embaixo, com cantos de cima arredondados, respeitando a safe area, com o X e o toque no fundo fechando. `ModalCentral` intacto.
+- `treino.tsx`: margem entre o subtítulo "N treinos salvos" e o botão "Iniciar cárdio" coerente com o resto da tela (sem mexer no restante do layout).
+- `mapaEstilo.ts`: `propsMapaEscuro` ganha `showsPointsOfInterest: false`, `showsBuildings: false`, `showsTraffic: false` e, no iOS, `pointOfInterestFilter` vazio/excluindo tudo se existir na 1.20.1 (se não existir, registrar em Notas). Vale para `MapaAoVivo`, `MapaRota` e o snapshot do card Mapa sem tocar neles.
+- `MapaAoVivo.tsx`: ao parar de mudar a posição, a câmera faz uma última animação para a posição atual (trailing do throttle: agendar `setTimeout` com o tempo que falta para fechar os 2 s, cancelar e reagendar quando a posição mudar de novo, limpar ao desmontar ou ao deixar de seguir). Fora do modo seguir (a pessoa arrastou o mapa), nada anima.
+- `ativo.tsx`: ao tocar "Iniciar"/"Começar assim mesmo" em corrida ou caminhada (`modalidade(tipo).temCadencia`), pedir a permissão de "Movimento e preparo físico" no INÍCIO da gravação, sem `await` bloqueante da gravação e sem erro visível se negar (a cadência simplesmente some). Bike não pede. Se a permissão já foi concedida ou negada antes, não reabre diálogo.
+- `npx tsc --noEmit` limpo.
+**Verificar:** `npx tsc --noEmit`, `npx eslint src/components/ui/FolhaInferior.tsx src/components/ui/index.ts src/components/cardio/StartCardioSheet.tsx "app/(tabs)/treino.tsx" src/components/cardio/mapaEstilo.ts src/components/cardio/MapaAoVivo.tsx app/cardio/ativo.tsx`, `npx vitest run` verde. Roteiro para o chat principal no Simulador iOS (Maestro, dev client novo), comparando com `assets/cardio-poc-celular.html`: aba Treino → o botão "Iniciar cárdio" tem respiro do subtítulo → tocar abre a folha presa ao rodapé, com cantos de cima arredondados → escolher Corrida → "Iniciar com GPS" → ao tocar "Iniciar" aparece o pedido de "Movimento e preparo físico" (e não só no Resumo) → mapa ao vivo sem pontos coloridos, edifícios nem tráfego → mudar a localização com um salto (Features → Location) e esperar: a câmera acaba centrada na posição atual → card "Mapa" do compartilhar sem POIs borrados.
+**Notas:**
+- **No Simulador não há pedômetro:** o diálogo de "Movimento e preparo físico" pode não aparecer lá. Isso é esperado; a verificação real do diálogo é em aparelho.
+- Pedir a permissão no início não pode atrasar nem impedir a gravação; se negar, o resto funciona (CA-21).
+- `MapaRota.tsx` e `compartilhar/MapaSnapshot.tsx` ficam de fora de propósito: herdam as props novas de `propsMapaEscuro`.
+- Os arquivos desta tarefa não aparecem na T28 (`ativo.tsx` é só da T29; `useCardioGpsStore.ts` e `cardioTracking.ts` são só da T28).
