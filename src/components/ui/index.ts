@@ -12,4 +12,4 @@ export { default as SegmentedControl } from './SegmentedControl';
 export { default as Sparkline } from './Sparkline';
 export { default as StatRing } from './StatRing';
 export { default as CountBadge } from './CountBadge';
-export { default as ModalCentral } from './ModalCentral';
+export { default as FolhaInferior } from './FolhaInferior';

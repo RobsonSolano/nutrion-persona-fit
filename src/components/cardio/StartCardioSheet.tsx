@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { MapPin, PencilLine } from "lucide-react-native";
 import * as Haptics from "expo-haptics";
-import { ModalCentral } from "@/components/ui";
+import { FolhaInferior } from "@/components/ui";
 import { colors } from "@/lib/theme";
 import {
   CARDIO_MODALIDADES,
@@ -39,7 +39,7 @@ export default function StartCardioSheet({
   const manualTexto = `Tempo, distância${mod.temRpm ? ", RPM" : ""} e calorias do painel do aparelho ou do relógio`;
 
   return (
-    <ModalCentral
+    <FolhaInferior
       visible={visible}
       onClose={onClose}
       title="Iniciar cárdio"
@@ -110,7 +110,7 @@ export default function StartCardioSheet({
           }}
         />
       </ScrollView>
-    </ModalCentral>
+    </FolhaInferior>
   );
 }
 

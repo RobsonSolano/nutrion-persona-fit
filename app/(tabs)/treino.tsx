@@ -259,7 +259,7 @@ export default function TreinoScreen() {
       </View>
 
       {/* Bloco próprio (fora do FlatList): vale também nos estados vazios. */}
-      <View className="px-5 pb-1 gap-2">
+      <View className="px-5 pt-3 pb-1 gap-2">
         <CardioEmAndamentoCard onOpen={abrirCardioAtivo} />
         <CardioPendentesLinha />
         <Pressable
