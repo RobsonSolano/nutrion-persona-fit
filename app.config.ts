@@ -36,6 +36,33 @@ const plugins: ExpoConfig['plugins'] = [
   './plugins/withIosPodfileFixes',
   // Push no iOS: entitlement aps-environment de produção (a chave APNs fica na EAS).
   ['expo-notifications', { mode: 'production' }],
+  // Cárdio com GPS: só pedimos "durante o uso" (nunca "sempre"). A gravação com a
+  // tela bloqueada vem do foreground service (Android, tipo location) e do
+  // UIBackgroundModes: location (iOS). As strings de "always" existem só porque a
+  // Apple pode cobrá-las na validação do binário (ITMS-90683); o app nunca pede essa permissão.
+  [
+    'expo-location',
+    {
+      locationWhenInUsePermission:
+        'O Persona Fit usa sua localização para desenhar o trajeto e medir distância e ritmo das suas corridas, caminhadas e pedaladas enquanto você registra a atividade.',
+      locationAlwaysAndWhenInUsePermission:
+        'O Persona Fit usa sua localização apenas durante uma atividade que você iniciou, inclusive com a tela bloqueada, para registrar o trajeto.',
+      locationAlwaysPermission:
+        'O Persona Fit usa sua localização apenas durante uma atividade que você iniciou.',
+      isIosBackgroundLocationEnabled: true,
+      isAndroidBackgroundLocationEnabled: false,
+      isAndroidForegroundServiceEnabled: true,
+    },
+  ],
+  // Cadência (passos por minuto) da Fase 3 do cárdio. Negar a permissão de movimento
+  // não impede o cárdio: só esconde a cadência.
+  [
+    'expo-sensors',
+    {
+      motionPermission:
+        'O Persona Fit usa o sensor de movimento do aparelho para contar seus passos e mostrar a cadência (passos por minuto) das suas corridas e caminhadas.',
+    },
+  ],
   // Sentry plugin desabilitado temporariamente — upload de source maps
   // estava falhando no build EAS (sentry-cli exit 1). SDK do Sentry no JS
   // (src/lib/sentry.ts) continua funcionando e capturando exceptions; só
@@ -60,7 +87,11 @@ const config: ExpoConfig = {
   name: 'Persona Fit',
   slug: 'nutrion',
   scheme: 'nutrion',
-  version: '1.5.0',
+  // 1.6.0: módulos nativos novos (expo-location, expo-task-manager, react-native-maps,
+  // expo-sqlite) = runtime novo. Fase 3 do cárdio: react-native-view-shot,
+  // expo-sharing e expo-sensors. view-shot e sharing não têm plugin; o expo-sensors
+  // está configurado em `plugins`. O binário 1.5.0 não recebe este JS por OTA.
+  version: '1.6.0',
   // Destravado por recomendação do Play Console (telas grandes): app travado
   // em portrait é tratado como não-adaptativo em tablet e foldable. Nada no
   // app declara `resizeableActivity=false` — a trava de orientação era a
@@ -84,6 +115,16 @@ const config: ExpoConfig = {
     },
     edgeToEdgeEnabled: true,
     predictiveBackGestureEnabled: false,
+    // Defesa: nenhuma lib pode trazer a localização em segundo plano por tabela.
+    blockedPermissions: ['android.permission.ACCESS_BACKGROUND_LOCATION'],
+    // "Atividade física" (pedômetro/cadência): pedida em tempo de execução só ao
+    // iniciar corrida ou caminhada com GPS.
+    permissions: ['android.permission.ACTIVITY_RECOGNITION'],
+    // Chave do Google Maps (só Android; o iOS usa Apple Maps). Vem da variável do EAS,
+    // restrita por pacote e SHA-1. Sem a variável o build passa e o mapa fica em branco.
+    ...(process.env.GOOGLE_MAPS_ANDROID_KEY
+      ? { config: { googleMaps: { apiKey: process.env.GOOGLE_MAPS_ANDROID_KEY } } }
+      : {}),
   },
   ios: {
     bundleIdentifier: 'br.com.personafit',

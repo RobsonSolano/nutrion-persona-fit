@@ -1,5 +1,6 @@
 import '../global.css';
 import 'react-native-url-polyfill/auto';
+import '@/tasks/cardioLocationTask';
 
 import { LogBox } from 'react-native';
 import { Stack } from 'expo-router';
@@ -113,6 +114,9 @@ function RootLayout() {
                 <Stack.Screen name="log" options={MODAL_OPTIONS} />
                 <Stack.Screen name="sanity-check" options={MODAL_OPTIONS} />
                 <Stack.Screen name="rotina/nova" options={MODAL_OPTIONS} />
+                <Stack.Screen name="cardio/manual" options={MODAL_OPTIONS} />
+                <Stack.Screen name="cardio/ativo" options={{ gestureEnabled: false }} />
+                <Stack.Screen name="cardio/resumo" options={{ gestureEnabled: false }} />
               </Stack>
             </Providers>
           </GlobalAlertProvider>

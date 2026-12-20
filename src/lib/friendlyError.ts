@@ -7,6 +7,8 @@
 // "502 · 400: Failed to validate JSON" do Groq aparecer na tela de refeição
 // em 2026-11-09.
 
+import { MSG_CARDIO } from '@/lib/cardioActivity';
+
 export const INSTABILIDADE =
   'Tivemos uma instabilidade neste recurso. Por favor, tente novamente mais tarde.';
 
@@ -15,6 +17,19 @@ export const INSTABILIDADE =
 const TECHNICAL_MARKERS =
   /\bjson\b|failed_generation|failed to validate|violates|constraint|row-level security|undefined|cannot read|is not a function|non-2xx|stack trace|exception/i;
 
+/** Marcadores de falha de rede (fetch do React Native e do navegador). */
+export const MARCADORES_REDE = ['network request failed', 'fetch failed', 'failed to fetch'];
+
+/** PostgrestError do supabase-js é objeto simples { message, ... }, não Error. */
+export function mensagemDoErro(err: unknown): string {
+  if (err instanceof Error) return err.message;
+  if (typeof err === 'object' && err !== null) {
+    const { message } = err as { message?: unknown };
+    if (typeof message === 'string') return message;
+  }
+  return String(err);
+}
+
 /**
  * Traduz mensagem técnica de erro em algo amigável pra mostrar pro user.
  * Erros 4xx/5xx genéricos viram "Tivemos uma instabilidade...". Erros
@@ -22,7 +37,7 @@ const TECHNICAL_MARKERS =
  * mensagem específica.
  */
 export function parseError(err: unknown): { title: string; message: string } {
-  const raw = err instanceof Error ? err.message : String(err);
+  const raw = mensagemDoErro(err);
   const lower = raw.toLowerCase();
 
   // Casos conhecidos com mensagem própria.
@@ -82,6 +97,23 @@ export function parseError(err: unknown): { title: string; message: string } {
       message: 'Informe seu CREF (Educação Física) ou CRN (Nutrição).',
     };
   }
+  // Códigos da RPC log_cardio_activity (mantenha a grafia da migration).
+  const cardio: [string, string][] = [
+    ['cardio_tipo_invalido', MSG_CARDIO.tipo],
+    ['cardio_origem_invalida', MSG_CARDIO.origem],
+    ['cardio_duracao_invalida', MSG_CARDIO.duracaoServidor],
+    ['cardio_distancia_invalida', MSG_CARDIO.distancia],
+    ['cardio_velocidade_impossivel', MSG_CARDIO.velocidade],
+    ['cardio_rpm_invalido', MSG_CARDIO.rpm],
+    ['cardio_calorias_invalidas', MSG_CARDIO.calorias],
+    ['cardio_data_futura', MSG_CARDIO.futuro],
+    ['cardio_tempo_movimento_invalido', MSG_CARDIO.tempoMovimento],
+    ['cardio_rota_invalida', MSG_CARDIO.rota],
+    ['cardio_parciais_invalidas', MSG_CARDIO.parciais],
+  ];
+  for (const [codigo, message] of cardio) {
+    if (lower.includes(codigo)) return { title: 'Confira os números', message };
+  }
   if (lower.includes('rate_limit') || lower.match(/^429\b/)) {
     // Extrai segundos do detail (ex: "Aguarda ~45s e tenta de novo")
     const secondsMatch = raw.match(/~?(\d+)\s*s\b/);
@@ -130,11 +162,7 @@ export function parseError(err: unknown): { title: string; message: string } {
       message: 'Usuário e/ou senha incorreto.',
     };
   }
-  if (
-    lower.includes('network request failed') ||
-    lower.includes('fetch failed') ||
-    lower.includes('failed to fetch')
-  ) {
+  if (MARCADORES_REDE.some((m) => lower.includes(m))) {
     return {
       title: 'Sem conexão',
       message:

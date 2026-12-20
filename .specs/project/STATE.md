@@ -1646,3 +1646,31 @@ premium/elite 2/dia (`dailyAiQuota().workout`), feature `workout_generate`, cont
 ### Lições
 - No iOS os modais viram um elemento só de acessibilidade: no Maestro, tocar por coordenada.
 - Prettier sem config no repo troca aspas para duplas: rodar com `--single-quote` (ou não rodar).
+
+## Cárdio: manual, GPS e compartilhar (2026-12-19)
+
+Spec `2026-12-19-cardio` (fases 1 a 3 de `.specs/research/cardio-gps.md`), branch `feature/cardio`, implementada com a
+Maestro em 12 ondas / 27 tarefas (~7 M tokens no total, ~100 agentes). Grátis para todos; comum e aluno gravam; professor
+lê (rota e números). Auto-pausa desligada por padrão. Versão **1.6.0** (módulos nativos novos: expo-location,
+expo-task-manager, react-native-maps, expo-sqlite, react-native-view-shot, expo-sharing, expo-sensors) → **não sai por OTA**.
+
+### Ordem de deploy
+1. Migrations do cárdio em ordem: `20261219120000_cardio_activities`, `20261219130000_cardio_gps`,
+   `20261219140000_cardio_cadencia` (`supabase db push`, depois de um `--dry-run` mostrando só elas).
+2. Build de loja 1.6.0 (iOS e Android). OTA para 1.5.0 não recebe nada disto.
+
+### Pendências manuais do dev
+- `GOOGLE_MAPS_ANDROID_KEY` no EAS (chave restrita por pacote e SHA-1); sem ela o mapa do Android fica em branco e o
+  snapshot do card sai cinza.
+- Play Console: declaração de foreground service de localização (com vídeo) e Data Safety (localização, atividade física).
+- App Store: rótulo de privacidade (localização, movimento).
+- Política de privacidade citando localização, rota e passos.
+- Teste em aparelho físico: cadência real (o Simulador não tem pedômetro), tela bloqueada, Android que mata o app.
+
+### Lições
+- Maestro neste app: o tester é Playwright e o app não roda na web → marcar tudo `visual=false` e dizer no contexto que o
+  implementador termina "finalizado"; o teste de tela é do chat principal (Simulador + Maestro). A T05 ficou "bloqueada"
+  à toa antes dessa instrução.
+- `commitar-onda.py` às vezes deixa de fora os `arquivos_fora_das_tarefas` (refactors do /simplify): conferir
+  `git status` e commitar à mão.
+- `ios/` e `android/` são ignorados pelo git: dá para rodar prebuild + xcodebuild em paralelo com uma onda.

@@ -19,6 +19,7 @@ export type DataExport = {
   student_requests: unknown[];
   coach_notes: unknown[];
   student_plan_revisions: unknown[];
+  cardio_activities: unknown[];
 };
 
 /**
@@ -49,6 +50,7 @@ export async function exportMyData(): Promise<DataExport> {
     requestsRes,
     notesRes,
     revisionsRes,
+    cardioRes,
   ] = await Promise.all([
     supabase.from('profiles').select('*').eq('id', user.id).maybeSingle(),
     supabase.from('coaches').select('*').eq('id', user.id).maybeSingle(),
@@ -69,6 +71,7 @@ export async function exportMyData(): Promise<DataExport> {
       .from('student_plan_revisions')
       .select('*')
       .or(`student_id.eq.${user.id},coach_id.eq.${user.id}`),
+    supabase.from('cardio_activities').select('*').eq('user_id', user.id),
   ]);
 
   // Erros são logados mas não bloqueiam o export — preferimos um arquivo
@@ -87,6 +90,7 @@ export async function exportMyData(): Promise<DataExport> {
     requestsRes,
     notesRes,
     revisionsRes,
+    cardioRes,
   ]) {
     if (r.error) {
       console.warn('[exportMyData] partial error:', r.error.message);
@@ -112,5 +116,6 @@ export async function exportMyData(): Promise<DataExport> {
     student_requests: requestsRes.data ?? [],
     coach_notes: notesRes.data ?? [],
     student_plan_revisions: revisionsRes.data ?? [],
+    cardio_activities: cardioRes.data ?? [],
   };
 }
