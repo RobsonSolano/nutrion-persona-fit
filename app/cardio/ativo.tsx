@@ -10,6 +10,7 @@ import MapaAoVivo from '@/components/cardio/MapaAoVivo';
 import MetricasAoVivo from '@/components/cardio/MetricasAoVivo';
 import { useAguardarGps } from '@/hooks/useAguardarGps';
 import { useAuth } from '@/hooks/useAuth';
+import { useGuardaCardioLiberado } from '@/hooks/useGuardaCardio';
 import { useProfile } from '@/hooks/useProfile';
 import { modalidade, rotuloModalidade } from '@/lib/cardioActivity';
 import {
@@ -95,6 +96,7 @@ export default function CardioAtivoScreen() {
   const { user } = useAuth();
   const profileQ = useProfile();
   const params = useLocalSearchParams<{ tipo?: string }>();
+  useGuardaCardioLiberado();
 
   const fase = useCardioGpsStore((s) => s.fase);
   const tipoStore = useCardioGpsStore((s) => s.tipo);

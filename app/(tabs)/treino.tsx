@@ -38,6 +38,7 @@ import StartCardioSheet from '@/components/cardio/StartCardioSheet';
 import CardioActivityCard from '@/components/cardio/CardioActivityCard';
 import type { CardioExibivel } from '@/components/cardio/types';
 import { useLastCardio } from '@/hooks/useCardio';
+import BotaoIniciarCardio from '@/components/cardio/BotaoIniciarCardio';
 import CardioEmAndamentoCard from '@/components/cardio/CardioEmAndamentoCard';
 import CardioPendentesLinha from '@/components/cardio/CardioPendentesLinha';
 import { DailyLimitError } from '@/lib/dailyLimit';
@@ -262,14 +263,7 @@ export default function TreinoScreen() {
       <View className="px-5 pt-3 pb-1 gap-2">
         <CardioEmAndamentoCard onOpen={abrirCardioAtivo} />
         <CardioPendentesLinha />
-        <Pressable
-          onPress={openCardio}
-          testID="iniciar-cardio"
-          className="flex-row items-center justify-center gap-2 rounded-2xl border border-accent/40 bg-accent/10 py-3 active:opacity-70"
-        >
-          <Activity size={18} color={colors.accent} />
-          <Text className="text-accent text-sm font-bold">Iniciar cárdio</Text>
-        </Pressable>
+        <BotaoIniciarCardio onPress={openCardio} />
       </View>
 
       {isEmpty ? (

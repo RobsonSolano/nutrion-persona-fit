@@ -47,6 +47,7 @@ export const queryKeys = {
   offerings: () => ['offerings'] as const,
   legalDocuments: () => ['legal-documents'] as const,
   cardioLast: (userId: string) => ['cardio-last', userId] as const,
+  cardioLiberado: (userId: string) => ['cardio-liberado', userId] as const,
   cardioList: (userId: string) => ['cardio-list', userId] as const,
   cardioDetail: (id: string) => ['cardio-detail', id] as const,
   cardioPendentes: (userId: string) => ['cardio-pendentes', userId] as const,
