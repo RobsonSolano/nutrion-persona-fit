@@ -5,6 +5,7 @@
 - **Fase 2 (GPS, CA-10 a CA-16):** planejada na seção "Fase 2 — GPS" no fim deste arquivo (T10 a T20, ondas 5 a 9).
 - **Fase 3 (compartilhar e cadência, CA-20 e CA-21):** planejada na seção "Fase 3 — Compartilhar e cadência" no fim deste arquivo (T21 a T27, ondas 10 a 12).
 - **Correções do teste E2E (onda 13):** planejadas na seção "Correções do teste E2E (onda 13)" no fim deste arquivo (T28 e T29, onda 13).
+- **Correções do reteste (onda 14):** planejadas na seção "Correções do reteste (onda 14)" no fim deste arquivo (T30, onda 14).
 - **Data:** 2026-12-19
 - **Branch:** `feature/cardio`
 - **Pesquisa técnica:** `.specs/research/cardio-gps.md` (seções 1, 4.6, 6.2, 6.3 e 9 "Fase 1")
@@ -1225,3 +1226,43 @@ Achados do teste E2E no Simulador iOS (2026-12-19). Plano curto, duas tarefas **
 - Pedir a permissão no início não pode atrasar nem impedir a gravação; se negar, o resto funciona (CA-21).
 - `MapaRota.tsx` e `compartilhar/MapaSnapshot.tsx` ficam de fora de propósito: herdam as props novas de `propsMapaEscuro`.
 - Os arquivos desta tarefa não aparecem na T28 (`ativo.tsx` é só da T29; `useCardioGpsStore.ts` e `cardioTracking.ts` são só da T28).
+
+---
+
+## Correções do reteste (onda 14)
+
+Achados do reteste no Simulador iOS (2026-12-19), depois da onda 13. Uma tarefa só.
+
+## Ondas da correção (reteste)
+
+| Onda | Tarefas |
+|---|---|
+| 14 | T30 — Card Mapa sem POIs no iOS, ritmo consistente entre Resumo e detalhe e trechos separados no mapa do Resumo |
+
+### T30 — Card Mapa sem POIs no iOS, ritmo consistente e trechos separados
+**Onda:** 14 · **Visual:** não · **Depende de:** T22, T25, T26, T28, T29 · **Status:** pendente
+**O quê:** Três correções. (1) O card "Mapa" de compartilhar ainda mostra pontos de interesse no iOS: `MapaSnapshot.tsx` usa `takeSnapshot` do react-native-maps 1.20.1, que no iOS usa o `MKMapSnapshotter`; ele só recebe tipo de mapa, região, tamanho e escala e ignora `showsPointsOfInterest`. No iOS, capturar o próprio `MapView` já renderizado (com `propsMapaEscuro`, sem POIs) via `react-native-view-shot` (`captureRef`, já instalado). No Android, manter o `takeSnapshot` (o Google Maps respeita as props; a pesquisa diz que o view-shot de `MapView` não funciona no Android). O fallback atual (rota em SVG) continua para falhas. (2) O ritmo médio difere entre o Resumo (7'58"/km) e o detalhe (7'54"/km) do mesmo cárdio: o detalhe usa os segundos em movimento já com `Math.floor` salvos no payload (T28); o Resumo usa os segundos fracionados. Unificar: o Resumo calcula o ritmo médio e a velocidade da bike com o mesmo inteiro (floor) que vai para o payload, por uma função comum em `src/lib`. (3) Depois de pausar e retomar (manual ou auto-pausa), o mapa ao vivo separa os trechos, mas Resumo, detalhe e card ligam os trechos por uma reta.
+**Arquivos:** `src/components/cardio/compartilhar/MapaSnapshot.tsx`, `src/lib/cardioMedias.ts` (novo), `src/lib/cardioMedias.test.ts` (novo), `src/lib/cardioActivity.ts`, `app/cardio/resumo.tsx`
+**Da spec:**
+- CA-15/CA-05: o detalhe mostra os mesmos números do Resumo (ritmo, velocidade e tempo em movimento iguais nas duas telas).
+- CA-13: mapa com a linha percorrida; trechos de pausas separados.
+- CA-20: card "Mapa" legível e limpo (sem POIs).
+**Ler antes:**
+- `src/components/cardio/compartilhar/MapaSnapshot.tsx` inteiro: `enquadrar` (dispara em `onMapReady`; no iOS agenda `capturar` após `ESPERA_IOS_MS = 1200`), `aoCarregar` (`onMapLoaded`, só Android), `capturar` (`getMapBoundaries` + `takeSnapshot`), `LIMITE_MS = 8000` (vira `onFalha`), flag `encerrado` (a regra do "pronto": `onPronto` só uma vez e nunca depois de falha/desmontagem) e a `View` com `pointerEvents="none"` em volta do mapa. Para o `captureRef` a `View` precisa ter `collapsable={false}`.
+- `src/components/cardio/mapaEstilo.ts` (`propsMapaEscuro`) e como `CardCompartilhar.tsx` (linhas ~185-200) consome `onPronto({ uri, limites })` e projeta a rota por cima (`projetarNoMapa`): o `uri` precisa ter exatamente `largura x altura` dp e os `limites` continuam vindo de `getMapBoundaries` depois do enquadramento.
+- Uso existente do `react-native-view-shot` (`captureRef`) em `app/cardio/compartilhar.tsx` e `src/components/cardio/compartilhar/` para copiar as opções (`format`, `quality`, `result: 'tmpfile'`, `width`/`height`).
+- `src/lib/cardioSessao.ts` linhas ~283-318 (`metricasAoVivo`: `ritmoMedioSegKm(movimentoS, distanciaM)` e `velocidadeMediaMps` com `movimentoS` fracionado) e `src/lib/cardioGps.ts` linhas ~181-183 (`ritmoMedioSegKm`). **Só leitura** (a T28 é a dona de `cardioSessao.ts`; o ao vivo continua fracionado).
+- `src/lib/cardioActivity.ts` linhas ~370-420 (`montarPayloadGps`: `Math.floor` em `elapsed_s`/`moving_s`, `avg_pace_s_km`, `avg_speed_mps`) e `src/components/cardio/CardioDetailView.tsx` linhas ~73-90 (o detalhe usa `cardio.avg_pace_s_km`/`avg_speed_mps` salvos).
+- `app/cardio/resumo.tsx` linhas ~100-110 (`rota`, `metricas`), ~175-185 (payload), ~228-256 (`MapaRota`, ritmo, "em movimento").
+- `src/components/cardio/MapaRota.tsx` (já aceita `segmentos?: Ponto[][]` e desenha um `Polyline` por trecho) e `segmentosParaDesenho` em `src/lib/cardioGps.ts` linha ~198.
+**Pronto quando:**
+- `MapaSnapshot.tsx`: no iOS, depois de `onMapReady` + `enquadrar` (`fitToCoordinates` sem animação) e de o mapa terminar de renderizar (`onRegionChangeComplete`/`onMapLoaded` quando disparar, com a espera atual como piso), captura o `MapView` com `captureRef` (PNG, `width`/`height` = `largura`/`altura`, arquivo temporário) e só então chama `getMapBoundaries` e `onPronto`; sem `takeSnapshot` no iOS. No Android, o caminho atual com `takeSnapshot` fica igual. Qualquer erro, ou passar de `LIMITE_MS`, cai no `onFalha` (rota em SVG), e `onPronto` nunca dispara duas vezes nem depois de desmontar.
+- `src/lib/cardioMedias.ts` novo com função pura (ex.: `mediasDoResumo({ movimentoS, distanciaM })` → `{ movingS: floor, ritmoMedioSegKm, velocidadeMediaMps }`), sem importar React Native. `montarPayloadGps` (`cardioActivity.ts`) passa a usá-la para `moving_s`, `avg_pace_s_km` e `avg_speed_mps` (mesmos números de hoje), e `resumo.tsx` mostra ritmo/velocidade a partir dela (e não de `metricas.ritmoMedioSegKm`/`velocidadeMediaMps`). O "em movimento" continua com `formatTempo`. Testes em `cardioMedias.test.ts`: `movingS = 1168.7` com 3 km → usa 1168 (ritmo e velocidade); distância 0 → `null`; movimento < 1 → mínimo de 1 s como no payload; e um teste em `cardioActivity.test.ts` provando que o payload e o Resumo dão o mesmo ritmo para a mesma entrada.
+- Trechos separados: a rota salva (`route_polyline`) é **uma encoded polyline única, concatenada, sem marca de segmento** (`finalizarRota` junta os segmentos antes de codificar). Portanto **no detalhe e no card a correção não é possível sem mudar o dado salvo**: registrar isso nas Notas como limitação, sem tocar em `CardioDetailView`, `CardCompartilhar` nem no banco. Limitar a correção ao Resumo: `resumo.tsx` passa `segmentos={segmentosParaDesenho(pontos)}` ao `MapaRota`, que desenha um `Polyline` por trecho (hoje só recebe `polyline`).
+- `npx tsc --noEmit` limpo.
+**Verificar:** `npx vitest run src/lib/cardioMedias.test.ts src/lib/cardioActivity.test.ts`, `npx vitest run` verde, `npx tsc --noEmit`, `npx eslint src/components/cardio/compartilhar/MapaSnapshot.tsx src/lib/cardioMedias.ts src/lib/cardioMedias.test.ts src/lib/cardioActivity.ts app/cardio/resumo.tsx`. Roteiro para o chat principal no Simulador iOS: gravar um cárdio com uma pausa no meio (mudar a localização antes de retomar) → no Resumo as duas linhas aparecem separadas, sem reta ligando; salvar e abrir o detalhe → ritmo médio igual ao do Resumo (a reta entre trechos ainda aparece no detalhe: limitação conhecida); Compartilhar → card "Mapa" sem pontos de interesse coloridos e com a rota alinhada ao mapa; repetir no Story e no Feed.
+**Notas:**
+- **Limitação registrada (item 3):** `route_polyline` é única e sem marca de segmento. Separar os trechos no detalhe e no card exigiria gravar os segmentos (ex.: separador na polyline ou coluna nova + RPC + migração) e fica fora desta tarefa; decisão do dono se vale a pena.
+- O `view-shot` de `MapView` só vale no iOS; não generalizar para o Android (a captura sai em branco). Se a captura no iOS vier em branco, aumentar a espera antes de recorrer ao fallback em SVG.
+- A rota do card continua desenhada em SVG por cima da foto do mapa; por isso os `limites` precisam ser lidos depois do enquadramento e antes do `onPronto`.
+- O ao vivo (`metricasAoVivo`) continua com segundos fracionados; só o Resumo e o payload usam o inteiro.
