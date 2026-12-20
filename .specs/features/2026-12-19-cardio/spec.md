@@ -105,3 +105,24 @@ schema, armadilhas do iOS/Android) estão na pesquisa; esta spec diz **o quê**.
 - Play Console: declaração de foreground service de localização (com vídeo), Data Safety.
 - App Store: rótulo de privacidade (localização), textos de permissão.
 - Política de privacidade citando localização e rota.
+
+## Liberação gradual (feature flag) — decidido em 2026-12-20
+
+### CA-30 — Cárdio controlado por flag remota
+- Dois campos novos na linha única de `app_config`: `cardio_liberado boolean not null default false` e
+  `cardio_liberado_ids uuid[]` (null = lista vazia).
+- Regra: **liberado = `cardio_liberado` OU o usuário está em `cardio_liberado_ids`**. Com `cardio_liberado = true`, a
+  lista é ignorada (todos veem).
+- Valores iniciais (na própria migration): `cardio_liberado = false` e a lista com o dev
+  (`4c2c6c6f-6871-4f13-a587-bf469d19975f`), a conta de revisão da Apple (`39078131-fcf8-4b97-b246-d02238950ada`) e a da
+  Google (`a6aa147d-bc3a-4ab6-890c-0e2d16f83434`).
+- A lista **não é exposta** ao app: uma RPC `cardio_liberado()` (security definer, search_path fixo) devolve só o
+  booleano para `auth.uid()`. Professor (área do professor) não usa a aba e não é afetado.
+- A flag cobre o **Cárdio inteiro** (manual e GPS). QUANDO não liberado, ENTÃO o botão "Iniciar cárdio" aparece com o
+  selo "Em breve", desabilitado, e as rotas `/cardio/*` de iniciar (folha, manual, ativo) não abrem (volta à aba Treino).
+- QUANDO há gravação GPS em andamento ou rascunho a recuperar, ENTÃO continuar, salvar e o resumo funcionam mesmo com a
+  flag desligada (desligar no meio nunca perde dados). O servidor não bloqueia o salvamento.
+- Enquanto a resposta da RPC não chegou, o botão não aparece (sem piscar "Em breve" para quem está liberado). Falha de
+  rede = não liberado até a próxima consulta.
+- Histórico, detalhe e "Último cárdio" seguem visíveis para quem já tem cárdio; a visão do professor não muda.
+- Ligar/desligar é um `update` em `app_config` (sem build nem OTA); vale na próxima vez que o app consultar (ao abrir).

@@ -1266,3 +1266,30 @@ Achados do reteste no Simulador iOS (2026-12-19), depois da onda 13. Uma tarefa 
 - O `view-shot` de `MapView` só vale no iOS; não generalizar para o Android (a captura sai em branco). Se a captura no iOS vier em branco, aumentar a espera antes de recorrer ao fallback em SVG.
 - A rota do card continua desenhada em SVG por cima da foto do mapa; por isso os `limites` precisam ser lidos depois do enquadramento e antes do `onPronto`.
 - O ao vivo (`metricasAoVivo`) continua com segundos fracionados; só o Resumo e o payload usam o inteiro.
+
+## Liberação gradual (onda 15)
+
+| Onda | Tarefas |
+|---|---|
+| 15 | T31 |
+
+### T31 — Feature flag do Cárdio (app_config + RPC + bloqueio no app)
+**Onda:** 15 · **Visual:** não · **Depende de:** T01–T30 · **Status:** pendente
+**O quê:** Implementar o CA-30 da spec: colunas `cardio_liberado` e `cardio_liberado_ids` em `app_config` com os
+valores iniciais, RPC `cardio_liberado()`, regra pura testada, hook `useCardioLiberado`, botão "Iniciar cárdio" com selo
+"Em breve" quando não liberado, e guarda nas rotas de iniciar cárdio, sem bloquear gravação em andamento/recuperação.
+**Arquivos:** `supabase/migrations/<timestamp maior que 20261219140000>_cardio_liberacao.sql` (novo),
+`src/lib/cardioLiberacao.ts` e `src/lib/cardioLiberacao.test.ts` (novos), `src/services/cardioLiberacao.ts` (novo),
+`src/hooks/useCardioLiberado.ts` (novo), `src/lib/queryKeys.ts`, `app/(tabs)/treino.tsx`,
+`src/components/cardio/StartCardioSheet.tsx`, e as telas de iniciar em `app/cardio/` (folha/manual/ativo: só a guarda de
+entrada).
+**Da spec:** CA-30 (seção "Liberação gradual" do spec.md) — ler inteira.
+**Ler antes:** `supabase/migrations/20261013160000_avisos_remotos.sql` (app_config, linha única, RLS de leitura);
+`src/services/appConfig.ts`; `src/stores/useCardioGpsStore.ts` (fases `gravando`/`pausado`/`recuperacao` = gravação em
+andamento); `app/(tabs)/treino.tsx` (botão Iniciar cárdio e card em andamento).
+**Pronto quando:** testes da regra pura (flag true → todos; false + id na lista → só ele; false + lista vazia/null →
+ninguém; gravação em andamento sempre pode continuar) passam; tsc e eslint limpos; a migration é idempotente
+(`add column if not exists`, `create or replace function`, update dos ids só se a lista estiver null) e não é aplicada
+pelo agente.
+**Notas:** A RPC devolve `boolean` e nunca a lista. `grant execute` para `authenticated`. No app, enquanto carrega, não
+renderizar o botão. testIDs: `cardio-iniciar` (existente) e `cardio-em-breve`.
