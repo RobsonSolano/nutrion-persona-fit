@@ -1689,9 +1689,13 @@ expo-task-manager, react-native-maps, expo-sqlite, react-native-view-shot, expo-
 - **Permissão de notificação no GPS (20/12):** `comecar` (`app/cardio/ativo.tsx`) pede `POST_NOTIFICATIONS` antes do
   `iniciar`, aguardado e antes do pedido de movimento (dois diálogos de permissão ao mesmo tempo no Android é arriscado).
   Só Android, só se ainda pode perguntar; negar não bloqueia. Fica na tela, não no store: a recuperação de gravação
-  nunca abre diálogo. Regra em `src/lib/cardioNotificacaoRegra.ts`. **Conferir o diálogo no emulador Android 13+
-  antes do OTA** (não foi visto em tela).
+  nunca abre diálogo. Regra em `src/lib/cardioNotificacaoRegra.ts`. **Conferido no emulador (Pixel 8, Android 16, 20/12):**
+  o diálogo só aparece no "Iniciar" (nem no login nem na tela do GPS); negar → grava normal; permitir → notificação
+  fixa "Corrida em andamento". Quem nega uma vez é perguntado de novo na próxima gravação; depois da 2ª, nunca mais.
 - **Plural na visão do aluno pelo professor (20/12):** "refeiçãoões" e "anotaçãoões" corrigidos.
+- Dev client local: `expo prebuild` precisa de `GOOGLE_MAPS_ANDROID_KEY` (pegar com `eas env:get preview
+  --variable-name GOOGLE_MAPS_ANDROID_KEY`), senão o app quebra ao abrir o mapa. O mapa fica em branco no build local
+  (a chave só aceita os SHA-1 dos builds oficiais). O emulador não tem sensor de passos: a cadência não pede permissão.
 - OTA só depois das duas lojas aprovarem: o da `develop` só chega a quem já tem a 1.6.0.
 
 ### Lições
