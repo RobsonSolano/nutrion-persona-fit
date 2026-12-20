@@ -149,8 +149,8 @@ export default function CardioAtivoScreen() {
     iniciandoRef.current = true;
     setIniciando(true); // desliga o observador antes de iniciar o rastreio
     try {
-      // Pede a permissão de movimento no toque em "Iniciar"; não lança nem bloqueia.
-      await useCadenciaStore.getState().prepararCadencia(tipoParam);
+      // Pede a permissão de movimento no início, em paralelo: não bloqueia a gravação nem lança.
+      void useCadenciaStore.getState().prepararCadencia(tipoParam);
       await useCardioGpsStore.getState().iniciar({ tipo: tipoParam, autoPausa, userId: user.id });
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } catch (err) {
