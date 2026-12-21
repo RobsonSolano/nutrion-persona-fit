@@ -6,7 +6,7 @@
 --        e admin_list_challenges.
 --
 -- Transacional + ROLLBACK: não polui o banco. Rodar contra o LOCAL, depois de aplicar a migration
--- 20261220140000_desafios_fase1.sql:
+-- 20261220140000_desafios_fase1.sql (e as seguintes: 20261220150000 e 20261221120000, esta cobre a seção 15):
 --   supabase start
 --   docker exec -i supabase_db_nutrion psql -U postgres -d postgres \
 --     -v ON_ERROR_STOP=1 < supabase/tests/desafios_fase1.test.sql
@@ -534,15 +534,21 @@ begin
   assert (v ->> 'challenge_id')::uuid = v_ch and v ->> 'name' = 'Desafio onda1' and v ->> 'owner_name' = 'D dono onda1'
          and (v ->> 'members_count')::int = 1 and (v ->> 'lotado')::boolean = false and v ->> 'my_status' is null
          and v ->> 'estado' = 'andamento', format('preview: %s', v);
+  -- T15: resumo da pontuação no preview (presença: 10 por lançamento, teto 20; sem regras por atividade).
+  assert v #>> '{scoring,scoring_preset}' = 'presenca' and (v #>> '{scoring,points_per_entry}')::int = 10
+         and (v #>> '{scoring,daily_points_cap}')::int = 20 and (v #>> '{scoring,points_per_time}')::int = 0
+         and v #> '{scoring,time_step_min}' = 'null'::jsonb
+         and jsonb_array_length(v #> '{scoring,activity_rules}') = 0, format('preview: scoring: %s', v -> 'scoring');
 
   -- Pedido
   perform public._t_as(v_m::text);
   v := public.request_join_challenge(v_code);
   perform public._t_as(null);
   assert v ->> 'status' = 'pending' and (v ->> 'challenge_id')::uuid = v_ch, 'pedido fica pending';
-  -- Pedido repetido: para o free o gate do plano vem antes (ordem do contrato), então dá PT402.
+  -- Pedido repetido: membro/pendente é checado ANTES do gate do plano (T15), então o free recebe
+  -- desafio_ja_participa e não o paywall.
   v_msg := public._t_err(v_m, format('select public.request_join_challenge(%L)', v_code));
-  assert v_msg = 'needs_upgrade:challenge_multi', format('pedido repetido (free): %s', v_msg);
+  assert v_msg = 'desafio_ja_participa', format('pedido repetido (free): %s', v_msg);
   -- Premium (F) repetindo o pedido: desafio_ja_participa. Subbloco desfeito para não sujar o resto.
   begin
     perform public._t_as(public._t_u(13)::text);
@@ -1012,6 +1018,86 @@ begin
   assert r.active_members = 1 and r.pending_requests = 1, format('admin: contagens: ativos %s pendentes %s', r.active_members, r.pending_requests);
   assert r.entries_last_7d = 2, format('admin: lançamentos em 7 dias (o de 2 dias atrás + o do último dia): %s', r.entries_last_7d);
   raise notice 'OK 14: admin_list_challenges';
+end $$;
+
+-- ---------------------------------------------------------------------
+-- 15. Ajustes do teste (T15): membro/pendente/banido antes do plano, preview com pontuação,
+--     my_challenges com top_members
+-- ---------------------------------------------------------------------
+do $$
+declare
+  v_d uuid := public._t_u(1);
+  v_w uuid := public._t_u(11);
+  v_v uuid := public._t_u(12);
+  v_x uuid := 'de5af10e-0000-0000-0015-000000000001';
+  v_y uuid := 'de5af10e-0000-0000-0015-000000000002';
+  v_z uuid := 'de5af10e-0000-0000-0015-000000000003';
+  v jsonb;
+  v_msg text;
+  r record;
+begin
+  -- X: Personalizado em andamento (por lançamento 10, por tempo 5/10 min, teto 50, corrida 20).
+  -- Y: futuro. Z: onde V está banido.
+  insert into public.challenges (id, owner_id, name, invite_code, starts_on, ends_on, scoring_preset,
+    points_per_entry, points_per_time, time_step_min, daily_points_cap) values
+    (v_x, v_d, 'Personalizado X onda1', 'TESTEHAK', public._t_hoje() - 2, public._t_hoje() + 20, 'personalizado', 10, 5, 10, 50),
+    (v_y, v_d, 'Futuro Y onda1', 'TESTEJAK', public._t_hoje() + 5, public._t_hoje() + 25, 'presenca', 10, 0, null, 20),
+    (v_z, v_d, 'Banido Z onda1', 'TESTEMAK', public._t_hoje() - 2, public._t_hoje() + 20, 'presenca', 10, 0, null, 20);
+  insert into public.challenge_activity_rules (challenge_id, activity_key, points) values (v_x, 'corrida', 20);
+  insert into public.challenge_members (challenge_id, user_id, role, status, decided_at) values
+    (v_x, v_d, 'owner', 'active', now()), (v_y, v_d, 'owner', 'active', now()), (v_z, v_d, 'owner', 'active', now()),
+    (v_x, v_w, 'member', 'active', now()),
+    (v_x, public._t_u(101), 'member', 'active', now()), (v_x, public._t_u(102), 'member', 'active', now()),
+    (v_x, v_v, 'member', 'pending', null), (v_z, v_v, 'member', 'banned', now());
+  insert into public.challenge_entries (challenge_id, user_id, activity_key, occurred_at, local_day, duration_min, points_raw) values
+    (v_x, v_w, 'corrida', now(), public._t_hoje(), 30, 30),
+    (v_x, v_d, 'corrida', now(), public._t_hoje(), 30, 10);
+
+  -- (1) V é free e tem 1 pedido pendente (X): repetir o pedido → desafio_ja_participa, não o paywall.
+  v_msg := public._t_err(v_v, $q$select public.request_join_challenge('TESTEHAK')$q$);
+  assert v_msg = 'desafio_ja_participa', format('pendente repetindo: %s', v_msg);
+  -- Banido em Z, mesmo free e com outro pedido: desafio_pedido_recusado, não o paywall.
+  v_msg := public._t_err(v_v, $q$select public.request_join_challenge('TESTEMAK')$q$);
+  assert v_msg = 'desafio_pedido_recusado', format('banido: %s', v_msg);
+  -- Quem entraria num desafio novo continua barrado pelo plano.
+  v_msg := public._t_err(v_v, $q$select public.request_join_challenge('TESTEJAK')$q$);
+  assert v_msg = 'needs_upgrade:challenge_multi', format('desafio novo: %s', v_msg);
+  assert public._t_state(v_v, $q$select public.request_join_challenge('TESTEJAK')$q$) = 'PT402', 'errcode PT402';
+  -- Dono (free) pedindo o próprio desafio: ja_participa.
+  v_msg := public._t_err(v_d, $q$select public.request_join_challenge('TESTEHAK')$q$);
+  assert v_msg = 'desafio_ja_participa', format('dono: %s', v_msg);
+
+  -- (2) Preview do Personalizado: formas ligadas, teto e regras por atividade.
+  perform public._t_as(v_v::text);
+  v := public.challenge_preview('TESTEHAK');
+  perform public._t_as(null);
+  assert v ->> 'my_status' = 'pending' and v #>> '{scoring,scoring_preset}' = 'personalizado'
+         and (v #>> '{scoring,points_per_entry}')::int = 10 and (v #>> '{scoring,points_per_time}')::int = 5
+         and (v #>> '{scoring,time_step_min}')::int = 10 and (v #>> '{scoring,daily_points_cap}')::int = 50
+         and (v #>> '{scoring,points_per_km}')::int = 0 and (v #>> '{scoring,points_per_100kcal}')::int = 0,
+    format('preview personalizado: %s', v -> 'scoring');
+  assert jsonb_array_length(v #> '{scoring,activity_rules}') = 1
+         and v #>> '{scoring,activity_rules,0,activity_key}' = 'corrida'
+         and (v #>> '{scoring,activity_rules,0,points}')::int = 20
+         and v #>> '{scoring,activity_rules,0,label}' is not null, format('preview: regras: %s', v #> '{scoring,activity_rules}');
+
+  -- (3) my_challenges.top_members: andamento = top 3 de hoje (W 30, D 10, depois o empate por user_id).
+  perform public._t_as(v_d::text);
+  select * into r from public.my_challenges() where challenge_id = v_x;
+  assert r.members_count = 4 and r.my_rank = 2, format('X do dono: %s', r);
+  assert jsonb_array_length(r.top_members) = 3, format('no máximo 3: %s', r.top_members);
+  assert (r.top_members #>> '{0,user_id}')::uuid = v_w and (r.top_members #>> '{1,user_id}')::uuid = v_d
+         and (r.top_members #>> '{2,user_id}')::uuid = public._t_u(101), format('ordem do topo: %s', r.top_members);
+  assert r.top_members #>> '{0,full_name}' = 'W tentativas onda1' and (r.top_members -> 0) ? 'avatar_url',
+    format('campos do topo: %s', r.top_members -> 0);
+  -- Futuro: sem ranking, lista vazia.
+  select * into r from public.my_challenges() where challenge_id = v_y;
+  assert r.estado = 'futuro' and r.my_rank is null and r.top_members = '[]'::jsonb, format('futuro: %s', r);
+  perform public._t_as(v_v::text);
+  select * into r from public.my_challenges() where challenge_id = v_x;
+  assert r.my_status = 'pending' and r.my_rank is null and r.top_members = '[]'::jsonb, format('pendente: %s', r);
+  perform public._t_as(null);
+  raise notice 'OK 15: ajustes do teste (T15)';
 end $$;
 
 do $$ begin raise notice 'DESAFIOS_FASE1: ALL PASS'; end $$;

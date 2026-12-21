@@ -572,8 +572,11 @@ begin
   perform public._t_as(public._t_u(2)::text);
   select * into r from public.my_challenges() where challenge_id = public._t_ch(30);
   assert r.estado = 'andamento' and r.my_rank = 1 and r.members_count = 5, format('M no 30: %s', r);
+  -- T15: o primeiro do topo de hoje é o próprio M (rank 1), e a lista traz no máximo 3.
+  assert jsonb_array_length(r.top_members) = 3 and (r.top_members #>> '{0,user_id}')::uuid = public._t_u(2),
+    format('top_members andamento: %s', r.top_members);
   select * into r from public.my_challenges() where challenge_id = public._t_ch(12);
-  assert r.estado = 'futuro' and r.my_rank is null, format('futuro sem posição: %s', r);
+  assert r.estado = 'futuro' and r.my_rank is null and r.top_members = '[]'::jsonb, format('futuro sem posição: %s', r);
 
   -- Encerrado (desafio 11): posição final (geral). D 30, M 20 de teto livre.
   insert into public.challenge_entries (challenge_id, user_id, activity_key, occurred_at, local_day, duration_min, points_raw) values
@@ -581,9 +584,13 @@ begin
     (public._t_ch(11), public._t_u(2), 'corrida', now() - interval '9 days',  public._t_hoje() - 9,  30, 20);
   select * into r from public.my_challenges() where challenge_id = public._t_ch(11);
   assert r.estado = 'encerrado' and r.my_rank = 2, format('encerrado: posição final de M: %s', r);
+  -- T15: top_members acompanha o my_rank (geral no encerrado: D 30 vem na frente de M 20; no máximo 3).
+  assert jsonb_array_length(r.top_members) between 2 and 3
+         and (r.top_members #>> '{0,user_id}')::uuid = public._t_u(1)
+         and (r.top_members #>> '{1,user_id}')::uuid = public._t_u(2), format('top_members encerrado: %s', r.top_members);
   perform public._t_as(public._t_u(3)::text);
   select * into r from public.my_challenges() where challenge_id = public._t_ch(10);
-  assert r.my_status = 'pending' and r.my_rank is null, format('pendente sem posição: %s', r);
+  assert r.my_status = 'pending' and r.my_rank is null and r.top_members = '[]'::jsonb, format('pendente sem posição: %s', r);
   perform public._t_as(null);
 
   -- F é free (sem assinatura: "caiu de plano") e já é membro ativo: continua lançando.
