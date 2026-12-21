@@ -1685,8 +1685,8 @@ expo-task-manager, react-native-maps, expo-sqlite, react-native-view-shot, expo-
 - **Aprovadas:** Play publicou em 2026-12-20 16:58 (9 min após o envio); Apple aprovou e o dev lançou em 2026-12-21.
   `recommended_version = '1.6.0'` aplicado em 2026-12-21, por decisão do dev, logo após o lançamento na Apple (a página
   pública da App Store ainda mostrava 1.5.0 por algumas horas de propagação). `min_version` segue nulo.
-- **Próximo:** `update app_config set cardio_liberado = true` quando o dev aprovar o teste na rua + anúncio
-  (`update_title`/`update_message` ou aviso remoto).
+- **Liberado para todos em 2026-12-21** (`cardio_liberado = true`, a pedido do dev, depois do 2º teste na rua). A tabela
+  `cardio_liberados` segue com as 3 contas, sem efeito agora. Anúncio da novidade: pendente de decisão do dev.
 
 ### OTA da 1.6.0: rota do GPS (2026-12-21)
 - Teste do dev na rua (caminhada até a academia): rota em zigue-zague "entrando nas casas" e linha verde borrada no card.
