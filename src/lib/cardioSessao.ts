@@ -15,7 +15,8 @@ import {
   type PontoGps,
   type Trajeto,
 } from './cardioGps';
-import { bboxDe, encodePolyline, simplificarRota, type Bbox } from './polyline';
+import { aparaEsporas } from './cardioRotaSuave';
+import { bboxDe, encodePolyline, simplificarRota, type Bbox, type Ponto } from './polyline';
 
 export type LeituraGps = {
   ts: number;
@@ -322,6 +323,8 @@ export function metricasAoVivo(
 }
 
 export type RotaFinal = {
+  /** A linha por segmento (o que o resumo desenha); a polyline é ela concatenada. */
+  segmentos: Ponto[][];
   polyline: string;
   bbox: Bbox;
   startLat: number;
@@ -331,22 +334,28 @@ export type RotaFinal = {
 };
 
 /**
- * Parte do desenho (segmentosParaDesenho: suavizado, por segmento), simplifica cada segmento
- * (Douglas-Peucker), concatena e codifica. Início e caixa vêm do desenho completo: o marcador fica
- * no começo da linha e a caixa contém tudo. Sem segmento desenhável (2+ pontos) → null.
+ * Rota final por segmento: desenho suavizado (segmentosParaDesenho), simplificado (Douglas-Peucker)
+ * e sem esporas nas pontas (aparaEsporas). É o que se salva e o que o resumo mostra.
  */
+export function segmentosFinais(pontos: PontoGps[], toleranciaM = 4): Ponto[][] {
+  return segmentosParaDesenho(pontos)
+    .map((g) => aparaEsporas(simplificarRota(g, toleranciaM)))
+    .filter((g) => g.length >= 2);
+}
+
+/** Codifica a rota final; início e caixa vêm dela (o marcador fica no começo da linha). Sem rota → null. */
 export function finalizarRota(pontos: PontoGps[], toleranciaM = 4): RotaFinal | null {
-  const grupos = segmentosParaDesenho(pontos);
+  const grupos = segmentosFinais(pontos, toleranciaM);
   const desenho = grupos.flat();
   const bbox = bboxDe(desenho);
   if (!bbox) return null;
-  const simplificada = grupos.flatMap((g) => simplificarRota(g, toleranciaM));
   return {
-    polyline: encodePolyline(simplificada),
+    segmentos: grupos,
+    polyline: encodePolyline(desenho),
     bbox,
     startLat: desenho[0].lat,
     startLng: desenho[0].lng,
     brutos: pontos.length,
-    simplificados: simplificada.length,
+    simplificados: desenho.length,
   };
 }
