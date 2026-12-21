@@ -29,6 +29,27 @@ export type DesafioResumo = {
   my_rank: number | null;
   /** Só para o dono; 0 para os demais. */
   pending_requests: number;
+  /** Até 3 do topo do ranking (mesmo período do `my_rank`); vazio em futuro/pendente. */
+  top_members?: TopoMembro[];
+};
+
+/** Item de `my_challenges().top_members`. */
+export type TopoMembro = {
+  user_id: string;
+  full_name: string | null;
+  avatar_url: string | null;
+};
+
+/** `challenge_preview().scoring`: resumo da pontuação para a prévia "Pontua por". */
+export type ResumoPontuacao = {
+  scoring_preset: PresetPontuacao;
+  points_per_entry: number;
+  points_per_time: number;
+  time_step_min: number | null;
+  points_per_km: number;
+  points_per_100kcal: number;
+  daily_points_cap: number | null;
+  activity_rules: RegraAtividade[];
 };
 
 export type RegraAtividade = { activity_key: string; label: string; points: number };
@@ -82,6 +103,7 @@ export type DesafioPreview = {
   estado: EstadoDesafio;
   lotado: boolean;
   my_status: StatusMembro | null;
+  scoring?: ResumoPontuacao;
 };
 
 /** Linha de `list_join_requests`. */

@@ -70,8 +70,8 @@ Vale para T01, T04 (banco) e T05 em diante (app). Os nomes, parâmetros, campos 
 | `update_challenge(p_challenge_id uuid, p jsonb)` | mesmas chaves de `create_challenge`, todas opcionais | `void` |
 | `delete_challenge(p_challenge_id uuid)` | — | `void` |
 | `rotate_invite_code(p_challenge_id uuid)` | — | `text` (código novo) |
-| `challenge_preview(p_code text)` | código cru (o servidor normaliza) | `jsonb {challenge_id, name, description, cover_preset, owner_name, owner_avatar_url, starts_on, ends_on, members_count, max_members, estado, lotado, my_status}` (`my_status` = status da minha linha em `challenge_members` ou `null`) **ou `jsonb {erro}`** com `erro` ∈ `desafio_codigo_invalido`/`desafio_muitas_tentativas` (sem `raise`: ver "Erros devolvidos no retorno") |
-| `request_join_challenge(p_code text)` | código cru | `jsonb {challenge_id, status}` (`status` = `'pending'`) **ou `jsonb {erro}`** com `erro` ∈ `desafio_codigo_invalido`/`desafio_muitas_tentativas` (sem `raise`) |
+| `challenge_preview(p_code text)` | código cru (o servidor normaliza) | `jsonb {challenge_id, name, description, cover_preset, owner_name, owner_avatar_url, starts_on, ends_on, members_count, max_members, estado, lotado, my_status, scoring}` (`my_status` = status da minha linha em `challenge_members` ou `null`; `scoring` (T15) = `{scoring_preset, points_per_entry, points_per_time, time_step_min, points_per_km, points_per_100kcal, daily_points_cap, activity_rules: [{activity_key, label, points}]}`) **ou `jsonb {erro}`** com `erro` ∈ `desafio_codigo_invalido`/`desafio_muitas_tentativas` (sem `raise`: ver "Erros devolvidos no retorno") |
+| `request_join_challenge(p_code text)` | código cru | `jsonb {challenge_id, status}` (`status` = `'pending'`; desde a T15 a checagem de membro/pendente/banido (`desafio_ja_participa`/`desafio_pedido_recusado`) vem ANTES do gate do plano) **ou `jsonb {erro}`** com `erro` ∈ `desafio_codigo_invalido`/`desafio_muitas_tentativas` (sem `raise`) |
 | `list_join_requests(p_challenge_id uuid)` | — | `table(user_id, full_name, avatar_url, requested_at)` |
 | `decide_join_request(p_challenge_id uuid, p_user_id uuid, p_approve boolean)` | — | `jsonb {status}` (`'active'` ou `'rejected'`) |
 | `leave_challenge(p_challenge_id uuid)` | — | `void` |
@@ -79,7 +79,7 @@ Vale para T01, T04 (banco) e T05 em diante (app). Os nomes, parâmetros, campos 
 | `ban_member(p_challenge_id uuid, p_user_id uuid)` / `unban_member(...)` | — | `void` |
 | `list_challenge_members(p_challenge_id uuid)` | — | `table(user_id, full_name, avatar_url, role, joined_at)` (só `active`) |
 | `list_banned_members(p_challenge_id uuid)` | — | `table(user_id, full_name, avatar_url, decided_at)` (só dono) |
-| `my_challenges()` | — | `table(challenge_id, name, cover_preset, starts_on, ends_on, estado, my_status, my_role, members_count, my_rank, pending_requests)` — `my_status` ∈ `active`/`pending`; `my_rank` é `null` na T01 (a T04 preenche); `pending_requests` só para o dono (0 para os demais) |
+| `my_challenges()` | — | `table(challenge_id, name, cover_preset, starts_on, ends_on, estado, my_status, my_role, members_count, my_rank, pending_requests, top_members)` — `top_members` (T15) = `jsonb [{user_id, full_name, avatar_url}]`, até 3 do topo do ranking (hoje no andamento, geral no encerrado; `[]` em futuro e pendente); `my_status` ∈ `active`/`pending`; `my_rank` é `null` na T01 (a T04 preenche); `pending_requests` só para o dono (0 para os demais) |
 | `challenge_detail(p_challenge_id uuid)` | — | `jsonb {id, name, description, cover_preset, owner_id, owner_name, starts_on, ends_on, timezone, today_local, estado, main_period, scoring_preset, points_per_entry, points_per_time, time_step_min, points_per_km, points_per_100kcal, daily_points_cap, max_entries_per_day, backlog_days, allow_other, max_members, members_count, my_role, my_joined_on, invite_code, pending_requests, activity_rules: [{activity_key, label, points}]}` — `invite_code` só para o dono (`null` para os demais); `my_joined_on` (`'AAAA-MM-DD'`) = dia, no fuso do desafio, em que entrei como `active`: `(m.decided_at at time zone c.timezone)::date`, com `c.created_at` no lugar quando `decided_at` é nulo (dono) |
 | `challenge_pending_badge()` | — | `int` (pedidos pendentes somados nos desafios não encerrados que eu organizo) |
 | `admin_list_challenges()` | — | `table(challenge_id, name, owner_id, owner_name, starts_on, ends_on, estado, active_members, pending_requests, entries_last_7d, created_at)` |
@@ -485,7 +485,7 @@ Referência visual: `assets/poc.html`. Mudança de contrato do banco → atualiz
 | 6 | T18 — Card da lista com posição e avatares, prévia do convite com "Pontua por" |
 
 ### T15 — Banco: ajustes do teste
-**Status:** pendente
+**Status:** finalizado
 **O quê:** migration NOVA `supabase/migrations/20261221120000_desafios_ajustes_teste.sql` (não editar as anteriores) com:
 (1) `request_join_challenge`: checar membro/pedido pendente/banido ANTES do gate do plano, para que quem já pediu receba
 `desafio_ja_participa` (ou o código já existente de pedido pendente) e não o paywall `needs_upgrade:challenge_multi`;
@@ -503,7 +503,7 @@ este tasks.md (só a seção de contrato); `src/types/desafios.ts` (campos novos
 `npx tsc --noEmit` verdes.
 
 ### T16 — Lançar em vários desafios e textos do lançamento
-**Status:** pendente
+**Status:** finalizado
 **O quê:** (1) quem está em 2+ desafios (Premium) vê no modal de lançamento o bloco "Lançar em" com os desafios em
 andamento (o atual pré-marcado) e a prévia de pontos por desafio (POC tela 7b); ao confirmar, lança em cada desafio marcado
 (uma chamada de `add_challenge_entry` por desafio, mostrando quais falharam se algum falhar). Com 1 desafio continua sem o
@@ -518,7 +518,7 @@ atividade (Outro)") com teste.
 **Pronto quando:** testes novos verdes, `npm test` e `npx tsc --noEmit` verdes.
 
 ### T17 — Textos, paywall e lista de membros
-**Status:** pendente
+**Status:** finalizado
 **O quê:** (1) Paywall do limite de desafios (`challenge_multi`) para aluno fala de "acesso à IA pelo professor": dar um
 texto próprio de Desafios para aluno e comum em `src/lib/paywallContent.ts` (+ teste). (2) O aviso de limite ao criar
 mostra selo "PRO" para um recurso do Premium: mostrar "PREMIUM". (3) "Pediu Hoje · 15:21" → "Pediu hoje · 15:21".
