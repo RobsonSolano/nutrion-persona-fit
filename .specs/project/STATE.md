@@ -1705,3 +1705,25 @@ expo-task-manager, react-native-maps, expo-sqlite, react-native-view-shot, expo-
 - `commitar-onda.py` às vezes deixa de fora os `arquivos_fora_das_tarefas` (refactors do /simplify): conferir
   `git status` e commitar à mão.
 - `ios/` e `android/` são ignorados pelo git: dá para rodar prebuild + xcodebuild em paralelo com uma onda.
+
+## Desafios — Fase 1 (MVP sem fotos) implementada (2026-12-20)
+
+Spec `.specs/features/2026-12-20-desafios/` (spec.md, tasks.md, assets/poc.html), branch `feature/desafios`.
+Maestro: 4 ondas, 14 tarefas (T01–T14). Custo: onda 1 0,83 M / 10 agentes / 11 min; onda 2 0,77 M / 9 / 8 min;
+onda 3 0,95 M / 10 / 6 min; onda 4 0,83 M / 9 / 6 min (+ planejamento 0,65 M). Suíte 1268 testes.
+SQL validado num Supabase local (`npx supabase@latest`): migrations aplicam e os 22 testes SQL dão ALL PASS.
+
+### Ordem de deploy (nada aplicado ainda)
+1. Migrations `20261220140000_desafios_fase1.sql` e `20261220150000_desafios_tentativas_codigo.sql` (`db push --dry-run`
+   mostrando só elas). Flag `app_config.desafios_liberado = false`; lista `desafios_liberados` com dev + revisões.
+2. Deploy da edge `send-push-notification` (eventos de pedido e aprovação).
+3. App: sai por OTA na 1.6.0 (sem módulo nativo novo) — só depois da Apple aprovar a 1.6.0.
+4. Painel: branch `feature/desafios-lista` (repo painel) → merge + deploy depois da migration (deploy da Vercel bloqueado
+   por `TEAM_ACCESS_REQUIRED` até o dev verificar o e-mail do autor na conta Vercel).
+
+### Pendências
+- Teste de tela no Simulador/emulador dos fluxos da Fase 1 (nenhuma tela foi vista ainda).
+- Botão do lançamento diz "Lançar N pts" (spec: "Lançar" + prévia "Você ganha N pts") — conferir no teste de tela.
+- Fora do escopo: `20261220120000_cardio_liberacao.sql` quebra `db reset` local (insere 3 ids que só existem em produção);
+  trocar por `select … join auth.users` como a dos Desafios.
+- Free que pede de novo o mesmo desafio recebe paywall (gate do plano vem antes), a prévia já mostra "Pedido já enviado".
