@@ -13,6 +13,7 @@ import { useActiveWorkoutHeartbeat } from '@/hooks/useActiveWorkoutHeartbeat';
 import { useCardioFila } from '@/hooks/useCardioEnvio';
 import { useAccessGate } from '@/hooks/useAccessGate';
 import { useDesafiosLiberado } from '@/hooks/useDesafiosLiberado';
+import { pendentesAcessivel } from '@/lib/desafioTextos';
 import { useDesafiosBadge } from '@/hooks/useMeusDesafios';
 import { abaDesafiosVisivel } from '@/lib/desafiosLiberacao';
 import { queryKeys } from '@/lib/queryKeys';
@@ -192,6 +193,8 @@ export default function TabsLayout() {
               {children}
             </Text>
           ),
+          tabBarAccessibilityLabel:
+            desafiosBadge > 0 ? `Desafios, ${pendentesAcessivel(desafiosBadge)}` : 'Desafios',
           tabBarBadge: desafiosBadge > 0 ? desafiosBadge : undefined,
           tabBarBadgeStyle: {
             backgroundColor: colors.accent,

@@ -6,7 +6,7 @@ import { Avatar, Button, ConfirmModal, Screen } from '@/components/ui';
 import { useAlert } from '@/components/GlobalAlertProvider';
 import { useGuardaDesafios } from '@/hooks/useGuardaDesafios';
 import { useDecidirPedido, usePedidosDesafio } from '@/hooks/usePedidosDesafio';
-import { quandoFoiIso } from '@/lib/cardioFormat';
+import { pediuQuando } from '@/lib/desafioTextos';
 import { voltarOuIr } from '@/lib/voltarOuIr';
 import { captureError } from '@/lib/sentry';
 import { colors } from '@/lib/theme';
@@ -99,7 +99,7 @@ export default function PedidosDesafioScreen() {
                       {nome}
                     </Text>
                     <Text className="text-text-muted text-[12px]">
-                      Pediu {quandoFoiIso(item.requested_at, agora)}
+                      {pediuQuando(item.requested_at, agora)}
                     </Text>
                   </View>
                 </View>

@@ -23,6 +23,7 @@ import { useDesafio } from '@/hooks/useDesafioDetalhe';
 import { useGuardaDesafios } from '@/hooks/useGuardaDesafios';
 import { rotuloPeriodoDesafio } from '@/lib/challengePeriods';
 import { ehDesafioNaoEncontrado, mensagemDesafio } from '@/lib/desafiosErro';
+import { pendentesAcessivel } from '@/lib/desafioTextos';
 import { friendlyMessage } from '@/lib/friendlyError';
 import { queryKeys } from '@/lib/queryKeys';
 import { colors } from '@/lib/theme';
@@ -55,7 +56,7 @@ function Atalho({
       testID={testID}
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={contagem ? `${rotulo}, ${contagem} pendentes` : rotulo}
+      accessibilityLabel={contagem ? `${rotulo}, ${pendentesAcessivel(contagem)}` : rotulo}
       className="flex-1 flex-row items-center justify-center gap-1.5 rounded-2xl border border-border bg-surface-raised py-2.5 active:opacity-70"
     >
       {icone}
