@@ -104,7 +104,7 @@ Catálogo: o app lê `activity_types` direto (`select key, label, category, kind
 ---
 
 ### T01 — Banco: flag, tabelas, RLS e RPCs de desafio e membros
-**Onda:** 1 · **Visual:** não · **Depende de:** — · **Status:** pendente
+**Onda:** 1 · **Visual:** não · **Depende de:** — · **Status:** finalizado
 **O quê:** Criar a migration da Fase 1 com a liberação gradual (flag + lista), o catálogo de atividades, as tabelas `challenges`, `challenge_activity_rules`, `challenge_members`, `challenge_entries` (só a tabela e a RLS; as RPCs de lançamento são da T04), o aceite dos termos de convivência, o controle de tentativas de código, os dois tipos novos de push e todas as RPCs de ciclo de vida do desafio e dos membros listadas no contrato como "Escrito pela T01", inclusive o gate do plano (1 grátis, mais de 1 = Premium) e `admin_list_challenges`. Mais o teste SQL.
 **Arquivos:** `supabase/migrations/20261220140000_desafios_fase1.sql`, `supabase/tests/desafios_fase1.test.sql`
 **Da spec:**
@@ -155,7 +155,7 @@ Catálogo: o app lê `activity_types` direto (`select key, label, category, kind
 ---
 
 ### T02 — Regra pura: pontuação (`challengeScoring`)
-**Onda:** 1 · **Visual:** não · **Depende de:** — · **Status:** pendente
+**Onda:** 1 · **Visual:** não · **Depende de:** — · **Status:** finalizado
 **O quê:** Criar a função de pontuação que o servidor espelha (fórmula única), a tabela dos modos prontos, a validação do Personalizado e a montagem do exemplo da prévia, com testes. É a fonte da prévia na criação (T09) e no modal de lançar (T12); o SQL da T04 replica a fórmula e os mesmos casos de teste.
 **Arquivos:** `src/lib/challengeScoring.ts`, `src/lib/challengeScoring.test.ts`
 **Da spec:**
@@ -176,7 +176,7 @@ Catálogo: o app lê `activity_types` direto (`select key, label, category, kind
 ---
 
 ### T03 — Regra pura: períodos e ranking
-**Onda:** 1 · **Visual:** não · **Depende de:** — · **Status:** pendente
+**Onda:** 1 · **Visual:** não · **Depende de:** — · **Status:** finalizado
 **O quê:** Funções puras de calendário do desafio (dia local no fuso, limites de Hoje/Semana/Mês/Geral, estado futuro/andamento/encerrado, rótulos de dia e de período) e de ranking (teto diário, desempate, top 1, "Você" fixado abaixo do top 5, faixa Líder × Você), com testes. Usadas pela lista (T08), pela tela do desafio (T11) e pelo lançamento (T12); a T04 espelha teto e desempate no SQL.
 **Arquivos:** `src/lib/challengePeriods.ts`, `src/lib/challengePeriods.test.ts`, `src/lib/challengeRanking.ts`, `src/lib/challengeRanking.test.ts`
 **Da spec:**
@@ -199,7 +199,7 @@ Catálogo: o app lê `activity_types` direto (`select key, label, category, kind
 ---
 
 ### T06 — Componentes base: capa e termos de convivência
-**Onda:** 1 · **Visual:** não · **Depende de:** — · **Status:** pendente
+**Onda:** 1 · **Visual:** não · **Depende de:** — · **Status:** finalizado
 **O quê:** Os dois componentes visuais reutilizados por várias telas: a capa pronta do desafio (3 opções, desenhadas em código) com o nome por cima, e o modal de termos de convivência (só a interface; quem chama passa o "aceitar" e o estado de carregando).
 **Arquivos:** `src/lib/desafioCapas.ts`, `src/lib/desafioCapas.test.ts`, `src/components/desafios/CapaDesafio.tsx`, `src/components/desafios/TermosConvivenciaModal.tsx`
 **Da spec:**
