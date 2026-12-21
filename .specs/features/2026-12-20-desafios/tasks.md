@@ -405,7 +405,7 @@ Catálogo: o app lê `activity_types` direto (`select key, label, category, kind
 ---
 
 ### T12 — Lançar atividade (modal) e apagar lançamento
-**Onda:** 4 · **Visual:** não · **Depende de:** T01, T02, T03, T04, T05, T11 · **Status:** pendente
+**Onda:** 4 · **Visual:** não · **Depende de:** T01, T02, T03, T04, T05, T11 · **Status:** finalizado
 **O quê:** Modal "Lançar" aberto da tela do desafio: seletor de atividade (busca, Favoritos, categorias), data/hora dentro da janela, duração, distância (só tipo `dist`), calorias, título, nome do Outro e prévia de pontos; salva no desafio de onde foi aberto, sem "Lançar em". E o "Apagar" no próprio lançamento até 24 h.
 **Arquivos:** `app/desafio/[id]/lancar.tsx`, `app/_layout.tsx`, `src/components/desafios/lancar/SeletorAtividade.tsx`, `src/lib/challengeLancamento.ts`, `src/lib/challengeLancamento.test.ts`, `src/services/desafioLancamento.ts`, `src/hooks/useLancarDesafio.ts`, `src/components/desafios/detalhe/ItemAtividade.tsx`
 **Da spec:**
@@ -426,7 +426,7 @@ Catálogo: o app lê `activity_types` direto (`select key, label, category, kind
 ---
 
 ### T13 — Pedidos de entrada e interruptor "Desafios"
-**Onda:** 4 · **Visual:** não · **Depende de:** T05, T07 · **Status:** pendente
+**Onda:** 4 · **Visual:** não · **Depende de:** T05, T07 · **Status:** finalizado
 **O quê:** Tela "Pedidos" do organizador com a lista de quem pediu (nome, foto, quando pediu) e Aprovar / Recusar; aprovar dispara o push de aprovação; o selo da aba e a contagem do desafio atualizam logo depois. Mais o interruptor "Desafios" na tela de Notificações, visível só para quem está liberado.
 **Arquivos:** `app/desafio/[id]/pedidos.tsx`, `src/services/desafioPedidos.ts`, `src/hooks/usePedidosDesafio.ts`, `app/notificacoes.tsx`
 **Da spec:**
@@ -450,7 +450,7 @@ Catálogo: o app lê `activity_types` direto (`select key, label, category, kind
 ---
 
 ### T14 — Ajustes do desafio: sair, remover, banir, editar e excluir
-**Onda:** 4 · **Visual:** não · **Depende de:** T01, T05, T06, T09 · **Status:** pendente
+**Onda:** 4 · **Visual:** não · **Depende de:** T01, T05, T06, T09 · **Status:** finalizado
 **O quê:** Tela de ajustes do desafio. Para o participante: "Sair do desafio". Para o organizador: editar nome, descrição, capa e estender o fim (e, antes do início, a pontuação e os ajustes do ranking reaproveitando os passos da criação), lista de participantes com Remover e Banir, lista "Banidos" com Desbanir e "Excluir desafio" com confirmação dupla.
 **Arquivos:** `app/desafio/[id]/ajustes.tsx`, `src/services/desafioAjustes.ts`, `src/hooks/useAjustesDesafio.ts`, `src/lib/desafioAjustes.ts`, `src/lib/desafioAjustes.test.ts`, `src/components/desafios/ajustes/ListaMembros.tsx`
 **Da spec:**
