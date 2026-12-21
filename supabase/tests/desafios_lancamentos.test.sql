@@ -572,8 +572,13 @@ begin
   perform public._t_as(public._t_u(2)::text);
   select * into r from public.my_challenges() where challenge_id = public._t_ch(30);
   assert r.estado = 'andamento' and r.my_rank = 1 and r.members_count = 5, format('M no 30: %s', r);
-  -- T15: o primeiro do topo de hoje é o próprio M (rank 1), e a lista traz no máximo 3.
-  assert jsonb_array_length(r.top_members) = 3 and (r.top_members #>> '{0,user_id}')::uuid = public._t_u(2),
+  -- T15: o primeiro do topo de hoje é o próprio M (rank 1). Só entra quem tem pontos (> 0): hoje só
+  -- M 25 e D 20 pontuaram (F, G e Z com 0 ficam de fora), então a lista tem 2, com os pontos de cada um.
+  assert jsonb_array_length(r.top_members) = 2
+         and (r.top_members #>> '{0,user_id}')::uuid = public._t_u(2)
+         and (r.top_members #>> '{0,points}')::int = 25
+         and (r.top_members #>> '{1,user_id}')::uuid = public._t_u(1)
+         and (r.top_members #>> '{1,points}')::int = 20,
     format('top_members andamento: %s', r.top_members);
   select * into r from public.my_challenges() where challenge_id = public._t_ch(12);
   assert r.estado = 'futuro' and r.my_rank is null and r.top_members = '[]'::jsonb, format('futuro sem posição: %s', r);
@@ -598,6 +603,40 @@ begin
     'F está abaixo de Premium';
   assert public._t_adderr(6, 30, 'corrida', 30, '{}', now() - interval '3 days') is null, 'free que caiu de plano continua lançando';
   raise notice 'OK 8: my_rank e queda de plano';
+end $$;
+
+-- ---------------------------------------------------------------------
+-- 8b. points_counted (teto diário) e top_members só com pontos > 0
+-- ---------------------------------------------------------------------
+do $$
+declare
+  v jsonb;
+  r record;
+begin
+  -- Desafio 31: 20 pts por lançamento, teto 25/dia.
+  perform public._t_mk(31, 20, 0, null, 0, 0, 25, p_preset => 'personalizado');
+  perform public._t_join(31, 2);
+  perform public._t_join(31, 5);
+  v := public._t_add(2, 31, 'corrida', 30);
+  assert (v ->> 'points_raw')::int = 20 and (v ->> 'points_counted')::int = 20, format('1º cabe no teto: %s', v);
+  v := public._t_add(2, 31, 'corrida', 30);
+  assert (v ->> 'points_raw')::int = 20 and (v ->> 'points_counted')::int = 5, format('2º estoura: conta só o que falta: %s', v);
+  v := public._t_add(2, 31, 'corrida', 30);
+  assert (v ->> 'points_raw')::int = 20 and (v ->> 'points_counted')::int = 0, format('3º após o teto conta 0: %s', v);
+  -- Outro dia tem teto próprio.
+  v := public._t_add(2, 31, 'corrida', 30, '{}', now() - interval '1 day');
+  assert (v ->> 'points_counted')::int = 20, format('ontem: teto próprio: %s', v);
+  -- Sem teto: conta tudo (desafio 20 não tem teto; 10 pts por lançamento).
+  v := public._t_add(2, 20, 'corrida', 30, '{}', now() - interval '1 day');
+  assert (v ->> 'points_counted')::int = 10 and (v ->> 'points_raw')::int = 10, format('sem teto conta tudo: %s', v);
+
+  -- top_members: só quem tem pontos > 0 (L e demais membros com 0 ficam de fora) e traz `points`.
+  perform public._t_as(public._t_u(2)::text);
+  select * into r from public.my_challenges() where challenge_id = public._t_ch(31);
+  assert jsonb_array_length(r.top_members) = 1 and (r.top_members #>> '{0,user_id}')::uuid = public._t_u(2)
+         and (r.top_members #>> '{0,points}')::int = 25, format('top só com pontos > 0: %s', r.top_members);
+  perform public._t_as(null);
+  raise notice 'OK 8b: points_counted e top_members com pontos';
 end $$;
 
 -- ---------------------------------------------------------------------

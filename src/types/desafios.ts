@@ -38,6 +38,8 @@ export type TopoMembro = {
   user_id: string;
   full_name: string | null;
   avatar_url: string | null;
+  /** Pontos no período do card; o servidor só devolve quem tem > 0. */
+  points?: number;
 };
 
 /** `challenge_preview().scoring`: resumo da pontuação para a prévia "Pontua por". */
@@ -175,7 +177,8 @@ export type PayloadLancamento = {
   calories?: number;
 };
 
-export type ResultadoLancamento = { entry_id: string; points_raw: number; local_day: DataISO };
+/** `points_counted` = o que o lançamento somou no placar do dia após o teto diário. */
+export type ResultadoLancamento = { entry_id: string; points_raw: number; points_counted: number; local_day: DataISO };
 
 /** Parâmetro `p` de `create_challenge` / `update_challenge` (no update, tudo opcional). */
 export type PayloadDesafio = {

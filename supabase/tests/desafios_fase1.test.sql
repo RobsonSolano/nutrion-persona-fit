@@ -1081,13 +1081,15 @@ begin
          and (v #>> '{scoring,activity_rules,0,points}')::int = 20
          and v #>> '{scoring,activity_rules,0,label}' is not null, format('preview: regras: %s', v #> '{scoring,activity_rules}');
 
-  -- (3) my_challenges.top_members: andamento = top 3 de hoje (W 30, D 10, depois o empate por user_id).
+  -- (3) my_challenges.top_members: andamento = topo de hoje com pontos > 0 (W 30, D 10).
   perform public._t_as(v_d::text);
   select * into r from public.my_challenges() where challenge_id = v_x;
   assert r.members_count = 4 and r.my_rank = 2, format('X do dono: %s', r);
-  assert jsonb_array_length(r.top_members) = 3, format('no máximo 3: %s', r.top_members);
+  -- Só quem tem pontos > 0 entra (101 e 102 têm 0 e ficam de fora); cada item traz `points`.
+  assert jsonb_array_length(r.top_members) = 2, format('só com pontos: %s', r.top_members);
   assert (r.top_members #>> '{0,user_id}')::uuid = v_w and (r.top_members #>> '{1,user_id}')::uuid = v_d
-         and (r.top_members #>> '{2,user_id}')::uuid = public._t_u(101), format('ordem do topo: %s', r.top_members);
+         and (r.top_members #>> '{0,points}')::int = 30 and (r.top_members #>> '{1,points}')::int = 10,
+    format('ordem e pontos do topo: %s', r.top_members);
   assert r.top_members #>> '{0,full_name}' = 'W tentativas onda1' and (r.top_members -> 0) ? 'avatar_url',
     format('campos do topo: %s', r.top_members -> 0);
   -- Futuro: sem ranking, lista vazia.

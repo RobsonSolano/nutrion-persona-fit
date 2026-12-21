@@ -12,7 +12,13 @@ export async function lancarAtividade(payload: PayloadLancamento): Promise<Resul
   if (!r || typeof r.entry_id !== 'string' || typeof r.points_raw !== 'number') {
     throw new Error('Resposta inválida ao lançar a atividade.');
   }
-  return { entry_id: r.entry_id, points_raw: r.points_raw, local_day: String(r.local_day ?? '') };
+  return {
+    entry_id: r.entry_id,
+    points_raw: r.points_raw,
+    // Servidor antigo sem o campo: cai no valor cru.
+    points_counted: typeof r.points_counted === 'number' ? r.points_counted : r.points_raw,
+    local_day: String(r.local_day ?? ''),
+  };
 }
 
 /** `delete_challenge_entry`: só o autor, até 24 h (`lancamento_prazo_apagar` depois disso). */
