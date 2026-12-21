@@ -304,7 +304,7 @@ Catálogo: o app lê `activity_types` direto (`select key, label, category, kind
 ---
 
 ### T08 — Aba Desafios, selo e "Meus desafios"
-**Onda:** 3 · **Visual:** não · **Depende de:** T03, T04, T05, T06 · **Status:** pendente
+**Onda:** 3 · **Visual:** não · **Depende de:** T03, T04, T05, T06 · **Status:** finalizado
 **O quê:** Pôr a aba Desafios no rodapé (só para comum/aluno liberado, sem piscar), com o selo de pedidos pendentes, e a tela da aba com "Meus desafios": botões "Código" e "Novo", seções Em andamento / Aguardando aprovação / Encerrados, card do desafio e estado vazio.
 **Arquivos:** `app/(tabs)/_layout.tsx`, `app/(tabs)/desafios.tsx`, `src/lib/meusDesafios.ts`, `src/lib/meusDesafios.test.ts`, `src/components/desafios/CardDesafio.tsx`, `src/components/desafios/DesafiosVazio.tsx`
 **Da spec:**
@@ -328,7 +328,7 @@ Catálogo: o app lê `activity_types` direto (`select key, label, category, kind
 ---
 
 ### T09 — Criar desafio (3 passos + Personalizado + limite do plano)
-**Onda:** 3 · **Visual:** não · **Depende de:** T02, T05, T06 · **Status:** pendente
+**Onda:** 3 · **Visual:** não · **Depende de:** T02, T05, T06 · **Status:** finalizado
 **O quê:** Fluxo de criação em 3 passos (capa/nome/datas; como pontua, com modos prontos e Personalizado e prévia; ajustes do ranking), com aceite dos termos na primeira vez, aviso de limite do plano e paywall `challenge_multi`; ao concluir, abre a tela de convite. Inclui o item novo no paywall do Premium.
 **Arquivos:** `app/desafio/novo.tsx`, `src/components/desafios/criar/PassoCapa.tsx`, `src/components/desafios/criar/PassoPontuacao.tsx`, `src/components/desafios/criar/EditorPersonalizado.tsx`, `src/components/desafios/criar/PassoAjustes.tsx`, `src/lib/challengeForm.ts`, `src/lib/challengeForm.test.ts`, `src/services/desafioCriar.ts`, `src/hooks/useCriarDesafio.ts`, `src/lib/paywallContent.ts`, `src/lib/paywallContent.test.ts`, `src/lib/purchaseSelection.ts`, `src/lib/purchaseSelection.test.ts`, `src/types/billing.ts`
 **Da spec:**
@@ -357,7 +357,7 @@ Catálogo: o app lê `activity_types` direto (`select key, label, category, kind
 ---
 
 ### T10 — Convite e "Entrar com código"
-**Onda:** 3 · **Visual:** não · **Depende de:** T03, T05, T06, T07 · **Status:** pendente
+**Onda:** 3 · **Visual:** não · **Depende de:** T03, T05, T06, T07 · **Status:** finalizado
 **O quê:** Tela de convite do organizador (código grande, "Convidar" pelo compartilhamento nativo, "Novo" gera outro código) e tela "Entrar" (digitar ou receber o código pelo deep link, prévia do desafio, "Pedir para entrar" com termos na primeira vez, limite do plano e "Em breve" para quem não está liberado). Pedido enviado dispara o push ao organizador.
 **Arquivos:** `app/desafio/entrar.tsx`, `app/desafio/[id]/convite.tsx`, `src/lib/challengeCodigo.ts`, `src/lib/challengeCodigo.test.ts`, `src/services/desafioConvite.ts`, `src/hooks/useConviteDesafio.ts`, `src/components/desafios/DesafiosEmBreve.tsx`
 **Da spec:**
@@ -381,7 +381,7 @@ Catálogo: o app lê `activity_types` direto (`select key, label, category, kind
 ---
 
 ### T11 — Tela do desafio (Atividades, Ranking, Regras)
-**Onda:** 3 · **Visual:** não · **Depende de:** T03, T04, T05, T06 · **Status:** pendente
+**Onda:** 3 · **Visual:** não · **Depende de:** T03, T04, T05, T06 · **Status:** finalizado
 **O quê:** Tela principal do desafio: capa com o nome, faixa Líder × Você, seletor Atividades / Ranking / Regras, botão flutuante "Lançar" (só em andamento), atalhos do organizador (Convidar, Pedidos com contagem, Ajustes) e do participante (Ajustes, para sair). Atividades agrupadas por dia com paginação; ranking com abas de período, top 1 em destaque e "Você" fixado; regras do desafio; estado encerrado com o campeão.
 **Arquivos:** `app/desafio/[id]/index.tsx`, `src/services/desafioDetalhe.ts`, `src/hooks/useDesafioDetalhe.ts`, `src/lib/desafioRegrasTexto.ts`, `src/lib/desafioRegrasTexto.test.ts`, `src/components/desafios/detalhe/FaixaLiderVoce.tsx`, `src/components/desafios/detalhe/AbaAtividades.tsx`, `src/components/desafios/detalhe/ItemAtividade.tsx`, `src/components/desafios/detalhe/AbaRanking.tsx`, `src/components/desafios/detalhe/AbaRegras.tsx`
 **Da spec:**
