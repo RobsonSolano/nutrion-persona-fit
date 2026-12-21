@@ -58,6 +58,21 @@ exception when others then
 end;
 $$;
 
+-- Para RPCs que devolvem jsonb: devolve o campo `erro` do retorno (sem raise), ou
+-- 'RAISE:<mensagem>' se a chamada deu raise. Usado pelo preview e pelo pedido de entrada (DS-09).
+create function public._t_erro(p_uid uuid, p_sql text) returns text language plpgsql as $$
+declare v jsonb;
+begin
+  perform public._t_as(p_uid::text);
+  execute p_sql into v;
+  perform public._t_as(null);
+  return v ->> 'erro';
+exception when others then
+  perform public._t_as(null);
+  return 'RAISE:' || sqlerrm;
+end;
+$$;
+
 create function public._t_state(p_uid uuid, p_sql text) returns text language plpgsql as $$
 begin
   perform public._t_as(p_uid::text);
@@ -131,7 +146,8 @@ insert into public.profiles (id, role, coach_id, user_number, full_name) values
   (public._t_u(13), 'comum',     null,            9713, 'F cai de plano onda1'),
   (public._t_u(14), 'comum',     null,            9714, 'E encerrado onda1'),
   (public._t_u(15), 'comum',     null,            9715, 'K exclui conta onda1'),
-  (public._t_u(16), 'comum',     null,            9716, 'Q extra onda1');
+  (public._t_u(16), 'comum',     null,            9716, 'Q extra onda1'),
+  (public._t_u(17), 'comum',     null,            9717, 'X limite de tentativas onda1');
 
 insert into public.profiles (id, role, coach_id, user_number, full_name)
 select public._t_u(100 + i), 'comum', null, 9800 + i, 'Fake ' || i || ' onda1'
@@ -495,10 +511,13 @@ declare
   v_msg text;
 begin
   -- Código inválido (formato e inexistente) não revela nada.
-  assert public._t_err(v_m, $q$select public.request_join_challenge('XXXX')$q$) = 'desafio_codigo_invalido', 'código curto';
-  assert public._t_err(v_m, $q$select public.request_join_challenge('ABCDEFGH')$q$) = 'desafio_codigo_invalido', 'código inexistente';
-  assert public._t_err(v_m, $q$select public.request_join_challenge(null)$q$) = 'desafio_codigo_invalido', 'código nulo';
-  assert public._t_err(v_m, $q$select public.challenge_preview('01OI0000')$q$) = 'desafio_codigo_invalido', 'preview com código inválido';
+  -- (DS-09: código inválido não dá raise, devolve {erro}; assim a tentativa fica gravada.)
+  assert public._t_erro(v_m, $q$select public.request_join_challenge('XXXX')$q$) = 'desafio_codigo_invalido', 'código curto';
+  assert public._t_erro(v_m, $q$select public.request_join_challenge('ABCDEFGH')$q$) = 'desafio_codigo_invalido', 'código inexistente';
+  assert public._t_erro(v_m, $q$select public.request_join_challenge(null)$q$) = 'desafio_codigo_invalido', 'código nulo';
+  assert public._t_erro(v_m, $q$select public.challenge_preview('01OI0000')$q$) = 'desafio_codigo_invalido', 'preview com código inválido';
+  -- Zera o contador de M: o limite de 10/hora é coberto na seção 11 e não pode contaminar o resto.
+  delete from public.challenge_join_attempts where user_id = v_m;
 
   -- Preview do código válido (aceita minúsculas e hífen).
   perform public._t_as(v_m::text);
@@ -600,9 +619,9 @@ begin
   perform public._t_as(null);
   assert v ->> 'status' = 'rejected', 'recusado';
   -- Mesmo código: não revela a recusa.
-  assert public._t_err(v_r, format('select public.request_join_challenge(%L)', v_old)) = 'desafio_codigo_invalido',
+  assert public._t_erro(v_r, format('select public.request_join_challenge(%L)', v_old)) = 'desafio_codigo_invalido',
     'recusado com o mesmo código';
-  assert public._t_err(v_r, format('select public.request_join_challenge(%L)', lower(v_old))) = 'desafio_codigo_invalido',
+  assert public._t_erro(v_r, format('select public.request_join_challenge(%L)', lower(v_old))) = 'desafio_codigo_invalido',
     'recusado com o mesmo código em minúsculas';
 
   -- Dono gira o código: o antigo morre na hora.
@@ -611,9 +630,9 @@ begin
   perform public._t_as(null);
   assert v_new ~ '^[A-HJ-NP-Z2-9]{8}$' and v_new <> v_old, 'código novo diferente';
   assert (select invite_code from public.challenges where id = v_ch) = v_new, 'código gravado';
-  assert public._t_err(v_b, format('select public.request_join_challenge(%L)', v_old)) = 'desafio_codigo_invalido',
+  assert public._t_erro(v_b, format('select public.request_join_challenge(%L)', v_old)) = 'desafio_codigo_invalido',
     'código antigo parou de funcionar';
-  assert public._t_err(v_b, format('select public.challenge_preview(%L)', v_old)) = 'desafio_codigo_invalido',
+  assert public._t_erro(v_b, format('select public.challenge_preview(%L)', v_old)) = 'desafio_codigo_invalido',
     'preview com código antigo';
 
   -- Recusado volta com código diferente.
@@ -796,6 +815,7 @@ do $$
 declare
   v_w uuid := public._t_u(11);
   v_code text := public._t_get('code1');
+  i int;
 begin
   -- Tentativas antigas (> 1 h) não contam.
   insert into public.challenge_join_attempts (user_id, attempted_at)
@@ -808,8 +828,28 @@ begin
   perform public._t_as(null);
   assert (select count(*) from public.challenge_join_attempts where user_id = v_w and attempted_at > now() - interval '1 hour') = 10,
     'preview válido registra a tentativa';
-  assert public._t_err(v_w, format('select public.challenge_preview(%L)', v_code)) = 'desafio_muitas_tentativas', '11ª tentativa no preview';
-  assert public._t_err(v_w, format('select public.request_join_challenge(%L)', v_code)) = 'desafio_muitas_tentativas', 'pedido também respeita o limite';
+  assert public._t_erro(v_w, format('select public.challenge_preview(%L)', v_code)) = 'desafio_muitas_tentativas', '11ª tentativa no preview';
+  assert public._t_erro(v_w, format('select public.request_join_challenge(%L)', v_code)) = 'desafio_muitas_tentativas', 'pedido também respeita o limite';
+
+  -- Correção DS-09: os códigos INVÁLIDOS também contam (a tentativa fica gravada porque a função
+  -- retorna {erro} em vez de dar raise). X: 5 previews + 5 pedidos inválidos, sem tentativa antiga.
+  insert into public.desafios_liberados (user_id, observacao) values (public._t_u(17), 'teste onda1')
+    on conflict (user_id) do nothing;
+  insert into public.challenge_terms_acceptances (user_id, version) values (public._t_u(17), 'v1')
+    on conflict (user_id) do nothing;
+  delete from public.challenge_join_attempts where user_id = public._t_u(17);
+  for i in 1..5 loop
+    assert public._t_erro(public._t_u(17), $q$select public.challenge_preview('ABCDEFGH')$q$) = 'desafio_codigo_invalido',
+      format('preview inválido %s', i);
+    assert public._t_erro(public._t_u(17), $q$select public.request_join_challenge('ABCDEFGH')$q$) = 'desafio_codigo_invalido',
+      format('pedido inválido %s', i);
+  end loop;
+  assert (select count(*) from public.challenge_join_attempts where user_id = public._t_u(17)) = 10,
+    'as 10 tentativas inválidas ficaram gravadas';
+  assert public._t_erro(public._t_u(17), format('select public.challenge_preview(%L)', v_code)) = 'desafio_muitas_tentativas',
+    '11ª chamada (código até válido) devolve desafio_muitas_tentativas';
+  assert public._t_erro(public._t_u(17), $q$select public.request_join_challenge('ABCDEFGH')$q$) = 'desafio_muitas_tentativas',
+    'pedido na 11ª também devolve desafio_muitas_tentativas';
   raise notice 'OK 11: limite de tentativas';
 end $$;
 
