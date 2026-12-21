@@ -30,6 +30,7 @@ import {
 import { rotuloPeriodoDesafio } from '@/lib/challengePeriods';
 import { MAX_MEMBROS_DESAFIO } from '@/lib/meusDesafios';
 import { precisaPremiumParaNovo } from '@/lib/desafioLimite';
+import { voltarOuIr } from '@/lib/voltarOuIr';
 import { estadoEntradaDesafios } from '@/lib/desafiosLiberacao';
 import { friendlyMessage } from '@/lib/friendlyError';
 import { handleNeedsUpgrade } from '@/lib/paywall';
@@ -80,11 +81,10 @@ function FluxoEntrar() {
     desafios: meusQ.data ?? [],
   });
 
-  // Erro da prévia: alerta uma vez por código (código inválido, muitas tentativas...).
+  // Erro da prévia: só registra; o texto aparece no campo (sem alerta duplicado).
   useEffect(() => {
     if (previaQ.isError) {
       captureError(previaQ.error, { tela: 'desafio-entrar-previa' });
-      alert.showError(previaQ.error);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [previaQ.error]);
@@ -165,7 +165,7 @@ function FluxoEntrar() {
       <KeyboardAvoidingView behavior="padding" className="flex-1">
         <View className="flex-row items-center gap-3 px-5 py-3">
           <Pressable
-            onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)' as Href))}
+            onPress={() => voltarOuIr(router, '/(tabs)')}
             hitSlop={12}
             testID="entrar-voltar"
             className="h-10 w-10 rounded-2xl bg-surface-raised border border-border items-center justify-center active:opacity-70"
