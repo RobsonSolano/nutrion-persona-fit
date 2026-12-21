@@ -1682,7 +1682,36 @@ expo-task-manager, react-native-maps, expo-sqlite, react-native-view-shot, expo-
 - **Apple:** 1.6.0 (build 7) enviada à revisão; Privacidade do app publicada com Localização precisa (funcionalidade,
   vinculada, sem rastreamento); notas para o revisor reescritas (inclui o "Em breve" da liberação gradual).
   Lançamento **manual**: depois de aprovada, o dev clica em lançar.
-- **Depois das duas no ar** (conferir a 1.6.0 na página das duas lojas): `app_config.recommended_version = '1.6.0'`.
+- **Aprovadas:** Play publicou em 2026-12-20 16:58 (9 min após o envio); Apple aprovou e o dev lançou em 2026-12-21.
+  `recommended_version = '1.6.0'` aplicado em 2026-12-21, por decisão do dev, logo após o lançamento na Apple (a página
+  pública da App Store ainda mostrava 1.5.0 por algumas horas de propagação). `min_version` segue nulo.
+- **Liberado para todos em 2026-12-21** (`cardio_liberado = true`, a pedido do dev, depois do 2º teste na rua). A tabela
+  `cardio_liberados` segue com as 3 contas, sem efeito agora. Anúncio: 2 linhas em `announcements` (comum e aluno, CTA `/treino`, até 20/01/2027), rodadas pelo dev em 21/12.
+
+### OTA da 1.6.0: rota do GPS (2026-12-21)
+- Teste do dev na rua (caminhada até a academia): rota em zigue-zague "entrando nas casas" e linha verde borrada no card.
+  Causa: precisão média de 15 m com uma leitura a cada ~5 s (passo ~7 m, menor que o erro) e todos os pontos desenhados
+  crus. Correção: `src/lib/cardioRotaSuave.ts` (Kalman de velocidade constante + RTS, espetos perdem peso, aceleração
+  conforme a velocidade) em `finalizarRota`, `segmentosParaDesenho` e no desenho ao vivo. Traço: contorno escuro no
+  lugar do brilho verde, e no card de mapa a rota passou para cima do véu escuro (o véu apagava o verde em 35–80%).
+- Conferido no emulador (Pixel 8, APK preview 9 + OTA preview) com caminhada simulada: linha reta, esquina preservada,
+  verde cheio no card. Rotas salvas antes do OTA continuam como estavam (a polyline salva não tem horário/precisão).
+- OTA de produção publicado em 2026-12-21 ("Melhorias de desempenho e correções", commit 1b57658), junto com a
+  permissão de notificação no GPS e o plural da visão do professor.
+- **Fora do escopo, anotado:** a distância soma o tremido do GPS quando o ruído é maior que o passo (no emulador, 270 m
+  viraram 440 m; nas duas caminhadas reais do dev, ida 0,31 km e volta 0,37 km). Candidato: medir a distância sobre a
+  rota suavizada, com teste da fixture do Ibirapuera para não piorar o caso bom.
+- **2º teste na rua (corrida, 21/12, precisão média 9,7 m):** sem zigue-zague; restaram (1) espora de 7 m voltando a
+  128° no fim, corrigida em `aparaEsporas` (perna de ponta < 15 m com curva > 100° sai, depois do Douglas-Peucker;
+  `segmentosFinais` = rota salva e resumo) e publicada no OTA de 21/12 (commit 85d8265); (2) gancho perto do início,
+  provavelmente a travessia da rua (real); (3) trecho deslocado 10–15 m da R. Albuquerque Lins: desvio constante por
+  reflexo nos prédios, que suavização não corrige.
+- **Decisão do dev (21/12):** encaixar a rota na rua ("snap to road", ex.: Google Roads API) fica para o futuro, com
+  recurso pago. Antes de ligar: atualizar a política de privacidade e a Segurança dos dados (a rota passaria a ir a
+  terceiro) e levantar o custo por atividade salva.
+- **Armadilha:** publicar OTA sempre com `npm run update:production -- "<mensagem>"` (ou `update:preview`). Esses scripts
+  passam `--environment`, que injeta as `EXPO_PUBLIC_*` do EAS. `eas update` direto sai sem elas: o app cai ao abrir
+  ("EXPO_PUBLIC_SUPABASE_URL ... precisam estar definidos") e o expo-updates volta sozinho para o update anterior.
 - Pendente (não urgente): classificação etária da Apple (localização e encontros), obrigatória a partir de 15/01/2027.
 
 ### Na develop, esperando o primeiro OTA da 1.6.0 (só JS)

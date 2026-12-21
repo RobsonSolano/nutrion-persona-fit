@@ -1,7 +1,7 @@
 // Fixture do trajeto GPS: rota real a pé no Parque Ibirapuera (~5,08 km) e gerador
 // determinístico de leituras simuladas (modelo de ruído do POC). Só para testes.
 import { haversineM } from './cardioGps';
-import { decodePolyline, type Ponto } from './polyline';
+import { decodePolyline, M_POR_GRAU_LAT, metrosPorGrauLng, type Ponto } from './polyline';
 
 // Copiada literalmente da linha 220 do POC (as barras duplas viram uma barra no JS).
 export const ROTA_IBIRAPUERA = "po|nChnx{GPU`@q@Na@NYp@uBpBmFr@kBVo@JQDITYVWROHIXQn@WrCmAzFaCVQPs@FKXUQGe@ZUFAGVIJIHKFQFOBWOWNVP?VANAHIJMFMFDe@r@?NXSNIv@KRQJLNOt@aAv@eAl@y@^i@d@o@QK`AkAh@[dBk@d@GXAR@VBn@H@@XHh@Pf@d@JJDDHNTh@@DRj@b@zAHVBLVtAHr@@NRtA?F?z@?{@rBfAPIFXJAXAR?J@VDHBLJRTZr@L^DHOLNL~@j@D`@AX}@hAOTBRV^VNXb@RDPOG[C]NWTE??RJHTB`AJj@f@n@FNRn@Xj@i@bAKb@APw@Cc@?E?GBc@Fe@Ne@Ro@^SJIDIJw@d@q@b@URq@j@QTO\\Wr@Sd@M^B?ADg@d@E@e@\\m@^_@L]Bc@D_@?k@K[C[@g@H@E[H]JUFc@N_@JQBI@_@B[?]AOC[Cg@GiAGmF_@o@IuAW]Mk@UGEKEYCFFJFd@Ne@OKGGG[EUCY?c@@QBQ@]DyAH?LgBPc@GgBeAq@}@i@oAGWAK@JFVh@nAp@|@fBdAb@FfBQ?Ma@@_@?WEWC[Ic@Oi@[]]a@q@So@Su@Ug@ACEACAE@C?CBCBCDGXCAGAKCKKNS";
@@ -62,7 +62,7 @@ function posicaoEm(m: number): Ponto {
 }
 
 /** PRNG com semente (mulberry32), devolve números em [0, 1). */
-function mulberry32(semente: number): () => number {
+export function mulberry32(semente: number): () => number {
   let a = semente >>> 0;
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;
@@ -70,6 +70,15 @@ function mulberry32(semente: number): () => number {
     t = Math.imul(t ^ (t >>> 15), t | 1);
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Normal padrão (Box-Muller) a partir de um gerador uniforme. */
+export function gaussiano(rng: () => number): () => number {
+  return () => {
+    let u = 0;
+    while (u === 0) u = rng();
+    return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rng());
   };
 }
 
@@ -90,11 +99,7 @@ export function gerarLeiturasSimuladas(op: OpcoesSimulacao): LeituraSimulada[] {
     maxLeituras = Number.POSITIVE_INFINITY,
   } = op;
   const rng = mulberry32(semente);
-  const gauss = () => {
-    let u = 0;
-    while (u === 0) u = rng();
-    return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rng());
-  };
+  const gauss = gaussiano(rng);
   const { totalM } = rotaMedida();
   const fila = [...paradas].sort((a, b) => a.emM - b.emM);
   const leituras: LeituraSimulada[] = [];
@@ -112,8 +117,8 @@ export function gerarLeiturasSimuladas(op: OpcoesSimulacao): LeituraSimulada[] {
     ny = 0.96 * ny + gauss() * ac * 0.07;
     const ex = nx + (ruim ? gauss() * acc : 0);
     const ey = ny + (ruim ? gauss() * acc : 0);
-    const lat = real.lat + ey / 110540;
-    const lng = real.lng + ex / (111320 * Math.cos((real.lat * Math.PI) / 180));
+    const lat = real.lat + ey / M_POR_GRAU_LAT;
+    const lng = real.lng + ex / metrosPorGrauLng(real.lat);
     if (fila.length > 0 && dv >= fila[0].emM) {
       paradoRestante = fila[0].duracaoS;
       fila.shift();

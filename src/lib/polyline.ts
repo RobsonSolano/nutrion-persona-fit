@@ -13,6 +13,10 @@ export type Bbox = {
 
 const FATOR = 1e5;
 
+/** Metros por grau de latitude e de longitude (na latitude dada): projeção local, boa para poucos km. */
+export const M_POR_GRAU_LAT = 110540;
+export const metrosPorGrauLng = (lat: number): number => 111320 * Math.cos((lat * Math.PI) / 180);
+
 /** Decodifica o texto em pontos. Texto vazio/nulo → []; texto truncado ignora o ponto incompleto. */
 export function decodePolyline(encoded: string | null | undefined): Ponto[] {
   if (!encoded) return [];
@@ -140,9 +144,9 @@ export function simplificarRota(pontos: Ponto[], toleranciaM: number): Ponto[] {
   const n = pontos.length;
   if (n < 3) return pontos.map((p) => ({ ...p }));
 
-  const cos = Math.cos((pontos[0].lat * Math.PI) / 180);
-  const xs = pontos.map((p) => p.lng * 111320 * cos);
-  const ys = pontos.map((p) => p.lat * 110540);
+  const mLng = metrosPorGrauLng(pontos[0].lat);
+  const xs = pontos.map((p) => p.lng * mLng);
+  const ys = pontos.map((p) => p.lat * M_POR_GRAU_LAT);
 
   const distSegmento = (i: number, a: number, b: number): number => {
     const dx = xs[b] - xs[a];

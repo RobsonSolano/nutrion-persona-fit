@@ -18,7 +18,7 @@ import {
 } from './cardioSessao';
 import { gerarLeiturasSimuladas } from './cardioGps.fixture';
 import { decodePolyline } from './polyline';
-import type { PontoGps } from './cardioGps';
+import { haversineM, type PontoGps } from './cardioGps';
 
 const T0 = 1_700_000_000_000;
 
@@ -168,14 +168,15 @@ describe('recuperação, finalização e rota', () => {
     expect(dec.length).toBe(r.simplificados);
     expect(r.brutos).toBe(gravados.length);
     expect(r.simplificados).toBeLessThan(r.brutos);
-    expect(r.startLat).toBe(gravados[0].lat);
-    expect(r.startLng).toBe(gravados[0].lng);
-    expect(Math.abs(dec[0].lat - gravados[0].lat)).toBeLessThan(1e-5);
-    for (const p of gravados) {
-      expect(p.lat).toBeGreaterThanOrEqual(r.bbox.minLat - 1e-9);
-      expect(p.lat).toBeLessThanOrEqual(r.bbox.maxLat + 1e-9);
-      expect(p.lng).toBeGreaterThanOrEqual(r.bbox.minLng - 1e-9);
-      expect(p.lng).toBeLessThanOrEqual(r.bbox.maxLng + 1e-9);
+    // A rota é suavizada: o início é o começo da linha (perto da 1ª leitura) e a caixa contém a linha.
+    expect(Math.abs(dec[0].lat - r.startLat)).toBeLessThan(1e-5);
+    expect(Math.abs(dec[0].lng - r.startLng)).toBeLessThan(1e-5);
+    expect(haversineM({ lat: r.startLat, lng: r.startLng }, gravados[0])).toBeLessThan(15);
+    for (const p of dec) {
+      expect(p.lat).toBeGreaterThanOrEqual(r.bbox.minLat - 1e-5);
+      expect(p.lat).toBeLessThanOrEqual(r.bbox.maxLat + 1e-5);
+      expect(p.lng).toBeGreaterThanOrEqual(r.bbox.minLng - 1e-5);
+      expect(p.lng).toBeLessThanOrEqual(r.bbox.maxLng + 1e-5);
     }
   });
 

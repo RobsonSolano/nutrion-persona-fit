@@ -3,6 +3,7 @@
 import { modalidade, type CardioActivityType } from './cardioActivity';
 import type { CardioSplit } from './cardioFormat';
 import type { Ponto } from './polyline';
+import { suavizarPontos } from './cardioRotaSuave';
 
 export type PontoGps = {
   ts: number; // milissegundos
@@ -194,12 +195,15 @@ export function qualidadeGps(t: Trajeto): {
   };
 }
 
-/** Um array de pontos por segmento (ordem de chegada); segmentos com menos de 2 pontos saem. */
+/**
+ * Um array de pontos por segmento (ordem de chegada), já suavizado para o desenho (ver
+ * cardioRotaSuave); segmentos com menos de 2 pontos saem.
+ */
 export function segmentosParaDesenho(pontos: PontoGps[]): Ponto[][] {
   const grupos: Ponto[][] = [];
   let atual: Ponto[] = [];
   let seg: number | null = null;
-  for (const p of pontos) {
+  for (const p of suavizarPontos(pontos)) {
     if (seg !== null && p.segment !== seg) {
       grupos.push(atual);
       atual = [];

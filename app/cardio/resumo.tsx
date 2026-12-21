@@ -15,7 +15,7 @@ import { useAbrirCompartilharCardio } from '@/hooks/useAbrirCompartilharCardio';
 import { useCadenciaDoResumo } from '@/hooks/useCadenciaDoResumo';
 import { useCardioGpsStore } from '@/stores/useCardioGpsStore';
 import { modalidade, rotuloModalidade } from '@/lib/cardioActivity';
-import { segmentosParaDesenho, type PontoGps } from '@/lib/cardioGps';
+import type { PontoGps } from '@/lib/cardioGps';
 import { mediasDoResumo } from '@/lib/cardioMedias';
 import { finalizarRota, metricasAoVivo } from '@/lib/cardioSessao';
 import { barrasParciais, montarPayloadResumo, textoQualidadeGps } from '@/lib/cardioResumo';
@@ -101,7 +101,8 @@ export default function CardioResumoScreen() {
   const pronto = fase === 'finalizado' && !!sessao && sessao.finalizadoEm !== null && pontos !== null;
 
   const rota = useMemo(() => (pontos ? finalizarRota(pontos) : null), [pontos]);
-  const segmentos = useMemo(() => (pontos ? segmentosParaDesenho(pontos) : undefined), [pontos]);
+  // Mesma linha que vai ser salva (suavizada, simplificada e sem esporas nas pontas).
+  const segmentos = rota?.segmentos;
   const metricas = useMemo(
     () => (sessao && sessao.finalizadoEm !== null ? metricasAoVivo(sessao, sessao.finalizadoEm, pesoKg) : null),
     [sessao, pesoKg],
