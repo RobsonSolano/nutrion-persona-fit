@@ -1,7 +1,7 @@
 // "Lançar em" (spec 2026-12-20-desafios, T16): lançar a mesma atividade em
 // vários desafios. Lógica pura, sem RN; o servidor valida cada lançamento.
 
-import { calcularPontos, explicarPontos, type Lancamento, type RegraPontuacao } from './challengeScoring';
+import { calcularPontos, explicarPontos, pts, type Lancamento, type RegraPontuacao } from './challengeScoring';
 import type { EstadoDesafio, PayloadLancamento } from '@/types/desafios';
 
 export type CandidatoLancar = {
@@ -62,7 +62,6 @@ export type ResumoLancamento = {
   falharamIds: string[];
 };
 
-const pts = (n: number) => `${n} ${n === 1 ? 'pt' : 'pts'}`;
 
 /** Texto do aviso final: o que entrou e, se algum falhou, quais e por quê. */
 export function resumirResultadoLancamento(rs: ResultadoPorDesafio[]): ResumoLancamento {

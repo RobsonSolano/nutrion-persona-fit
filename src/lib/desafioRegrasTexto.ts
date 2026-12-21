@@ -3,7 +3,7 @@
  * Regra pura (sem react-native/expo), testada em desafioRegrasTexto.test.ts.
  */
 import { ROTULO_PERIODO, rotuloPeriodoDesafio, type PeriodoRanking } from './challengePeriods';
-import { formasLigadas, type RegraPontuacao } from './challengeScoring';
+import { formasLigadas, pts, type RegraPontuacao } from './challengeScoring';
 
 export type RegrasEntrada = {
   scoring_preset: 'presenca' | 'minutos' | 'calorias' | 'distancia' | 'personalizado';
@@ -29,7 +29,6 @@ export type RegrasTexto = {
   atividades: { rotulo: string; texto: string }[];
 };
 
-const pts = (n: number) => `${n} ${n === 1 ? 'pt' : 'pts'}`;
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 
 export function linhasRegras(e: RegrasEntrada): RegrasTexto {

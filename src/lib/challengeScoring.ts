@@ -102,7 +102,7 @@ export function formasLigadas(regra: RegraPontuacao): FormaPontuacao[] {
 
 export type ParcelaExplicada = { forma: FormaPontuacao; rotulo: string; pontos: number };
 
-const pts = (n: number) => `${n} ${n === 1 ? 'pt' : 'pts'}`;
+export const pts = (n: number) => `${n} ${n === 1 ? 'pt' : 'pts'}`;
 
 /** Parcelas > 0 e o total, para a prévia ("10 por lançamento + 15 da corrida = 25 pts"). */
 export function explicarPontos(
