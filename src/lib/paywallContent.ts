@@ -87,6 +87,29 @@ const CHALLENGE_MULTI: PaywallContent = {
   priceHint: PRICE_HINT,
 };
 
+/** Recursos que só o Premium libera: vender o Pro não resolve e o selo não pode dizer "PRO". */
+export function featureSoPremium(feature: string | undefined): boolean {
+  return feature === 'coach_discovery' || feature === 'challenge_multi';
+}
+
+export type AlunoNotice = { title: string; message: string };
+
+/** Aviso do paywall para aluno (que não compra plano): a IA depende do professor; Desafios não. */
+export function alunoNotice(feature: string | undefined): AlunoNotice {
+  if (feature === 'challenge_multi') {
+    return {
+      title: 'Vários desafios',
+      message:
+        'No plano grátis você pode estar em 1 desafio por vez. Participar de vários desafios é um recurso do Premium.',
+    };
+  }
+  return {
+    title: 'Acesso pelo seu professor',
+    message:
+      'Seu acesso à IA depende do plano do seu professor. Fale com ele(a) pra liberar esses recursos no seu acompanhamento.',
+  };
+}
+
 /** 'upgrade' = o usuário abriu o paywall por conta própria (não bateu no limite). */
 export type PaywallOrigin = 'upgrade';
 

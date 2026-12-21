@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { paywallContent, planContent, coachUpgradeFeature, renewalNotice, legalLinks } from './paywallContent';
+import { paywallContent, planContent, coachUpgradeFeature, alunoNotice, renewalNotice, legalLinks } from './paywallContent';
 
 describe('paywallContent', () => {
   it('chat e sanity_check apontam pro plano pessoal', () => {
@@ -37,6 +37,19 @@ describe('paywallContent', () => {
     expect(c.planLabel).toBe('Plano Pessoal Premium');
     expect(c.bullets.length).toBeGreaterThan(0);
     expect(c.bullets.join(' ').toLowerCase()).toContain('desafio');
+  });
+
+  it('challenge_multi para aluno fala de desafios, não de IA do professor', () => {
+    const n = alunoNotice('challenge_multi');
+    expect(n.title).toBe('Vários desafios');
+    expect(n.message).toContain('1 desafio por vez');
+    expect(`${n.title} ${n.message}`).not.toMatch(/\bIA\b/);
+    expect(`${n.title} ${n.message}`.toLowerCase()).not.toContain('professor');
+  });
+
+  it('aluno em outras features mantém o aviso do acesso pelo professor', () => {
+    expect(alunoNotice('chat').title).toBe('Acesso pelo seu professor');
+    expect(alunoNotice(undefined).message).toContain('plano do seu professor');
   });
 
   it('ELITE-06 student_limit lista Pro 5, Premium 20 e Elite 50 alunos', () => {

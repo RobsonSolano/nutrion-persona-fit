@@ -8,7 +8,7 @@ import Screen from '@/components/ui/Screen';
 import Card from '@/components/ui/Card';
 import Button from '@/components/ui/Button';
 import { colors } from '@/lib/theme';
-import { paywallContent, planContent, renewalNotice, legalLinks } from '@/lib/paywallContent';
+import { alunoNotice, paywallContent, planContent, renewalNotice, legalLinks } from '@/lib/paywallContent';
 import { useLegalDocs } from '@/hooks/useLegalDocs';
 import { useProfile } from '@/hooks/useProfile';
 import { useAuth } from '@/hooks/useAuth';
@@ -64,6 +64,7 @@ export default function PaywallScreen() {
   const role = profile?.role as Role | undefined;
   const currentTier = entitlement?.tier ?? 'free';
   const isAluno = role === 'aluno';
+  const alunoAviso = alunoNotice(feature);
   const plans = availablePlans({ role, currentTier });
   const recommendedId = selectProductId({
     role,
@@ -219,12 +220,9 @@ export default function PaywallScreen() {
           ) : isAluno ? (
             <Card padding="lg">
               <Text className="text-text text-base font-semibold mb-1">
-                Acesso pelo seu professor
+                {alunoAviso.title}
               </Text>
-              <Text className="text-text-dim text-[15px] leading-5">
-                Seu acesso à IA depende do plano do seu professor. Fale com ele(a) pra liberar
-                esses recursos no seu acompanhamento.
-              </Text>
+              <Text className="text-text-dim text-[15px] leading-5">{alunoAviso.message}</Text>
             </Card>
           ) : plans.length === 0 && isTopPlanLimit ? (
             <Card padding="lg">
