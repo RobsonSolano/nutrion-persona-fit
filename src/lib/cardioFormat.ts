@@ -11,7 +11,7 @@ export type CardioSplit = {
 export type FonteCalorias = 'estimated' | 'user' | null | undefined;
 
 const DIAS_SEMANA = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
-const MESES = [
+export const MESES = [
   'jan', 'fev', 'mar', 'abr', 'mai', 'jun',
   'jul', 'ago', 'set', 'out', 'nov', 'dez',
 ];
