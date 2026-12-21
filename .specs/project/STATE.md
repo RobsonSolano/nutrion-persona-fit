@@ -1686,7 +1686,7 @@ expo-task-manager, react-native-maps, expo-sqlite, react-native-view-shot, expo-
   `recommended_version = '1.6.0'` aplicado em 2026-12-21, por decisão do dev, logo após o lançamento na Apple (a página
   pública da App Store ainda mostrava 1.5.0 por algumas horas de propagação). `min_version` segue nulo.
 - **Liberado para todos em 2026-12-21** (`cardio_liberado = true`, a pedido do dev, depois do 2º teste na rua). A tabela
-  `cardio_liberados` segue com as 3 contas, sem efeito agora. Anúncio da novidade: pendente de decisão do dev.
+  `cardio_liberados` segue com as 3 contas, sem efeito agora. Anúncio: 2 linhas em `announcements` (comum e aluno, CTA `/treino`, até 20/01/2027), rodadas pelo dev em 21/12.
 
 ### OTA da 1.6.0: rota do GPS (2026-12-21)
 - Teste do dev na rua (caminhada até a academia): rota em zigue-zague "entrando nas casas" e linha verde borrada no card.
