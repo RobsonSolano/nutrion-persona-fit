@@ -70,8 +70,8 @@ Vale para T01, T04 (banco) e T05 em diante (app). Os nomes, parâmetros, campos 
 | `update_challenge(p_challenge_id uuid, p jsonb)` | mesmas chaves de `create_challenge`, todas opcionais | `void` |
 | `delete_challenge(p_challenge_id uuid)` | — | `void` |
 | `rotate_invite_code(p_challenge_id uuid)` | — | `text` (código novo) |
-| `challenge_preview(p_code text)` | código cru (o servidor normaliza) | `jsonb {challenge_id, name, description, cover_preset, owner_name, owner_avatar_url, starts_on, ends_on, members_count, max_members, estado, lotado, my_status}` (`my_status` = status da minha linha em `challenge_members` ou `null`) |
-| `request_join_challenge(p_code text)` | código cru | `jsonb {challenge_id, status}` (`status` = `'pending'`) |
+| `challenge_preview(p_code text)` | código cru (o servidor normaliza) | `jsonb {challenge_id, name, description, cover_preset, owner_name, owner_avatar_url, starts_on, ends_on, members_count, max_members, estado, lotado, my_status}` (`my_status` = status da minha linha em `challenge_members` ou `null`) **ou `jsonb {erro}`** com `erro` ∈ `desafio_codigo_invalido`/`desafio_muitas_tentativas` (sem `raise`: ver "Erros devolvidos no retorno") |
+| `request_join_challenge(p_code text)` | código cru | `jsonb {challenge_id, status}` (`status` = `'pending'`) **ou `jsonb {erro}`** com `erro` ∈ `desafio_codigo_invalido`/`desafio_muitas_tentativas` (sem `raise`) |
 | `list_join_requests(p_challenge_id uuid)` | — | `table(user_id, full_name, avatar_url, requested_at)` |
 | `decide_join_request(p_challenge_id uuid, p_user_id uuid, p_approve boolean)` | — | `jsonb {status}` (`'active'` ou `'rejected'`) |
 | `leave_challenge(p_challenge_id uuid)` | — | `void` |
@@ -95,6 +95,8 @@ Catálogo: o app lê `activity_types` direto (`select key, label, category, kind
 | `challenge_feed(p_challenge_id uuid, p_before timestamptz default null, p_before_id uuid default null, p_limit int default 30)` | cursor = `occurred_at` e `entry_id` do último item recebido | `table(entry_id, user_id, full_name, avatar_url, activity_key, activity_label, kind, title, occurred_at, local_day, duration_min, distance_m, calories, points_raw, is_outro, created_at)` — mais recentes primeiro |
 | `challenge_leaderboard(p_challenge_id uuid, p_period text, p_ref date default null)` | `p_period` ∈ `day`/`week`/`month`/`all`; `p_ref` = dia de referência (padrão: hoje do desafio, limitado a `starts_on..ends_on`) | `table(rank, user_id, full_name, avatar_url, points, active_days, last_entry_at, period_start, period_end)` — todos os membros `active`, inclusive com 0 |
 | `challenge_activity_favorites()` | — | `table(activity_key)` (as 3 mais lançadas por mim, em qualquer desafio) |
+
+**Erros devolvidos no retorno (exceção ao `raise`):** `challenge_preview` e `request_join_challenge` NÃO dão `raise` para `desafio_codigo_invalido` nem para `desafio_muitas_tentativas`: um `raise` desfaz a transação e a tentativa não ficaria gravada (o limite de 10/hora não contaria os códigos inválidos). Elas gravam a tentativa e **retornam** `{"erro": "<código>"}` com sucesso HTTP. O app trata `erro` no retorno como o mesmo código de antes (mesma mensagem). Pedido recusado com o mesmo código também volta como `desafio_codigo_invalido`. Todos os outros erros continuam com `raise`. (Migration `20261220150000_desafios_tentativas_codigo.sql`.)
 
 **Códigos de erro** (texto exato do `raise exception`; o app traduz pela grafia):
 `desafios_indisponivel`, `desafios_termos_pendentes`, `needs_upgrade:challenge_multi` (com `errcode = 'PT402'`), `desafio_nome_invalido`, `desafio_descricao_invalida`, `desafio_datas_invalidas`, `desafio_pontuacao_invalida`, `desafio_config_invalida`, `desafio_nao_encontrado` (também para quem não é membro ativo: não revela se existe), `desafio_sem_permissao`, `desafio_regras_travadas`, `desafio_codigo_invalido`, `desafio_muitas_tentativas`, `desafio_lotado`, `desafio_encerrado`, `desafio_ja_participa`, `desafio_pedido_recusado`, `desafio_pedido_inexistente`, `desafio_dono_nao_sai`, `lancamento_atividade_invalida`, `lancamento_outro_desligado`, `lancamento_outro_sem_nome`, `lancamento_titulo_longo`, `lancamento_fora_do_periodo`, `lancamento_fora_da_janela`, `lancamento_limite_diario`, `lancamento_duracao_invalida`, `lancamento_distancia_invalida`, `lancamento_velocidade_impossivel`, `lancamento_calorias_invalidas`, `lancamento_prazo_apagar`.
@@ -218,7 +220,7 @@ Catálogo: o app lê `activity_types` direto (`select key, label, category, kind
 ---
 
 ### T04 — Banco: lançamentos, atividades e ranking
-**Onda:** 2 · **Visual:** não · **Depende de:** T01, T02, T03 · **Status:** pendente
+**Onda:** 2 · **Visual:** não · **Depende de:** T01, T02, T03 · **Status:** finalizado
 **O quê:** Completar a migration da fase com as RPCs de lançamento manual (validação e cálculo de pontos no servidor, espelhando `src/lib/challengeScoring.ts`), apagar lançamento, feed paginado, ranking por período com teto diário e desempate, favoritos do seletor, e preencher `my_rank` em `my_challenges`. Mais o teste SQL.
 **Arquivos:** `supabase/migrations/20261220140000_desafios_fase1.sql`, `supabase/tests/desafios_lancamentos.test.sql`
 **Da spec:**
@@ -250,7 +252,7 @@ Catálogo: o app lê `activity_types` direto (`select key, label, category, kind
 ---
 
 ### T05 — Fundação do app: flag, tipos, erros, chaves e serviços base
-**Onda:** 2 · **Visual:** não · **Depende de:** T01 · **Status:** pendente
+**Onda:** 2 · **Visual:** não · **Depende de:** T01 · **Status:** finalizado
 **O quê:** Deixar pronta a base que as telas usam: tipos TypeScript de todo o contrato, tradução dos códigos de erro para mensagens em pt-BR, chaves de cache da fase, flag remota (serviço, hook e guarda de rota), termos de convivência (estado e aceite), catálogo de atividades, "Meus desafios" e selo (serviço e hooks), e a regra do limite do plano. Sem telas.
 **Arquivos:** `src/types/desafios.ts`, `src/lib/desafiosErro.ts`, `src/lib/desafiosErro.test.ts`, `src/lib/friendlyError.ts`, `src/lib/queryKeys.ts`, `src/lib/desafiosLiberacao.ts`, `src/lib/desafiosLiberacao.test.ts`, `src/lib/desafioLimite.ts`, `src/lib/desafioLimite.test.ts`, `src/services/desafiosLiberacao.ts`, `src/services/desafioTermos.ts`, `src/services/desafioCatalogo.ts`, `src/services/desafiosLista.ts`, `src/hooks/useDesafiosLiberado.ts`, `src/hooks/useGuardaDesafios.ts`, `src/hooks/useTermosDesafios.ts`, `src/hooks/useCatalogoAtividades.ts`, `src/hooks/useMeusDesafios.ts`
 **Da spec:**
@@ -280,7 +282,7 @@ Catálogo: o app lê `activity_types` direto (`select key, label, category, kind
 ---
 
 ### T07 — Notificações dos Desafios (push transacional e roteamento)
-**Onda:** 2 · **Visual:** não · **Depende de:** T01 · **Status:** pendente
+**Onda:** 2 · **Visual:** não · **Depende de:** T01 · **Status:** finalizado
 **O quê:** Enviar os dois pushes transacionais da Fase 1 pela edge function `send-push-notification` (pedido de entrada para o organizador, com no máximo 1 por desafio a cada 30 min; aprovação para quem pediu), sem IA e fora do teto de pushes de IA; a abertura da tela certa ao tocar no push; e as funções do app que disparam esses eventos (as telas das ondas seguintes só chamam). O interruptor "Desafios" na tela de Notificações **não** é desta tarefa: fica na T13 (onda 4), porque só pode aparecer para quem está liberado e o hook `useDesafiosLiberado` é da T05, na mesma onda desta.
 **Arquivos:** `supabase/functions/_shared/pushDesafios.ts`, `supabase/functions/_shared/pushDesafios.test.ts`, `supabase/functions/send-push-notification/index.ts`, `supabase/functions/_shared/pushAi.ts`, `src/services/desafioPush.ts`, `src/types/database.ts`, `src/hooks/useNotificationRouter.ts`
 **Da spec:**
