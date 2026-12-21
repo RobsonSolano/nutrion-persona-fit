@@ -2,6 +2,7 @@
 // vários desafios. Lógica pura, sem RN; o servidor valida cada lançamento.
 
 import { calcularPontos, explicarPontos, pts, type Lancamento, type RegraPontuacao } from './challengeScoring';
+import { MSG_LANCAMENTO } from './challengeLancamento';
 import type { EstadoDesafio, PayloadLancamento } from '@/types/desafios';
 
 export type CandidatoLancar = {
@@ -46,6 +47,11 @@ export function montarPreviaPorDesafio(desafios: DesafioParaPrevia[], l: Lancame
     texto: explicarPontos(d.regra, l).texto,
     aceita: !(l.kind === 'outro' && !d.allow_other),
   }));
+}
+
+/** Explicação curta mostrada junto dos pontos de cada desafio marcado em "Lançar em". */
+export function textoLinhaLancarEm(l: PreviaDesafio): string {
+  return l.aceita ? l.texto : MSG_LANCAMENTO.outroDesligado;
 }
 
 export type ResultadoPorDesafio =

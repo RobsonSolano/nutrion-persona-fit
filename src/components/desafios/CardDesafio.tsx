@@ -18,7 +18,7 @@ function CardDesafio({ resumo, onPress }: Props) {
   const pendente = resumo.my_status === 'pending';
   const encerrado = !pendente && resumo.estado === 'encerrado';
   const posicao = posicaoCard(resumo);
-  const topo = (resumo.top_members ?? []).slice(0, 3);
+  const topo = (resumo.top_members ?? []).filter((m) => m.points === undefined || m.points > 0).slice(0, 3);
   const subtitulo = subtituloCard(resumo, { semPosicao: !!posicao && !encerrado });
   const testID = `desafio-card-${resumo.challenge_id}`;
 

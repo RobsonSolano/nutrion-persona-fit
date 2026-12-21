@@ -4,6 +4,7 @@ import {
   mostrarLancarEm,
   montarPreviaPorDesafio,
   resumirResultadoLancamento,
+  textoLinhaLancarEm,
   type CandidatoLancar,
 } from './desafioLancarEm';
 import type { Lancamento, RegraPontuacao } from './challengeScoring';
@@ -96,5 +97,23 @@ describe('resumirResultadoLancamento', () => {
     expect(r.falharamIds).toEqual(['b']);
     expect(r.mensagem).toContain('B: Limite do dia');
     expect(r.mensagem).toContain('A');
+  });
+});
+
+describe('textoLinhaLancarEm', () => {
+  it('mostra a explicação da pontuação, ou o aviso do Outro', () => {
+    const base = { id: 'a', name: 'A', pontos: 40, texto: '10 por lançamento + 30 por tempo = 40 pts' };
+    expect(textoLinhaLancarEm({ ...base, aceita: true })).toBe(base.texto);
+    expect(textoLinhaLancarEm({ ...base, aceita: false })).toMatch(/não aceita/);
+  });
+});
+
+describe('resumirResultadoLancamento com teto', () => {
+  it('soma os pontos já limitados pelo teto', () => {
+    const r = resumirResultadoLancamento([
+      { id: 'a', name: 'A', ok: true, pontos: 50 },
+      { id: 'b', name: 'B', ok: true, pontos: 33 },
+    ]);
+    expect(r.titulo).toBe('+83 pts em 2 desafios');
   });
 });

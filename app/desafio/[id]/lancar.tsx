@@ -26,6 +26,7 @@ import {
   montarPreviaPorDesafio,
   mostrarLancarEm,
   resumirResultadoLancamento,
+  textoLinhaLancarEm,
 } from '@/lib/desafioLancarEm';
 import { parseDistanciaKm, parseHora, montarInicio } from '@/lib/cardioActivity';
 import { formatHora, rotuloDia } from '@/lib/cardioFormat';
@@ -438,9 +439,16 @@ export default function LancarDesafioScreen() {
                         >
                           {marcado && <Check size={14} color={colors.bg} />}
                         </View>
-                        <Text className="text-text text-sm flex-1" numberOfLines={1}>
-                          {c.name}
-                        </Text>
+                        <View className="flex-1">
+                          <Text className="text-text text-sm" numberOfLines={1}>
+                            {c.name}
+                          </Text>
+                          {marcado && linha && (
+                            <Text className="text-text-muted text-xs" testID={`lancar-em-texto-${c.challenge_id}`}>
+                              {textoLinhaLancarEm(linha)}
+                            </Text>
+                          )}
+                        </View>
                         {jaLancado ? (
                           <Text className="text-text-muted text-xs">Lançado</Text>
                         ) : linha ? (

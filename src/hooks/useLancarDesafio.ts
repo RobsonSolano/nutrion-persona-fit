@@ -47,7 +47,7 @@ export function useLancarEmVarios() {
         itens.map(async (it): Promise<ResultadoPorDesafio> => {
           try {
             const r = await lancarAtividade(it.payload);
-            return { id: it.id, name: it.name, ok: true, pontos: r.points_raw };
+            return { id: it.id, name: it.name, ok: true, pontos: r.points_counted };
           } catch (e) {
             captureError(e, { tela: 'desafio-lancar-varios', challengeId: it.id });
             return { id: it.id, name: it.name, ok: false, mensagem: friendlyMessage(e) };
