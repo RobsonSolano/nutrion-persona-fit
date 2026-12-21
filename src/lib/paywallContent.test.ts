@@ -42,7 +42,8 @@ describe('paywallContent', () => {
   it('challenge_multi para aluno fala de desafios, não de IA do professor', () => {
     const n = alunoNotice('challenge_multi');
     expect(n.title).toBe('Vários desafios');
-    expect(n.message).toContain('1 desafio por vez');
+    expect(n.message).toContain('vários desafios');
+    expect(n.message).not.toContain('1 desafio por vez');
     expect(`${n.title} ${n.message}`).not.toMatch(/\bIA\b/);
     expect(`${n.title} ${n.message}`.toLowerCase()).not.toContain('professor');
   });

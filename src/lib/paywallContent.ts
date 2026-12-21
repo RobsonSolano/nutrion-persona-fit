@@ -100,7 +100,7 @@ export function alunoNotice(feature: string | undefined): AlunoNotice {
     return {
       title: 'Vários desafios',
       message:
-        'No plano grátis você pode estar em 1 desafio por vez. Participar de vários desafios é um recurso do Premium.',
+        'Participar de vários desafios ao mesmo tempo é um recurso do Premium.',
     };
   }
   return {
