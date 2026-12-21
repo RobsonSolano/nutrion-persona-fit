@@ -47,6 +47,10 @@ describe('separarSecoes', () => {
 });
 
 describe('subtituloCard', () => {
+  it('semPosicao omite a posição', () => {
+    expect(subtituloCard(resumo({ my_rank: 2 }), { semPosicao: true })).not.toContain('Você');
+  });
+
   it('andamento: período, pessoas e posição de hoje', () => {
     expect(subtituloCard(resumo())).toBe('1 a 31 dez · 12/40 pessoas · Você é o 2º hoje');
   });

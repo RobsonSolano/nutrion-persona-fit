@@ -34,8 +34,11 @@ function diaMes(iso: string): string {
   return `${d} ${MESES[m - 1]}`;
 }
 
-/** Linha de apoio do card. Encerrado mostra só "N pessoas" (o limite de vagas não importa mais). */
-export function subtituloCard(resumo: DesafioResumo): string {
+/**
+ * Linha de apoio do card. Encerrado mostra só "N pessoas" (o limite de vagas não importa mais).
+ * `semPosicao`: o card já mostra a posição em destaque, então o subtítulo a omite.
+ */
+export function subtituloCard(resumo: DesafioResumo, opcoes: { semPosicao?: boolean } = {}): string {
   if (resumo.my_status === 'pending') return 'Pedido enviado · o organizador decide';
   const pessoas =
     resumo.estado === 'encerrado'
@@ -47,7 +50,7 @@ export function subtituloCard(resumo: DesafioResumo): string {
     return `Começa em ${diaMes(resumo.starts_on)} · ${pessoas}`;
   }
   const base = `${rotuloPeriodoDesafio(resumo.starts_on, resumo.ends_on)} · ${pessoas}`;
-  if (rank == null) return base;
+  if (rank == null || opcoes.semPosicao) return base;
   if (resumo.estado === 'encerrado') {
     return rank === 1 ? `${base} · Campeão` : `${base} · Você terminou em ${rank}º`;
   }
