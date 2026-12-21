@@ -951,10 +951,10 @@ $$;
 -- ---------------------------------------------------------------------
 -- 9. Convite e entrada
 -- ---------------------------------------------------------------------
--- LIMITAÇÃO CONHECIDA: um `raise exception` desfaz a transação inteira, inclusive o registro da
--- tentativa. Por isso só as chamadas que NÃO falham (código válido) deixam a tentativa gravada;
--- o contador protege contra varredura de códigos válidos, e o espaço de códigos (32^8) torna
--- inviável adivinhar um. Ver pendências da T01.
+-- ATENÇÃO: um `raise exception` desfaz a transação inteira, inclusive o registro da tentativa.
+-- Por isso challenge_preview e request_join_challenge foram REDEFINIDAS na migration
+-- 20261220150000_desafios_tentativas_codigo.sql (código inválido e limite estourado devolvem
+-- jsonb {erro} em vez de raise). As versões abaixo são as originais da T01, sobrescritas por ela.
 create or replace function public.challenge_preview(p_code text)
 returns jsonb
 language plpgsql
@@ -1243,25 +1243,41 @@ $$;
 -- ---------------------------------------------------------------------
 -- 11. Leitura: meus desafios, detalhe, selo
 -- ---------------------------------------------------------------------
--- my_rank = null aqui; a T04 completa com o ranking.
+-- my_rank (T04): posição no período 'day' de hoje se andamento; posição final ('all') se encerrado;
+-- null se futuro ou pendente. plpgsql (e não sql) porque chama _challenge_ranking, definida mais
+-- abaixo neste arquivo (função sql valida as referências na criação; plpgsql só na execução).
 create or replace function public.my_challenges()
 returns table (
   challenge_id uuid, name text, cover_preset text, starts_on date, ends_on date, estado text,
   my_status text, my_role text, members_count int, my_rank int, pending_requests int
 )
-language sql
+language plpgsql
 stable
 security definer
 set search_path = public
 as $$
-  select x.*
+#variable_conflict use_column
+begin
+  return query
+  select x.challenge_id, x.name, x.cover_preset, x.starts_on, x.ends_on, x.estado,
+         x.my_status, x.my_role, x.members_count,
+         case
+           when x.my_status <> 'active' then null::int
+           when x.estado = 'andamento' then
+             (select r.rank from public._challenge_ranking(x.challenge_id, 'day', null) r
+               where r.user_id = auth.uid())
+           when x.estado = 'encerrado' then
+             (select r.rank from public._challenge_ranking(x.challenge_id, 'all', null) r
+               where r.user_id = auth.uid())
+           else null::int
+         end as my_rank,
+         x.pending_requests
     from (
       select c.id as challenge_id, c.name, c.cover_preset, c.starts_on, c.ends_on,
              public._challenge_estado(c.starts_on, c.ends_on, c.timezone) as estado,
              m.status as my_status, m.role as my_role,
              (select count(*)::int from public.challenge_members a
                where a.challenge_id = c.id and a.status = 'active') as members_count,
-             null::int as my_rank,
              case when m.role = 'owner' and m.status = 'active' then
                (select count(*)::int from public.challenge_members q
                  where q.challenge_id = c.id and q.status = 'pending')
@@ -1271,6 +1287,7 @@ as $$
        where m.user_id = auth.uid() and m.status in ('active', 'pending')
     ) x
    order by case x.estado when 'andamento' then 0 when 'futuro' then 1 else 2 end, x.starts_on desc, x.name;
+end;
 $$;
 
 create or replace function public.challenge_detail(p_challenge_id uuid)
@@ -1429,3 +1446,392 @@ grant execute on function
   to authenticated;
 
 -- ===== Lançamentos e ranking (T04) =====
+
+-- Lançamentos manuais, feed, ranking e favoritos (DS-12, DS-13, DS-14). Espelha
+-- src/lib/challengeScoring.ts (pontos) e src/lib/challengeRanking.ts (teto diário e desempate).
+
+-- ---------------------------------------------------------------------
+-- 14. Pontos de um lançamento (mesma fórmula da T02; sem teto: o teto é só no ranking)
+--   por lançamento + pontos da atividade + (min / N) × pts por tempo
+--   + floor(floor(distance_m) × pts por km / 1000)   (só kind 'dist'; inteiro, sem float)
+--   + (kcal / 100) × pts por 100 kcal                 (só kind 'dist' ou 'tempo')
+--   `outro` só pontua por lançamento, atividade e tempo.
+-- ---------------------------------------------------------------------
+create or replace function public._challenge_entry_points(
+  p_ppe int, p_ppt int, p_step int, p_ppk int, p_pp100 int, p_act int,
+  p_kind text, p_min int, p_dist numeric, p_cal int
+)
+returns int
+language sql
+immutable
+set search_path = public
+as $$
+  select (
+    coalesce(p_ppe, 0) + coalesce(p_act, 0)
+    + case when coalesce(p_step, 0) > 0
+        then (greatest(coalesce(p_min, 0), 0) / p_step) * coalesce(p_ppt, 0) else 0 end
+    + case when p_kind = 'dist'
+        then floor(floor(greatest(coalesce(p_dist, 0), 0)) * coalesce(p_ppk, 0) / 1000)::int else 0 end
+    + case when p_kind in ('dist', 'tempo')
+        then (greatest(coalesce(p_cal, 0), 0) / 100) * coalesce(p_pp100, 0) else 0 end
+  )::int;
+$$;
+
+-- ---------------------------------------------------------------------
+-- 15. add_challenge_entry / delete_challenge_entry
+-- ---------------------------------------------------------------------
+create or replace function public.add_challenge_entry(p jsonb)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := public._desafio_uid();
+  v_cid uuid;
+  v_c public.challenges;
+  v_m public.challenge_members;
+  v_t public.activity_types;
+  v_key text;
+  v_label text;
+  v_title text;
+  v_occ timestamptz;
+  v_day date;
+  v_hoje date;
+  v_joined date;
+  v_dur int;
+  v_dist numeric;
+  v_cal int;
+  v_dv jsonb;
+  v_act int;
+  v_pts int;
+  v_id uuid;
+begin
+  if p is null or jsonb_typeof(p) <> 'object' then
+    raise exception 'desafio_nao_encontrado';
+  end if;
+
+  -- challenge_id com cast protegido: lixo vira "não encontrado".
+  begin
+    v_cid := (p ->> 'challenge_id')::uuid;
+  exception when others then
+    raise exception 'desafio_nao_encontrado';
+  end;
+
+  select * into v_m from public.challenge_members m
+   where m.challenge_id = v_cid and m.user_id = v_uid and m.status = 'active';
+  if not found then
+    raise exception 'desafio_nao_encontrado';
+  end if;
+
+  -- Serializa por usuário+desafio: o limite diário não fura com toques duplos.
+  perform pg_advisory_xact_lock(hashtextextended(v_uid::text || ':' || v_cid::text, 0));
+
+  select * into v_c from public.challenges c where c.id = v_cid;
+  v_hoje := (now() at time zone v_c.timezone)::date;
+
+  if public._challenge_estado(v_c.starts_on, v_c.ends_on, v_c.timezone) <> 'andamento' then
+    raise exception 'lancamento_fora_do_periodo';
+  end if;
+
+  -- Atividade do catálogo (ativa).
+  v_key := case when jsonb_typeof(p -> 'activity_key') = 'string' then p ->> 'activity_key' else null end;
+  select * into v_t from public.activity_types t where t.key = v_key and t.active;
+  if not found then
+    raise exception 'lancamento_atividade_invalida';
+  end if;
+
+  -- Outro: só se o desafio aceita, com nome de 1 a 40 caracteres.
+  if v_t.key = 'outro' then
+    if not v_c.allow_other then
+      raise exception 'lancamento_outro_desligado';
+    end if;
+    v_label := case when jsonb_typeof(p -> 'activity_label') = 'string'
+                    then nullif(btrim(p ->> 'activity_label'), '') else null end;
+    if v_label is null or char_length(v_label) > 40 then
+      raise exception 'lancamento_outro_sem_nome';
+    end if;
+  else
+    v_label := null;
+  end if;
+
+  v_title := case when jsonb_typeof(p -> 'title') = 'string' then nullif(btrim(p ->> 'title'), '') else null end;
+  if v_title is not null and char_length(v_title) > 60 then
+    raise exception 'lancamento_titulo_longo';
+  end if;
+
+  -- Quando: ISO com fuso; nunca no futuro (tolerância de 5 min), dentro da janela retroativa
+  -- e não antes do dia em que entrei (mesma expressão do my_joined_on de challenge_detail).
+  begin
+    v_occ := case when jsonb_typeof(p -> 'occurred_at') = 'string' then (p ->> 'occurred_at')::timestamptz else null end;
+  exception when others then
+    v_occ := null;
+  end;
+  if v_occ is null or v_occ > now() + interval '5 minutes' then
+    raise exception 'lancamento_fora_da_janela';
+  end if;
+  v_day := (v_occ at time zone v_c.timezone)::date;
+  if v_day < v_hoje - v_c.backlog_days then
+    raise exception 'lancamento_fora_da_janela';
+  end if;
+  v_joined := (coalesce(v_m.decided_at, v_c.created_at) at time zone v_c.timezone)::date;
+  if v_day < v_joined then
+    raise exception 'lancamento_fora_da_janela';
+  end if;
+  if v_day < v_c.starts_on or v_day > v_c.ends_on then
+    raise exception 'lancamento_fora_do_periodo';
+  end if;
+
+  -- Duração (1–300 min, obrigatória).
+  v_dur := public._desafio_jint(p, 'duration_min', 'lancamento_duracao_invalida');
+  if v_dur is null or v_dur < 1 or v_dur > 300 then
+    raise exception 'lancamento_duracao_invalida';
+  end if;
+
+  -- Distância: só para atividade de distância (nos outros é descartada).
+  v_dist := null;
+  if v_t.kind = 'dist' then
+    v_dv := p -> 'distance_m';
+    if v_dv is not null and jsonb_typeof(v_dv) <> 'null' then
+      if jsonb_typeof(v_dv) <> 'number' then
+        raise exception 'lancamento_distancia_invalida';
+      end if;
+      v_dist := (v_dv #>> '{}')::numeric;
+      if v_dist < 0 or v_dist > 1000000 then
+        raise exception 'lancamento_distancia_invalida';
+      end if;
+      -- Velocidade (km/h) = (m / 1000) / (min / 60) > máximo da atividade.
+      if v_t.max_kmh is not null and v_dist * 60 > v_t.max_kmh * 1000 * v_dur then
+        raise exception 'lancamento_velocidade_impossivel';
+      end if;
+    end if;
+  end if;
+
+  -- Calorias: 0–2000 e no máximo 1.200 kcal/h.
+  v_cal := public._desafio_jint(p, 'calories', 'lancamento_calorias_invalidas');
+  if v_cal is not null and (v_cal < 0 or v_cal > 2000 or v_cal * 60 > 1200 * v_dur) then
+    raise exception 'lancamento_calorias_invalidas';
+  end if;
+
+  -- Limite de lançamentos por dia local.
+  if (select count(*) from public.challenge_entries e
+       where e.challenge_id = v_cid and e.user_id = v_uid and e.local_day = v_day) >= v_c.max_entries_per_day then
+    raise exception 'lancamento_limite_diario';
+  end if;
+
+  -- points_raw nunca vem do app: calculado aqui com as regras do desafio.
+  select r.points into v_act from public.challenge_activity_rules r
+   where r.challenge_id = v_cid and r.activity_key = v_t.key;
+  v_pts := public._challenge_entry_points(
+    v_c.points_per_entry, v_c.points_per_time, v_c.time_step_min, v_c.points_per_km, v_c.points_per_100kcal,
+    v_act, v_t.kind, v_dur, v_dist, v_cal);
+
+  insert into public.challenge_entries
+    (challenge_id, user_id, checkin_id, activity_key, activity_label, title, occurred_at, local_day,
+     duration_min, distance_m, calories, source, points_raw)
+  values
+    (v_cid, v_uid, gen_random_uuid(), v_t.key, v_label, v_title, v_occ, v_day,
+     v_dur, v_dist, v_cal, 'manual', v_pts)
+  returning id into v_id;
+
+  return jsonb_build_object('entry_id', v_id, 'points_raw', v_pts, 'local_day', v_day);
+end;
+$$;
+
+-- Só o autor, e só até 24 h depois de criado. Quem não é o autor recebe "não encontrado".
+create or replace function public.delete_challenge_entry(p_entry_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := public._desafio_uid();
+  v_e public.challenge_entries;
+begin
+  select * into v_e from public.challenge_entries e where e.id = p_entry_id and e.user_id = v_uid;
+  if not found then
+    raise exception 'desafio_nao_encontrado';
+  end if;
+  if v_e.created_at < now() - interval '24 hours' then
+    raise exception 'lancamento_prazo_apagar';
+  end if;
+  delete from public.challenge_entries e where e.id = p_entry_id;
+end;
+$$;
+
+-- ---------------------------------------------------------------------
+-- 16. Feed e favoritos
+-- ---------------------------------------------------------------------
+create or replace function public.challenge_feed(
+  p_challenge_id uuid, p_before timestamptz default null, p_before_id uuid default null, p_limit int default 30
+)
+returns table (
+  entry_id uuid, user_id uuid, full_name text, avatar_url text, activity_key text, activity_label text,
+  kind text, title text, occurred_at timestamptz, local_day date, duration_min int, distance_m numeric,
+  calories int, points_raw int, is_outro boolean, created_at timestamptz
+)
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+#variable_conflict use_column
+begin
+  perform public._desafio_exigir_membro(p_challenge_id);
+
+  return query
+  select e.id, e.user_id, p.full_name, p.avatar_url, e.activity_key,
+         case when e.activity_key = 'outro' then coalesce(e.activity_label, t.label) else t.label end,
+         t.kind, e.title, e.occurred_at, e.local_day, e.duration_min, e.distance_m, e.calories,
+         e.points_raw, e.activity_key = 'outro', e.created_at
+    from public.challenge_entries e
+    join public.challenge_members m
+      on m.challenge_id = e.challenge_id and m.user_id = e.user_id and m.status = 'active'
+    join public.activity_types t on t.key = e.activity_key
+    join public.profiles p on p.id = e.user_id
+   where e.challenge_id = p_challenge_id
+     and (p_before is null
+          or e.occurred_at < p_before
+          or (e.occurred_at = p_before and p_before_id is not null and e.id < p_before_id))
+   order by e.occurred_at desc, e.id desc
+   limit least(greatest(coalesce(p_limit, 30), 1), 100);
+end;
+$$;
+
+-- As 3 atividades mais lançadas por mim, em qualquer desafio (mais lançada primeiro).
+create or replace function public.challenge_activity_favorites()
+returns table (activity_key text)
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+#variable_conflict use_column
+begin
+  perform public._desafio_uid();
+  return query
+  select e.activity_key
+    from public.challenge_entries e
+    join public.activity_types t on t.key = e.activity_key and t.active
+   where e.user_id = auth.uid()
+   group by e.activity_key
+   order by count(*) desc, max(e.occurred_at) desc, e.activity_key
+   limit 3;
+end;
+$$;
+
+-- ---------------------------------------------------------------------
+-- 17. Ranking sob demanda (sem tabela de totais)
+--   Só membros active (inclusive com 0). Teto diário por pessoa e dia local.
+--   Desempate: pontos ↓, dias ativos ↓, último lançamento mais antigo ↑, user_id.
+--   Semana = segunda a domingo; mês = dia 1º ao último; tudo recortado a starts_on..ends_on.
+-- ---------------------------------------------------------------------
+-- Interna (sem checagem de membro): usada por challenge_leaderboard e my_challenges.
+create or replace function public._challenge_ranking(p_challenge_id uuid, p_period text, p_ref date)
+returns table (
+  rank int, user_id uuid, full_name text, avatar_url text, points int, active_days int,
+  last_entry_at timestamptz, period_start date, period_end date
+)
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+#variable_conflict use_column
+declare
+  v_c public.challenges;
+  v_ref date;
+  v_ini date;
+  v_fim date;
+begin
+  select * into v_c from public.challenges c where c.id = p_challenge_id;
+  if not found then
+    raise exception 'desafio_nao_encontrado';
+  end if;
+
+  -- Referência padrão: hoje do desafio, limitado ao intervalo (encerrado → fim, futuro → início).
+  v_ref := least(greatest(coalesce(p_ref, (now() at time zone v_c.timezone)::date), v_c.starts_on), v_c.ends_on);
+
+  if p_period = 'day' then
+    v_ini := v_ref; v_fim := v_ref;
+  elsif p_period = 'week' then
+    v_ini := date_trunc('week', v_ref::timestamp)::date; v_fim := v_ini + 6;
+  elsif p_period = 'month' then
+    v_ini := date_trunc('month', v_ref::timestamp)::date;
+    v_fim := (date_trunc('month', v_ref::timestamp) + interval '1 month' - interval '1 day')::date;
+  elsif p_period = 'all' then
+    v_ini := v_c.starts_on; v_fim := v_c.ends_on;
+  else
+    raise exception 'desafio_config_invalida';
+  end if;
+  v_ini := greatest(v_ini, v_c.starts_on);
+  v_fim := least(v_fim, v_c.ends_on);
+
+  return query
+  with dias as (
+    select e.user_id, e.local_day, sum(e.points_raw)::int as soma, max(e.occurred_at) as ult
+      from public.challenge_entries e
+      join public.challenge_members m
+        on m.challenge_id = e.challenge_id and m.user_id = e.user_id and m.status = 'active'
+     where e.challenge_id = p_challenge_id and e.local_day between v_ini and v_fim
+     group by e.user_id, e.local_day
+  ), tot as (
+    select d.user_id,
+           sum(case when v_c.daily_points_cap is null then d.soma else least(d.soma, v_c.daily_points_cap) end)::int as pts,
+           count(*)::int as dias,
+           max(d.ult) as ult
+      from dias d
+     group by d.user_id
+  )
+  select (row_number() over (
+            order by coalesce(t.pts, 0) desc, coalesce(t.dias, 0) desc, t.ult asc nulls last, m.user_id
+          ))::int,
+         m.user_id, p.full_name, p.avatar_url, coalesce(t.pts, 0), coalesce(t.dias, 0), t.ult, v_ini, v_fim
+    from public.challenge_members m
+    join public.profiles p on p.id = m.user_id
+    left join tot t on t.user_id = m.user_id
+   where m.challenge_id = p_challenge_id and m.status = 'active'
+   order by 1;
+end;
+$$;
+
+create or replace function public.challenge_leaderboard(p_challenge_id uuid, p_period text, p_ref date default null)
+returns table (
+  rank int, user_id uuid, full_name text, avatar_url text, points int, active_days int,
+  last_entry_at timestamptz, period_start date, period_end date
+)
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+begin
+  perform public._desafio_exigir_membro(p_challenge_id);
+  return query select * from public._challenge_ranking(p_challenge_id, p_period, p_ref);
+end;
+$$;
+
+-- ---------------------------------------------------------------------
+-- 18. Grants (T04)
+-- ---------------------------------------------------------------------
+revoke all on function
+  public._challenge_entry_points(int, int, int, int, int, int, text, int, numeric, int),
+  public._challenge_ranking(uuid, text, date)
+  from public, anon, authenticated;
+
+revoke all on function
+  public.add_challenge_entry(jsonb),
+  public.delete_challenge_entry(uuid),
+  public.challenge_feed(uuid, timestamptz, uuid, int),
+  public.challenge_leaderboard(uuid, text, date),
+  public.challenge_activity_favorites()
+  from public, anon;
+
+grant execute on function
+  public.add_challenge_entry(jsonb),
+  public.delete_challenge_entry(uuid),
+  public.challenge_feed(uuid, timestamptz, uuid, int),
+  public.challenge_leaderboard(uuid, text, date),
+  public.challenge_activity_favorites()
+  to authenticated;
