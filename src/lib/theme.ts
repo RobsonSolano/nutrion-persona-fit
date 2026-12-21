@@ -15,7 +15,8 @@ export const colors = {
   accent: '#39FF14',
   accentSoft: '#7BFF5C',
   accentDeep: '#1DB954',
-  accentGlow: 'rgba(57,255,20,0.25)',
+  /** Contorno escuro da linha da rota (mapa e card): deixa o traço nítido sobre o mapa. */
+  routeOutline: 'rgba(7,8,11,0.9)',
   violet: '#8B5CF6',
   violetSoft: '#A78BFA',
   violetDeep: '#6D28D9',

@@ -18,7 +18,8 @@ type Props = {
 
 const CORES = {
   branca: { halo: 'rgba(0,0,0,.35)', traco: '#FFFFFF' },
-  verde: { halo: 'rgba(57,255,20,.25)', traco: colors.accent },
+  // Contorno escuro, não brilho verde: o brilho translúcido deixava a linha com cara de borrada.
+  verde: { halo: colors.routeOutline, traco: colors.accent },
 } as const;
 
 /** Rota do card: halo + traço com pontas arredondadas. Menos de 2 pontos não desenha nada. */

@@ -273,6 +273,7 @@ describe('segmentosParaDesenho', () => {
     expect(seg).toHaveLength(2);
     expect(seg[0]).toHaveLength(2);
     expect(seg[1]).toHaveLength(3);
-    expect(seg[0][0]).toEqual({ lat: LAT, lng: LNG });
+    // O desenho é suavizado: o primeiro ponto fica junto da leitura, não idêntico.
+    expect(haversineM(seg[0][0], { lat: LAT, lng: LNG })).toBeLessThan(1);
   });
 });

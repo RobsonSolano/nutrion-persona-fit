@@ -165,8 +165,9 @@ export function medidasCard(formato: FormatoCard, larguraDp: number): MedidasCar
     faixaAltura: (story ? 150 : 118) * k,
     rotaBrancaHalo: 5.5 * k,
     rotaBranca: 2.6 * k,
-    rotaVerdeHalo: 9 * k,
-    rotaVerde: 3.5 * k,
+    // Contorno escuro fino (não brilho): a linha fica nítida sobre o mapa.
+    rotaVerdeHalo: 6 * k,
+    rotaVerde: 4 * k,
     areaRotaMapa: {
       x: margem * 2,
       y: centroY - areaAltura / 2,

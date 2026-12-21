@@ -9,12 +9,13 @@ import {
   haversineM,
   ritmoAtualSegKm,
   ritmoMedioSegKm,
+  segmentosParaDesenho,
   trajetoVazio,
   velocidadeAtualMps,
   type PontoGps,
   type Trajeto,
 } from './cardioGps';
-import { bboxDe, encodePolyline, simplificarRota, type Bbox, type Ponto } from './polyline';
+import { bboxDe, encodePolyline, simplificarRota, type Bbox } from './polyline';
 
 export type LeituraGps = {
   ts: number;
@@ -329,27 +330,22 @@ export type RotaFinal = {
   simplificados: number;
 };
 
-/** Simplifica cada segmento (Douglas-Peucker), concatena e codifica; bbox dos pontos completos. Menos de 2 pontos → null. */
+/**
+ * Parte do desenho (segmentosParaDesenho: suavizado, por segmento), simplifica cada segmento
+ * (Douglas-Peucker), concatena e codifica. Início e caixa vêm do desenho completo: o marcador fica
+ * no começo da linha e a caixa contém tudo. Sem segmento desenhável (2+ pontos) → null.
+ */
 export function finalizarRota(pontos: PontoGps[], toleranciaM = 4): RotaFinal | null {
-  if (pontos.length < 2) return null;
-  const grupos: Ponto[][] = [];
-  let seg: number | null = null;
-  for (const p of pontos) {
-    if (seg === null || p.segment !== seg) {
-      grupos.push([]);
-      seg = p.segment;
-    }
-    grupos[grupos.length - 1].push({ lat: p.lat, lng: p.lng });
-  }
-  const simplificada = grupos.flatMap((g) => simplificarRota(g, toleranciaM));
-  // A caixa vem dos pontos aceitos (não dos simplificados) para conter todo o trajeto.
-  const bbox = bboxDe(pontos);
+  const grupos = segmentosParaDesenho(pontos);
+  const desenho = grupos.flat();
+  const bbox = bboxDe(desenho);
   if (!bbox) return null;
+  const simplificada = grupos.flatMap((g) => simplificarRota(g, toleranciaM));
   return {
     polyline: encodePolyline(simplificada),
     bbox,
-    startLat: pontos[0].lat,
-    startLng: pontos[0].lng,
+    startLat: desenho[0].lat,
+    startLng: desenho[0].lng,
     brutos: pontos.length,
     simplificados: simplificada.length,
   };

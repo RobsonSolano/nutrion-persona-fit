@@ -166,8 +166,8 @@ describe('medidasCard', () => {
     expect(f.faixaAltura).toBe(118);
     expect(s.rotaBrancaHalo).toBe(5.5);
     expect(s.rotaBranca).toBe(2.6);
-    expect(s.rotaVerdeHalo).toBe(9);
-    expect(s.rotaVerde).toBe(3.5);
+    expect(s.rotaVerdeHalo).toBe(6);
+    expect(s.rotaVerde).toBe(4);
   });
   it('largura 720 dobra tudo', () => {
     const a = medidasCard('story', 360);
