@@ -541,4 +541,5 @@ campo novo de `challenge_preview` (POC tela 10). Textos montados em função pur
 **Arquivos:** `src/components/desafios/CardDesafio.tsx`, `src/lib/meusDesafios.ts` + teste, `app/desafio/entrar.tsx` e
 componentes só dele, função pura nova para o "Pontua por" (ou em `src/lib/challengeScoring.ts` se T16 já tiver liberado —
 preferir arquivo novo `src/lib/desafioResumoPontuacao.ts` + teste).
+**Ajuste da onda 5 (revisor de aderência) — faz parte desta tarefa:** em `app/desafio/[id]/lancar.tsx`, a nota do Outro ("Outro conta lançamento e tempo…") só vale para os modos prontos; quando o desafio é Personalizado, o Outro também tem valor por atividade — ajustar a nota conforme o modo do desafio (texto em função pura com teste, ex. em `src/lib/desafioResumoPontuacao.ts`). Só essa nota: o resto de `lancar.tsx` é da T16 e já está pronto.
 **Pronto quando:** `npm test` e `npx tsc --noEmit` verdes.
