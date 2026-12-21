@@ -5,7 +5,7 @@ import { Input } from '@/components/ui';
 import { CAPAS, rotuloCapa, type CapaPreset } from '@/lib/desafioCapas';
 import { DESCRICAO_MAX, INICIO_MAX_DIAS, NOME_MAX, type ErrosPasso1, type FormDesafio } from '@/lib/challengeForm';
 import { somarDias } from '@/lib/diaLocal';
-import { MESES } from '@/lib/cardioFormat';
+import { rotuloData } from '@/lib/cardioFormat';
 import { colors } from '@/lib/theme';
 
 type Campos = Pick<FormDesafio, 'capa' | 'nome' | 'descricao' | 'inicio' | 'fim'>;
@@ -17,11 +17,6 @@ type Props = {
   /** 'AAAA-MM-DD' de hoje (o pai calcula uma vez). */
   hoje: string;
 };
-
-function rotuloData(iso: string): string {
-  const [a, m, d] = iso.split('-').map(Number);
-  return `${String(d).padStart(2, '0')} ${MESES[m - 1]} ${a}`;
-}
 
 /** Seletor de dia `< 05 jan 2027 >` em JS (sem date picker), limitado a [min, max]. */
 function SeletorDia({

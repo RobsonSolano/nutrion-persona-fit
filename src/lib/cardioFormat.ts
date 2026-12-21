@@ -143,6 +143,12 @@ function partesIso(iso: string): { a: number; m: number; d: number } {
   return { a, m, d };
 }
 
+/** "05 jan 2027" a partir de AAAA-MM-DD. */
+export function rotuloData(iso: string): string {
+  const { a, m, d } = partesIso(iso);
+  return `${String(d).padStart(2, '0')} ${MESES[m - 1]} ${a}`;
+}
+
 /** Seletor de data: "Hoje, 19 dez", "Ontem, 18 dez", "Qui, 17 dez". Entradas AAAA-MM-DD. */
 export function rotuloDia(diaIso: string, hojeIso: string): string {
   const dia = partesIso(diaIso);
