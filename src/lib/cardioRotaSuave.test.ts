@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { segmentosParaDesenho, type PontoGps } from './cardioGps';
-import { suavizarPontos } from './cardioRotaSuave';
+import { aparaEsporas, curvaGraus, suavizarPontos } from './cardioRotaSuave';
 import { finalizarRota } from './cardioSessao';
 import { gaussiano, mulberry32 } from './cardioGps.fixture';
 import { decodePolyline, M_POR_GRAU_LAT, metrosPorGrauLng, type Ponto } from './polyline';
@@ -121,10 +121,7 @@ function meiasVoltas(pontos: Ponto[], limiteGraus = 120): number {
   }
   let n = 0;
   for (let i = 1; i < trechos.length; i++) {
-    const a = trechos[i - 1];
-    const b = trechos[i];
-    const cos = (a.x * b.x + a.y * b.y) / (Math.hypot(a.x, a.y) * Math.hypot(b.x, b.y));
-    if ((Math.acos(Math.max(-1, Math.min(1, cos))) * 180) / Math.PI > limiteGraus) n += 1;
+    if (curvaGraus(trechos[i - 1], trechos[i]) > limiteGraus) n += 1;
   }
   return n;
 }
@@ -292,5 +289,54 @@ describe('segmentosParaDesenho com a rota suavizada', () => {
       expect(meiasVoltas(seg[0])).toBe(0);
       expect(desvios(seg[0], RUA).max).toBeLessThan(12);
     }
+  });
+});
+
+describe('aparaEsporas (pontas que voltam para trás)', () => {
+  const linha = (xy: XY[]) => xy.map(paraPonto);
+  const fim = (pts: Ponto[]) => paraXY(pts[pts.length - 1]);
+
+  it('tira a espora curta do fim (como na corrida do dev: 7 m voltando a 128°)', () => {
+    const r = aparaEsporas(linha([{ x: 0, y: 0 }, { x: 0, y: 100 }, { x: 5, y: 95.5 }]));
+    expect(r).toHaveLength(2);
+    expect(Math.hypot(fim(r).x - 0, fim(r).y - 100)).toBeLessThan(0.5);
+  });
+
+  it('tira a espora curta do começo', () => {
+    const r = aparaEsporas(linha([{ x: 5, y: 4.5 }, { x: 0, y: 0 }, { x: 0, y: 100 }]));
+    expect(r).toHaveLength(2);
+    const ini = paraXY(r[0]);
+    expect(Math.hypot(ini.x, ini.y)).toBeLessThan(0.5);
+  });
+
+  it('mantém a ida e volta de verdade (perna final longa)', () => {
+    const r = aparaEsporas(linha([{ x: 0, y: 0 }, { x: 0, y: 100 }, { x: 3, y: 60 }]));
+    expect(r).toHaveLength(3);
+  });
+
+  it('mantém uma curva normal perto do fim (90°)', () => {
+    const r = aparaEsporas(linha([{ x: 0, y: 0 }, { x: 0, y: 100 }, { x: 10, y: 100 }]));
+    expect(r).toHaveLength(3);
+  });
+
+  it('linha curta demais fica como está', () => {
+    expect(aparaEsporas(linha([{ x: 0, y: 0 }, { x: 0, y: 8 }]))).toHaveLength(2);
+  });
+});
+
+describe('finalizarRota sem espora nas pontas', () => {
+  it('as últimas leituras caindo para trás não viram uma volta no fim da rota salva', () => {
+    // Perfil da corrida do dev: precisão ~10 m e as 3 últimas leituras recuando até 12 m ao parar.
+    const brutos = simular({ ...CAMINHADA_NA_CIDADE, ruidoM: 5, acc: 10, espetos: {} });
+    const n = brutos.length;
+    for (let j = 0; j < 3; j++) {
+      const p = brutos[n - 3 + j];
+      const xy = paraXY(p);
+      const f = (j + 1) / 3;
+      brutos[n - 3 + j] = { ...p, ...paraPonto({ x: xy.x + 7.2 * f, y: xy.y - 12 * f - 7 * (j + 1) }) };
+    }
+    const r = finalizarRota(brutos);
+    if (!r) throw new Error('rota nula');
+    expect(meiasVoltas(decodePolyline(r.polyline), 100)).toBe(0);
   });
 });

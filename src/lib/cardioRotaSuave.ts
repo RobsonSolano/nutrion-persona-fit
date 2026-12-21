@@ -6,7 +6,7 @@
 // que destoa muito do caminho (o "espeto") perde peso. A distância NÃO usa isto (ver cardioGps).
 // Lógica pura, sem I/O.
 import type { PontoGps } from './cardioGps';
-import { M_POR_GRAU_LAT, metrosPorGrauLng } from './polyline';
+import { M_POR_GRAU_LAT, metrosPorGrauLng, type Ponto } from './polyline';
 
 /**
  * Aceleração que o modelo admite (m/s²), proporcional à velocidade típica do trecho: a pé as
@@ -167,4 +167,37 @@ export function suavizarPontos(pontos: PontoGps[]): PontoGps[] {
     }
   }
   return saida;
+}
+
+/** Espora: a última perna é curta e volta para trás numa curva fechada (a ponta do GPS se perdendo). */
+const ESPORA_MAX_M = 15;
+const ESPORA_CURVA_GRAUS = 100;
+
+type Vetor = { x: number; y: number };
+
+/** Quanto a direção muda (0 a 180°) de um trecho para o seguinte; trecho nulo → 0. */
+export function curvaGraus(v1: Vetor, v2: Vetor): number {
+  const l = Math.hypot(v1.x, v1.y) * Math.hypot(v2.x, v2.y);
+  if (l === 0) return 0;
+  const cos = (v1.x * v2.x + v1.y * v2.y) / l;
+  return (Math.acos(Math.max(-1, Math.min(1, cos))) * 180) / Math.PI;
+}
+
+/** A perna b→c é uma espora em relação a a→b? */
+function ehEspora(a: Ponto, b: Ponto, c: Ponto): boolean {
+  const mLng = metrosPorGrauLng(b.lat);
+  const v1 = { x: (b.lng - a.lng) * mLng, y: (b.lat - a.lat) * M_POR_GRAU_LAT };
+  const v2 = { x: (c.lng - b.lng) * mLng, y: (c.lat - b.lat) * M_POR_GRAU_LAT };
+  return Math.hypot(v2.x, v2.y) < ESPORA_MAX_M && curvaGraus(v1, v2) > ESPORA_CURVA_GRAUS;
+}
+
+/**
+ * Tira das pontas de uma linha (já simplificada) as esporas: perna final ou inicial com menos de
+ * 15 m que volta para trás em curva de mais de 100°. Curva normal e ida e volta longa ficam.
+ */
+export function aparaEsporas(pontos: Ponto[]): Ponto[] {
+  const r = [...pontos];
+  while (r.length >= 3 && ehEspora(r[r.length - 3], r[r.length - 2], r[r.length - 1])) r.pop();
+  while (r.length >= 3 && ehEspora(r[2], r[1], r[0])) r.shift();
+  return r;
 }
