@@ -34,10 +34,13 @@ function diaMes(iso: string): string {
   return `${d} ${MESES[m - 1]}`;
 }
 
-/** Linha de apoio do card. Vazia para pedido pendente (o card mostra "Aguardando aprovação"). */
+/** Linha de apoio do card. Encerrado mostra só "N pessoas" (o limite de vagas não importa mais). */
 export function subtituloCard(resumo: DesafioResumo): string {
-  if (resumo.my_status === 'pending') return '';
-  const pessoas = `${resumo.members_count}/${MAX_MEMBROS_DESAFIO} pessoas`;
+  if (resumo.my_status === 'pending') return 'Pedido enviado · o organizador decide';
+  const pessoas =
+    resumo.estado === 'encerrado'
+      ? `${resumo.members_count} pessoas`
+      : `${resumo.members_count}/${MAX_MEMBROS_DESAFIO} pessoas`;
   const rank = resumo.my_rank;
 
   if (resumo.estado === 'futuro') {

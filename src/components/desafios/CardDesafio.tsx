@@ -31,7 +31,9 @@ function CardDesafio({ resumo, onPress }: Props) {
           <Text className="text-text font-semibold" numberOfLines={1}>
             {resumo.name}
           </Text>
-          <Text className="text-text-dim text-xs">Aguardando aprovação</Text>
+          <Text className="text-text-dim text-xs" numberOfLines={1}>
+            {subtitulo}
+          </Text>
         </View>
       </View>
     );

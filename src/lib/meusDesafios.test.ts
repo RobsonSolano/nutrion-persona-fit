@@ -62,16 +62,22 @@ describe('subtituloCard', () => {
 
   it('encerrado: terminou em Nº', () => {
     const r = resumo({ estado: 'encerrado', my_rank: 3, members_count: 14 });
-    expect(subtituloCard(r)).toBe('1 a 31 dez · 14/40 pessoas · Você terminou em 3º');
+    expect(subtituloCard(r)).toBe('1 a 31 dez · 14 pessoas · Você terminou em 3º');
   });
 
   it('encerrado em 1º: Campeão', () => {
     const r = resumo({ estado: 'encerrado', my_rank: 1 });
-    expect(subtituloCard(r)).toBe('1 a 31 dez · 12/40 pessoas · Campeão');
+    expect(subtituloCard(r)).toBe('1 a 31 dez · 12 pessoas · Campeão');
   });
 
-  it('pendente: nada', () => {
-    expect(subtituloCard(resumo({ my_status: 'pending', my_rank: null }))).toBe('');
+  it('encerrado sem posição mostra só N pessoas', () => {
+    expect(subtituloCard(resumo({ estado: 'encerrado', my_rank: null }))).toBe('1 a 31 dez · 12 pessoas');
+  });
+
+  it('pendente: pedido enviado, organizador decide', () => {
+    expect(subtituloCard(resumo({ my_status: 'pending', my_rank: null }))).toBe(
+      'Pedido enviado · o organizador decide',
+    );
   });
 });
 
