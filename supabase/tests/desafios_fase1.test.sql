@@ -166,9 +166,9 @@ insert into public.subscriptions (user_id, tier, source, status, trial_end) valu
 on conflict (user_id) do update set tier = excluded.tier, source = excluded.source,
   status = excluded.status, trial_end = excluded.trial_end;
 
--- Liberados (todos, menos N e o professor P).
+-- Liberados (todos, menos N e o professor P; X/17 só é usado na seção 11).
 insert into public.desafios_liberados (user_id, observacao)
-select public._t_u(n), 'teste onda1' from unnest(array[1, 2, 4, 6, 7, 9, 10, 11, 12, 13, 14, 15, 16]) n
+select public._t_u(n), 'teste onda1' from unnest(array[1, 2, 4, 6, 7, 9, 10, 11, 12, 13, 14, 15, 16, 17]) n
 on conflict (user_id) do nothing;
 
 set local session_replication_role = origin;
@@ -192,10 +192,17 @@ begin
   assert v_msg = 'desafios_indisponivel', format('N fora da lista: %s', v_msg);
   v_msg := public._t_err(public._t_u(3), $q$select public.request_join_challenge('ABCDEFGH')$q$);
   assert v_msg = 'desafios_indisponivel', format('N pedir entrada: %s', v_msg);
+end $$;
 
-  -- Liberado + professor: recusado mesmo na lista.
-  insert into public.desafios_liberados (user_id, observacao) values (public._t_u(5), 'teste onda1')
-    on conflict (user_id) do nothing;
+-- Liberado + professor: recusado mesmo na lista. (replica só no insert: P não existe em auth.users)
+set local session_replication_role = replica;
+insert into public.desafios_liberados (user_id, observacao) values (public._t_u(5), 'teste onda1')
+  on conflict (user_id) do nothing;
+set local session_replication_role = origin;
+
+do $$
+declare v_msg text;
+begin
   v_msg := public._t_err(public._t_u(5), format('select public.create_challenge(%L::jsonb)', public._t_p()));
   assert v_msg = 'desafios_indisponivel', format('professor: %s', v_msg);
   v_msg := public._t_err(public._t_u(5), $q$select public.accept_challenge_terms()$q$);
@@ -233,6 +240,7 @@ begin
   v_msg := public._t_err(public._t_u(1), $q$select public.request_join_challenge('ABCDEFGH')$q$);
   assert v_msg = 'desafios_termos_pendentes', format('sem termos (pedido): %s', v_msg);
 
+  perform public._t_as(public._t_u(1)::text); -- _t_err limpa o usuário ao sair
   perform public.accept_challenge_terms();
   perform public.accept_challenge_terms(); -- idempotente
   assert public.challenge_terms_accepted(), 'termos aceitos';
@@ -532,7 +540,20 @@ begin
   v := public.request_join_challenge(v_code);
   perform public._t_as(null);
   assert v ->> 'status' = 'pending' and (v ->> 'challenge_id')::uuid = v_ch, 'pedido fica pending';
-  assert public._t_err(v_m, format('select public.request_join_challenge(%L)', v_code)) = 'desafio_ja_participa', 'pedido repetido';
+  -- Pedido repetido: para o free o gate do plano vem antes (ordem do contrato), então dá PT402.
+  v_msg := public._t_err(v_m, format('select public.request_join_challenge(%L)', v_code));
+  assert v_msg = 'needs_upgrade:challenge_multi', format('pedido repetido (free): %s', v_msg);
+  -- Premium (F) repetindo o pedido: desafio_ja_participa. Subbloco desfeito para não sujar o resto.
+  begin
+    perform public._t_as(public._t_u(13)::text);
+    perform public.request_join_challenge(v_code);
+    v_msg := public._t_err(public._t_u(13), format('select public.request_join_challenge(%L)', v_code));
+    raise exception 'desfaz:%', v_msg;
+  exception when others then
+    v_msg := sqlerrm;
+  end;
+  perform public._t_as(null);
+  assert v_msg = 'desfaz:desafio_ja_participa', format('pedido repetido (premium): %s', v_msg);
 
   -- Gate do plano: free com 1 (pendente conta) pedindo outro → PT402.
   v_msg := public._t_err(v_m, format('select public.request_join_challenge(%L)', public._t_get('codeL')));
@@ -833,8 +854,7 @@ begin
 
   -- Correção DS-09: os códigos INVÁLIDOS também contam (a tentativa fica gravada porque a função
   -- retorna {erro} em vez de dar raise). X: 5 previews + 5 pedidos inválidos, sem tentativa antiga.
-  insert into public.desafios_liberados (user_id, observacao) values (public._t_u(17), 'teste onda1')
-    on conflict (user_id) do nothing;
+  -- (X já entrou em desafios_liberados no seed: a FK é com auth.users e só passa em replica.)
   insert into public.challenge_terms_acceptances (user_id, version) values (public._t_u(17), 'v1')
     on conflict (user_id) do nothing;
   delete from public.challenge_join_attempts where user_id = public._t_u(17);
