@@ -4,10 +4,13 @@ import {
   lancarAtividade,
   listarFavoritosAtividades,
 } from '@/services/desafioLancamento';
+import { friendlyMessage } from '@/lib/friendlyError';
 import { queryKeys } from '@/lib/queryKeys';
-import type { PayloadLancamento } from '@/types/desafios';
+import { captureError } from '@/lib/sentry';
+import type { ItemLancarEm, ResultadoPorDesafio } from '@/lib/desafioLancarEm';
 import { useAuth } from './useAuth';
-import { invalidarLancamentos } from './desafioCache';
+import { invalidarChaves, invalidarLancamentos } from './desafioCache';
+import { invalidarMeusDesafios } from './useMeusDesafios';
 import { useDesafiosLiberado } from './useDesafiosLiberado';
 
 /** Chaves das 3 atividades que mais lancei (aba "Favoritos" do seletor). */
@@ -30,18 +33,38 @@ function useInvalidarLancamentos(challengeId: string) {
   return () => invalidarLancamentos(qc, challengeId, userId);
 }
 
-/** Lança no desafio de onde o modal foi aberto. */
-export function useLancarDesafio(challengeId: string) {
+/**
+ * Lança a mesma atividade em vários desafios: uma chamada de `add_challenge_entry`
+ * por desafio (em paralelo). Uma falha não derruba as outras; o resultado traz
+ * o que entrou e o que falhou em cada um.
+ */
+export function useLancarEmVarios() {
   const qc = useQueryClient();
   const { user } = useAuth();
-  const invalidar = useInvalidarLancamentos(challengeId);
   return useMutation({
-    mutationFn: (payload: PayloadLancamento) => lancarAtividade(payload),
-    onSuccess: () =>
-      Promise.all([
-        invalidar(),
-        qc.invalidateQueries({ queryKey: queryKeys.desafioFavoritos(user?.id ?? 'none') }),
-      ]),
+    mutationFn: async (itens: ItemLancarEm[]): Promise<ResultadoPorDesafio[]> => {
+      return Promise.all(
+        itens.map(async (it): Promise<ResultadoPorDesafio> => {
+          try {
+            const r = await lancarAtividade(it.payload);
+            return { id: it.id, name: it.name, ok: true, pontos: r.points_raw };
+          } catch (e) {
+            captureError(e, { tela: 'desafio-lancar-varios', challengeId: it.id });
+            return { id: it.id, name: it.name, ok: false, mensagem: friendlyMessage(e) };
+          }
+        }),
+      );
+    },
+    onSuccess: async (rs) => {
+      const userId = user?.id ?? 'none';
+      await Promise.all([
+        ...rs
+          .filter((r) => r.ok)
+          .map((r) => invalidarChaves(qc, [queryKeys.desafioFeed(r.id), queryKeys.desafioRankingBase(r.id)])),
+        invalidarMeusDesafios(qc, userId),
+        qc.invalidateQueries({ queryKey: queryKeys.desafioFavoritos(userId) }),
+      ]);
+    },
   });
 }
 

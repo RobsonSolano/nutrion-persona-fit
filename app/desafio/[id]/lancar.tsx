@@ -9,14 +9,24 @@ import {
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { ChevronLeft, ChevronRight, X } from 'lucide-react-native';
+import { Check, ChevronLeft, ChevronRight, X } from 'lucide-react-native';
 import { Button, Card, Input, Screen } from '@/components/ui';
 import { useAlert } from '@/components/GlobalAlertProvider';
 import SeletorAtividade from '@/components/desafios/lancar/SeletorAtividade';
 import { useCatalogoAtividades } from '@/hooks/useCatalogoAtividades';
 import { useDesafio } from '@/hooks/useDesafioDetalhe';
 import { useGuardaDesafios } from '@/hooks/useGuardaDesafios';
-import { useFavoritosAtividades, useLancarDesafio } from '@/hooks/useLancarDesafio';
+import { useQueries } from '@tanstack/react-query';
+import { useFavoritosAtividades, useLancarEmVarios } from '@/hooks/useLancarDesafio';
+import { useMeusDesafios } from '@/hooks/useMeusDesafios';
+import { buscarDesafio } from '@/services/desafioDetalhe';
+import { queryKeys } from '@/lib/queryKeys';
+import {
+  desafiosParaLancar,
+  montarPreviaPorDesafio,
+  mostrarLancarEm,
+  resumirResultadoLancamento,
+} from '@/lib/desafioLancarEm';
 import { parseDistanciaKm, parseHora, montarInicio } from '@/lib/cardioActivity';
 import { formatHora, rotuloDia } from '@/lib/cardioFormat';
 import {
@@ -31,11 +41,13 @@ import {
   validarLancamento,
 } from '@/lib/challengeLancamento';
 import { hojeDoDesafio } from '@/lib/challengePeriods';
-import { explicarPontos, type TipoAtividade } from '@/lib/challengeScoring';
+import { explicarPontos, type Lancamento, type TipoAtividade } from '@/lib/challengeScoring';
 import { friendlyMessage } from '@/lib/friendlyError';
 import { captureError } from '@/lib/sentry';
 import { colors } from '@/lib/theme';
-import type { AtividadeCatalogo } from '@/types/desafios';
+import type { AtividadeCatalogo, DesafioDetalhe } from '@/types/desafios';
+
+const combinarDados = (rs: { data?: DesafioDetalhe }[]) => rs.map((r) => r.data);
 
 /** Inteiro digitado ("", "40") → número; vazio = NaN (duração é obrigatória). */
 function inteiro(t: string): number {
@@ -52,7 +64,8 @@ export default function LancarDesafioScreen() {
   const detalhe = useDesafio(id);
   const catalogoQ = useCatalogoAtividades();
   const favoritosQ = useFavoritosAtividades();
-  const lancar = useLancarDesafio(id ?? 'none');
+  const lancar = useLancarEmVarios();
+  const meus = useMeusDesafios();
   const enviando = useRef(false);
 
   const d = detalhe.data;
@@ -66,6 +79,9 @@ export default function LancarDesafioScreen() {
   const [titulo, setTitulo] = useState('');
   const [nomeOutro, setNomeOutro] = useState('');
   const [erro, setErro] = useState<string | null>(null);
+  const [extras, setExtras] = useState<string[]>([]);
+  // Falhou em parte: os que já entraram não são lançados de novo.
+  const [jaLancados, setJaLancados] = useState<string[]>([]);
 
   const hojeIso = d ? hojeDoDesafio(d.timezone) : null;
   const dias = useMemo(
@@ -106,20 +122,60 @@ export default function LancarDesafioScreen() {
   // Outro não leva calorias (o campo nem aparece).
   const calorias = outro ? null : parseCalorias(caloriasTxt);
 
-  // Prévia: o valor gravado vem do servidor; isto é só a conta da regra do desafio.
-  const previa = useMemo(() => {
-    if (!d || !atividade || !Number.isInteger(duracaoNum) || duracaoNum < 1) return null;
-    return explicarPontos(regraDoDesafio(d), {
+  const lancamento = useMemo<Lancamento | null>(() => {
+    if (!atividade || !Number.isInteger(duracaoNum) || duracaoNum < 1) return null;
+    return {
       activity_key: atividade.key,
       kind: atividade.kind as TipoAtividade,
       duration_min: duracaoNum,
       distance_m: distanciaM,
       calories: calorias == null || Number.isNaN(calorias) ? null : calorias,
-      rotuloAtividade: atividade.label.toLowerCase(),
-    });
-  }, [d, atividade, duracaoNum, distanciaM, calorias]);
+    };
+  }, [atividade, duracaoNum, distanciaM, calorias]);
+
+  // Prévia: o valor gravado vem do servidor; isto é só a conta da regra do desafio.
+  const previa = useMemo(() => {
+    if (!d || !atividade || !lancamento) return null;
+    return explicarPontos(regraDoDesafio(d), { ...lancamento, rotuloAtividade: atividade.label.toLowerCase() });
+  }, [d, atividade, lancamento]);
 
   const emAndamento = d?.estado === 'andamento';
+
+  // "Lançar em": outros desafios em andamento onde sou membro ativo (Premium tem 2+).
+  const candidatos = useMemo(() => desafiosParaLancar(meus.data ?? []), [meus.data]);
+  const outros = useMemo(() => candidatos.filter((c) => c.challenge_id !== id), [candidatos, id]);
+  const mostrarBloco = emAndamento && mostrarLancarEm(candidatos, id);
+  const detalhesOutros = useQueries({
+    queries: outros.map((c) => ({
+      queryKey: queryKeys.desafioDetalhe(c.challenge_id),
+      queryFn: () => buscarDesafio(c.challenge_id),
+      enabled: mostrarBloco,
+      staleTime: 30_000,
+    })),
+    combine: combinarDados,
+  });
+  const detalhePorId = useMemo(() => {
+    const m = new Map<string, DesafioDetalhe>();
+    if (d) m.set(d.id, d);
+    detalhesOutros.forEach((x) => x && m.set(x.id, x));
+    return m;
+  }, [d, detalhesOutros]);
+  const previaPorDesafio = useMemo(() => {
+    if (!mostrarBloco || !lancamento) return [];
+    return montarPreviaPorDesafio(
+      [...detalhePorId.values()].map((x) => ({
+        id: x.id,
+        name: x.name,
+        regra: regraDoDesafio(x),
+        allow_other: x.allow_other,
+      })),
+      lancamento,
+    );
+  }, [mostrarBloco, lancamento, detalhePorId]);
+
+  function alternarExtra(cid: string) {
+    setExtras((a) => (a.includes(cid) ? a.filter((x) => x !== cid) : [...a, cid]));
+  }
 
   async function salvar() {
     if (enviando.current || !d || !atividade || !dia) return;
@@ -143,27 +199,45 @@ export default function LancarDesafioScreen() {
     });
     if (msg) return setErro(msg);
 
+    const marcados = mostrarBloco
+      ? extras.map((e) => detalhePorId.get(e)).filter((x): x is DesafioDetalhe => !!x)
+      : [];
+    const alvos = [d, ...marcados].filter((x) => !jaLancados.includes(x.id));
+    if (alvos.length === 0) return;
+    if (outro) {
+      const recusa = alvos.find((x) => !x.allow_other);
+      if (recusa) return setErro(`"${recusa.name}" não aceita a atividade Outro. Desmarque esse desafio.`);
+    }
+
     enviando.current = true;
     try {
-      const r = await lancar.mutateAsync(
-        montarPayloadLancamento({
-          challengeId: d.id,
-          atividade,
-          occurredAtIso: inicio.toISOString(),
-          duration_min: duracaoNum,
-          distance_m: distanciaM,
-          calories: calorias,
-          titulo,
-          nomeOutro,
-        }),
+      const rs = await lancar.mutateAsync(
+        alvos.map((x) => ({
+          id: x.id,
+          name: x.name,
+          payload: montarPayloadLancamento({
+            challengeId: x.id,
+            atividade,
+            occurredAtIso: inicio.toISOString(),
+            duration_min: duracaoNum,
+            distance_m: distanciaM,
+            calories: calorias,
+            titulo,
+            nomeOutro,
+          }),
+        })),
       );
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      alert.showAlert({
-        title: `+${r.points_raw} pts`,
-        message: 'Lançamento salvo no desafio.',
-        type: 'success',
-      });
-      router.back();
+      const resumo = resumirResultadoLancamento(rs);
+      if (resumo.todosOk) {
+        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        alert.showAlert({ title: resumo.titulo, message: resumo.mensagem, type: 'success' });
+        router.back();
+      } else {
+        // Falhou em algum: fica na tela com só os que falharam, para tentar de novo.
+        alert.showAlert({ title: resumo.titulo, message: resumo.mensagem, type: 'error' });
+        setJaLancados((f) => [...f, ...rs.filter((r) => r.ok).map((r) => r.id)]);
+        setExtras((a) => a.filter((x) => resumo.falharamIds.includes(x)));
+      }
     } catch (e) {
       captureError(e, { tela: 'desafio-lancar-salvar' });
       alert.showError(e);
@@ -209,10 +283,7 @@ export default function LancarDesafioScreen() {
             showsVerticalScrollIndicator={false}
           >
             <View>
-              <Text className="text-text text-2xl font-bold" testID="lancar-titulo">
-                Lançar atividade
-              </Text>
-              <Text className="text-text-dim text-sm mt-1" numberOfLines={1} testID="lancar-desafio-nome">
+              <Text className="text-text-dim text-sm" numberOfLines={1} testID="lancar-desafio-nome">
                 {d.name}
               </Text>
             </View>
@@ -295,7 +366,7 @@ export default function LancarDesafioScreen() {
                   label="Tempo (min)"
                   value={duracao}
                   onChangeText={setDuracao}
-                  placeholder="40"
+                  placeholder="min"
                   keyboardType="number-pad"
                   maxLength={3}
                   testID="lancar-duracao"
@@ -342,7 +413,48 @@ export default function LancarDesafioScreen() {
               testID="lancar-titulo-campo"
             />
 
-            {previa && (
+            {mostrarBloco && (
+              <Card padding="md">
+                <Text className="text-text-dim text-xs uppercase tracking-widest mb-2">Lançar em</Text>
+                <View className="gap-2" testID="lancar-em">
+                  {candidatos.map((c) => {
+                    const atual = c.challenge_id === id;
+                    const jaLancado = jaLancados.includes(c.challenge_id);
+                    const marcado = !jaLancado && (atual || extras.includes(c.challenge_id));
+                    const linha = previaPorDesafio.find((x) => x.id === c.challenge_id);
+                    return (
+                      <Pressable
+                        key={c.challenge_id}
+                        testID={`lancar-em-${c.challenge_id}`}
+                        disabled={atual || jaLancado}
+                        onPress={() => alternarExtra(c.challenge_id)}
+                        accessibilityRole="checkbox"
+                        accessibilityState={{ checked: marcado, disabled: atual || jaLancado }}
+                        className="flex-row items-center gap-3 active:opacity-70"
+                      >
+                        <View
+                          className={`h-6 w-6 rounded-md border items-center justify-center ${marcado ? 'bg-accent border-accent' : 'border-border'}`}
+                        >
+                          {marcado && <Check size={14} color={colors.bg} />}
+                        </View>
+                        <Text className="text-text text-sm flex-1" numberOfLines={1}>
+                          {c.name}
+                        </Text>
+                        {jaLancado ? (
+                          <Text className="text-text-muted text-xs">Lançado</Text>
+                        ) : linha ? (
+                          <Text className="text-sm font-semibold" style={{ color: linha.aceita ? colors.accent : colors.danger }}>
+                            {linha.aceita ? `+${linha.pontos} pts` : 'Não aceita Outro'}
+                          </Text>
+                        ) : null}
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </Card>
+            )}
+
+            {previa && !mostrarBloco && (
               <Card padding="md">
                 <View className="flex-row items-center gap-3">
                   <View className="flex-1">
@@ -355,8 +467,8 @@ export default function LancarDesafioScreen() {
                       </Text>
                     )}
                   </View>
-                  <Text className="text-2xl font-bold" style={{ color: colors.accent }} testID="lancar-previa-pts">
-                    {previa.total} pts
+                  <Text className="text-lg font-bold" style={{ color: colors.accent }} testID="lancar-previa-pts">
+                    Você ganha {previa.total} pts
                   </Text>
                 </View>
               </Card>
@@ -369,7 +481,7 @@ export default function LancarDesafioScreen() {
             )}
 
             <Button
-              label={previa ? `Lançar ${previa.total} pts` : 'Lançar'}
+              label="Lançar"
               onPress={salvar}
               loading={lancar.isPending}
               disabled={!emAndamento || !atividade || !dia}
