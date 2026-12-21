@@ -113,7 +113,7 @@ export function explicarPontos(
   const nome = l.rotuloAtividade ?? l.activity_key;
   const lista: ParcelaExplicada[] = [
     { forma: 'lancamento', rotulo: 'por lançamento', pontos: p.lancamento },
-    { forma: 'atividade', rotulo: `da ${nome}`, pontos: p.atividade },
+    { forma: 'atividade', rotulo: l.kind === 'outro' ? 'por atividade (Outro)' : `da ${nome}`, pontos: p.atividade },
     { forma: 'tempo', rotulo: 'por tempo', pontos: p.tempo },
     { forma: 'km', rotulo: 'por distância', pontos: p.km },
     { forma: 'kcal', rotulo: 'por calorias', pontos: p.kcal },

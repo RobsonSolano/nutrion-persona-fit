@@ -191,3 +191,11 @@ describe('validarPersonalizado', () => {
     expect(validarPersonalizado({ ...base, porLancamento: { ligado: true, pontos: 2.5 } })).toMatchObject({ erro: 'fora_do_limite' });
   });
 });
+
+describe('explicarPontos (redação do Outro)', () => {
+  it('Outro vira "por atividade (Outro)"', () => {
+    const r = { ...PERSONALIZADO, points_per_entry: 0, points_per_time: 0, time_step_min: null, activity_rules: { outro: 5 } };
+    const e = explicarPontos(r, lanc({ activity_key: 'outro', kind: 'outro', rotuloAtividade: 'outro' }));
+    expect(e.texto).toBe('5 por atividade (Outro) = 5 pts');
+  });
+});
