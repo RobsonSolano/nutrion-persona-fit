@@ -29,7 +29,10 @@ type Params = {
 export function selectProductId({ role, feature, currentTier }: Params): ProductId | null {
   if (role === 'comum') {
     if (currentTier === 'free') {
-      return feature === 'coach_discovery' ? 'nutrion_comum_premium' : 'nutrion_comum_pro';
+      // Estas features só o Premium libera: vender o Pro não resolveria.
+      return feature === 'coach_discovery' || feature === 'challenge_multi'
+        ? 'nutrion_comum_premium'
+        : 'nutrion_comum_pro';
     }
     return currentTier === 'pro' ? 'nutrion_comum_premium' : null;
   }

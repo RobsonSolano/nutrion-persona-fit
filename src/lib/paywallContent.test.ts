@@ -31,6 +31,14 @@ describe('paywallContent', () => {
     expect(c.bullets.length).toBeGreaterThan(0);
   });
 
+  it('DS-07 challenge_multi oferece o Plano Pessoal Premium para vários desafios', () => {
+    const c = paywallContent('challenge_multi');
+    expect(c.title).toBe('Participe de vários desafios com o Premium');
+    expect(c.planLabel).toBe('Plano Pessoal Premium');
+    expect(c.bullets.length).toBeGreaterThan(0);
+    expect(c.bullets.join(' ').toLowerCase()).toContain('desafio');
+  });
+
   it('ELITE-06 student_limit lista Pro 5, Premium 20 e Elite 50 alunos', () => {
     const b = paywallContent('student_limit').bullets;
     expect(b).toContain('Pro: até 5 alunos');
@@ -79,8 +87,12 @@ describe('planContent', () => {
     expect(c.bullets).toContain('Encontre um professor no app');
     expect(c.bullets).toContain('20 mensagens e 15 análises de prato por dia');
   });
+  it('DS-07 o card do Premium (e do Elite) do comum ganha "Participe de vários desafios"', () => {
+    expect(planContent('premium', 'comum').bullets).toContain('Participe de vários desafios');
+    expect(planContent('elite', 'comum').bullets).toContain('Participe de vários desafios');
+  });
   it('nenhum texto de plano ou paywall diz "ilimitado"', () => {
-    const features = [undefined, 'chat', 'sanity_check', 'coach_generate_plan', 'coach_import_workout', 'student_limit', 'coach_discovery'];
+    const features = [undefined, 'chat', 'sanity_check', 'coach_generate_plan', 'coach_import_workout', 'student_limit', 'coach_discovery', 'challenge_multi'];
     const texts = features.flatMap((f) => {
       const c = paywallContent(f);
       return [c.title, c.subtitle, c.planLabel, ...c.bullets];
