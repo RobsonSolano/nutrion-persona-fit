@@ -501,7 +501,12 @@ export type PushType =
   | 'daily_workout_check'
   | 'streak_warning'
   | 'student_account_deleted'
-  | 'coach_unlinked';
+  | 'coach_unlinked'
+  | 'enrollment_accepted'
+  | 'enrollment_declined'
+  | 'student_left_coach'
+  | 'challenge_join_request'
+  | 'challenge_join_approved';
 
 export type PushPreference = {
   user_id: string;
