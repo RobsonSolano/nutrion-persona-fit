@@ -198,6 +198,22 @@ const CardCompartilhar = forwardRef<View, Props>(function CardCompartilhar(
             onFalha={aoFalhar}
           />
         ) : null}
+      </View>
+
+      {/* Véu */}
+      <LinearGradient
+        pointerEvents="none"
+        colors={
+          fundo === 'mapa'
+            ? ['rgba(4,5,7,.55)', 'rgba(4,5,7,.35)', 'rgba(4,5,7,.8)']
+            : ['rgba(0,0,0,0)', 'rgba(0,0,0,0)', story ? 'rgba(0,0,0,.35)' : 'rgba(0,0,0,.6)']
+        }
+        locations={fundo === 'mapa' ? [0, 0.45, 1] : [0, story ? 0.7 : 0.55, 1]}
+        style={{ position: 'absolute', left: 0, top: 0, width: m.largura, height: m.altura }}
+      />
+
+      {/* Rota do mapa: por cima do véu, para o verde não sair apagado */}
+      <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: m.largura, height: m.altura }}>
         {fundo === 'mapa' && rotaMapaProjetada ? (
           <View style={{ position: 'absolute', left: 0, top: 0 }}>
             <RotaCard
@@ -223,18 +239,6 @@ const CardCompartilhar = forwardRef<View, Props>(function CardCompartilhar(
           </View>
         ) : null}
       </View>
-
-      {/* Véu */}
-      <LinearGradient
-        pointerEvents="none"
-        colors={
-          fundo === 'mapa'
-            ? ['rgba(4,5,7,.55)', 'rgba(4,5,7,.35)', 'rgba(4,5,7,.8)']
-            : ['rgba(0,0,0,0)', 'rgba(0,0,0,0)', story ? 'rgba(0,0,0,.35)' : 'rgba(0,0,0,.6)']
-        }
-        locations={fundo === 'mapa' ? [0, 0.45, 1] : [0, story ? 0.7 : 0.55, 1]}
-        style={{ position: 'absolute', left: 0, top: 0, width: m.largura, height: m.altura }}
-      />
 
       {/* Faixa de dados: mesma imagem desfocada e escurecida, com a borda de cima esmaecida */}
       {faixaVisivel ? (
