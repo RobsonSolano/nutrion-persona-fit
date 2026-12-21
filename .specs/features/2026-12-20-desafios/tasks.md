@@ -470,3 +470,75 @@ Catálogo: o app lê `activity_types` direto (`select key, label, category, kind
 - `npm test`, `npx tsc --noEmit` e `npx eslint` nos arquivos da tarefa limpos.
 **Verificar:** `npm test -- desafioAjustes`, `npx tsc --noEmit`, `npx eslint <arquivos da tarefa>`. Roteiro do chat principal (2–3 contas): participante sai e some do ranking; organizador remove C (C consegue pedir de novo) e bane B (B pede com código novo e é recusado; aparece em "Banidos"; desbanir permite novo pedido); editar nome reflete na lista; desafio em andamento não deixa mudar a pontuação; excluir com as 2 confirmações some da lista de todos.
 **Notas:** não edite os arquivos de `src/components/desafios/criar/` (são da T09): só importe. Os atalhos para esta tela ficam na tela do desafio (T11).
+
+---
+
+## Correções do teste de tela (2026-12-21) — ondas 5 e 6
+
+Origem: teste da Fase 1 no emulador Android com Supabase local (fluxos a–h passaram). Capturas em
+`/private/tmp/claude-501/s/537091121343/scratchpad/desafios-teste/` (podem não existir mais; a descrição basta).
+Referência visual: `assets/poc.html`. Mudança de contrato do banco → atualizar a seção "Contrato banco ↔ app" no topo.
+
+| Onda | Tarefas |
+|---|---|
+| 5 | T15 — Banco: ajustes do teste · T16 — Lançar em vários desafios e textos do lançamento · T17 — Textos, paywall e lista de membros |
+| 6 | T18 — Card da lista com posição e avatares, prévia do convite com "Pontua por" |
+
+### T15 — Banco: ajustes do teste
+**Status:** pendente
+**O quê:** migration NOVA `supabase/migrations/20261221120000_desafios_ajustes_teste.sql` (não editar as anteriores) com:
+(1) `request_join_challenge`: checar membro/pedido pendente/banido ANTES do gate do plano, para que quem já pediu receba
+`desafio_ja_participa` (ou o código já existente de pedido pendente) e não o paywall `needs_upgrade:challenge_multi`;
+(2) `challenge_preview` devolve também o resumo da pontuação (preset e formas ligadas com seus valores, teto diário) para a
+prévia "Pontua por" da tela Entrar com código (POC tela 10);
+(3) `my_challenges` devolve, por desafio, até 3 participantes do topo do ranking (user_id, nome, avatar_url) para o card
+mostrar avatares (POC tela 1), além do `my_rank` que já existe.
+Atualizar o contrato no topo deste arquivo e os testes em `supabase/tests/desafios_fase1.test.sql` /
+`desafios_lancamentos.test.sql` (casos novos para os 3 itens). Não aplicar SQL em nenhum banco.
+**Arquivos:** a migration nova; `supabase/tests/desafios_fase1.test.sql`; `supabase/tests/desafios_lancamentos.test.sql`;
+este tasks.md (só a seção de contrato); `src/types/desafios.ts` (campos novos opcionais nos tipos de retorno).
+**Ler antes:** `supabase/migrations/20261220140000_desafios_fase1.sql` e `20261220150000_desafios_tentativas_codigo.sql`
+(versões atuais das funções a substituir com `create or replace`), seção de contrato no topo.
+**Pronto quando:** migration escrita com `create or replace` das 3 funções, testes SQL atualizados, `npm test` e
+`npx tsc --noEmit` verdes.
+
+### T16 — Lançar em vários desafios e textos do lançamento
+**Status:** pendente
+**O quê:** (1) quem está em 2+ desafios (Premium) vê no modal de lançamento o bloco "Lançar em" com os desafios em
+andamento (o atual pré-marcado) e a prévia de pontos por desafio (POC tela 7b); ao confirmar, lança em cada desafio marcado
+(uma chamada de `add_challenge_entry` por desafio, mostrando quais falharam se algum falhar). Com 1 desafio continua sem o
+bloco (lança direto). Regra de "mostrar Lançar em" e montagem da prévia por desafio em função pura com teste.
+(2) Botão "Lançar" (sem os pontos no texto) e prévia "Você ganha N pts". (3) Título "Lançar atividade" aparece repetido:
+deixar um só. (4) Campo de tempo (min): o placeholder "40" parece valor preenchido — usar placeholder neutro (ex.: "min")
+ou cor de placeholder clara. (5) Texto da prévia "5 da outro": corrigir a redação em `explicarPontos` (ex.: "5 por
+atividade (Outro)") com teste.
+**Arquivos:** `app/desafio/[id]/lancar.tsx` e componentes de lançamento em `src/components/desafios/` usados só por ele;
+`src/lib/challengeScoring.ts` + teste; função pura nova `src/lib/desafioLancarEm.ts` + teste; hooks/serviço do lançamento
+(`src/hooks/`/`src/services/` do add_challenge_entry).
+**Pronto quando:** testes novos verdes, `npm test` e `npx tsc --noEmit` verdes.
+
+### T17 — Textos, paywall e lista de membros
+**Status:** pendente
+**O quê:** (1) Paywall do limite de desafios (`challenge_multi`) para aluno fala de "acesso à IA pelo professor": dar um
+texto próprio de Desafios para aluno e comum em `src/lib/paywallContent.ts` (+ teste). (2) O aviso de limite ao criar
+mostra selo "PRO" para um recurso do Premium: mostrar "PREMIUM". (3) "Pediu Hoje · 15:21" → "Pediu hoje · 15:21".
+(4) Acessibilidade "1 pendentes" → plural correto ("1 pendente"/"2 pendentes"), no selo da aba e onde aparecer.
+(5) No passo de pontuação do Personalizado, o subtítulo "Outro conta lançamento e tempo" está errado (no Personalizado o
+Outro também tem valor próprio por atividade): ajustar o texto. (6) Lista de membros nos Ajustes não atualiza depois de
+aprovar um pedido por outra tela: invalidar a chave dos membros ao aprovar/recusar (ver `src/hooks/desafioCache.ts`).
+**Arquivos:** `src/lib/paywallContent.ts` + teste; `src/components/ui/PaywallNotice.tsx` só se o selo vier dele, senão o
+componente do aviso em `src/components/desafios/criar/`; `src/components/desafios/criar/PassoPontuacao.tsx`;
+`app/desafio/[id]/pedidos.tsx` e componentes de pedidos; `app/(tabs)/_layout.tsx` (só o rótulo de acessibilidade do selo);
+`src/hooks/desafioCache.ts`. Não tocar nos arquivos da T16.
+**Pronto quando:** `npm test` e `npx tsc --noEmit` verdes.
+
+### T18 — Card da lista com posição e avatares, prévia do convite com "Pontua por"
+**Status:** pendente
+**Depende de:** T15
+**O quê:** (1) Card de "Meus desafios" com a posição grande (Nº) e os avatares do topo (até 3), como na POC tela 1, usando
+os campos novos de `my_challenges`. (2) Prévia de "Entrar com código" mostra "Pontua por" (resumo da pontuação) com o
+campo novo de `challenge_preview` (POC tela 10). Textos montados em função pura com teste.
+**Arquivos:** `src/components/desafios/CardDesafio.tsx`, `src/lib/meusDesafios.ts` + teste, `app/desafio/entrar.tsx` e
+componentes só dele, função pura nova para o "Pontua por" (ou em `src/lib/challengeScoring.ts` se T16 já tiver liberado —
+preferir arquivo novo `src/lib/desafioResumoPontuacao.ts` + teste).
+**Pronto quando:** `npm test` e `npx tsc --noEmit` verdes.
