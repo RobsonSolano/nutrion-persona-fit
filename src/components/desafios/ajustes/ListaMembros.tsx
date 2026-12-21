@@ -89,6 +89,7 @@ export function ListaBanidos({ banidos, onDesbanir, desabilitado }: PropsBanidos
             label="Desbanir"
             size="sm"
             variant="secondary"
+            fullWidth={false}
             disabled={desabilitado}
             testID={`ajustes-desbanir-${m.user_id}`}
             onPress={() => onDesbanir(m)}

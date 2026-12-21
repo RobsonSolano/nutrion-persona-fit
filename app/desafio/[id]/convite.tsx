@@ -119,6 +119,7 @@ export default function ConviteDesafioScreen() {
                 label="Novo"
                 size="sm"
                 variant="ghost"
+                fullWidth={false}
                 testID="convite-novo"
                 icon={<RefreshCw size={16} color={colors.textDim} />}
                 onPress={() => setConfirmando(true)}
