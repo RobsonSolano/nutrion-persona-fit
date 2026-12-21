@@ -61,3 +61,9 @@ export function lancarSeErroDesafio<T>(data: T): T {
   if (typeof erro === 'string' && erro) throw new Error(erro);
   return data;
 }
+
+/** O servidor respondeu `desafio_nao_encontrado` (desafio inexistente ou sem vínculo). */
+export function ehDesafioNaoEncontrado(err: unknown): boolean {
+  const msg = (err as { message?: unknown } | null)?.message;
+  return typeof msg === 'string' && msg.includes('desafio_nao_encontrado');
+}

@@ -1,8 +1,16 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, type QueryClient } from '@tanstack/react-query';
 import { contarPendenciasDesafios, listarMeusDesafios } from '@/services/desafiosLista';
 import { queryKeys } from '@/lib/queryKeys';
 import { useAuth } from './useAuth';
 import { useDesafiosLiberado } from './useDesafiosLiberado';
+
+/** O que atualizar quando a lista de desafios muda: "Meus desafios" e o selo da aba. */
+export function invalidarMeusDesafios(qc: QueryClient, userId: string) {
+  return Promise.all([
+    qc.invalidateQueries({ queryKey: queryKeys.meusDesafios(userId) }),
+    qc.invalidateQueries({ queryKey: queryKeys.desafiosBadge(userId) }),
+  ]);
+}
 
 function useDesafiosQueryBase() {
   const { user } = useAuth();

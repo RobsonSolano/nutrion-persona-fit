@@ -53,6 +53,8 @@ export const queryKeys = {
   desafiosBadge: (userId: string) => ['desafios-badge', userId] as const,
   desafioDetalhe: (id: string) => ['desafio-detalhe', id] as const,
   desafioFeed: (id: string) => ['desafio-feed', id] as const,
+  desafioRankingBase: (id: string) => ['desafio-ranking', id] as const,
+  desafioPrevia: (userId: string, codigo: string) => ['desafio-previa', userId, codigo] as const,
   desafioRanking: (id: string, periodo: string, ref?: string | null) =>
     ['desafio-ranking', id, periodo, ref ?? 'hoje'] as const,
   desafioPedidos: (id: string) => ['desafio-pedidos', id] as const,
