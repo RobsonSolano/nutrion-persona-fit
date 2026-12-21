@@ -533,7 +533,7 @@ componente do aviso em `src/components/desafios/criar/`; `src/components/desafio
 **Pronto quando:** `npm test` e `npx tsc --noEmit` verdes.
 
 ### T18 — Card da lista com posição e avatares, prévia do convite com "Pontua por"
-**Status:** pendente
+**Status:** finalizado
 **Depende de:** T15
 **O quê:** (1) Card de "Meus desafios" com a posição grande (Nº) e os avatares do topo (até 3), como na POC tela 1, usando
 os campos novos de `my_challenges`. (2) Prévia de "Entrar com código" mostra "Pontua por" (resumo da pontuação) com o
