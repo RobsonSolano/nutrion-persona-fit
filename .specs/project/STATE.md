@@ -1701,6 +1701,14 @@ expo-task-manager, react-native-maps, expo-sqlite, react-native-view-shot, expo-
 - **Fora do escopo, anotado:** a distância soma o tremido do GPS quando o ruído é maior que o passo (no emulador, 270 m
   viraram 440 m; nas duas caminhadas reais do dev, ida 0,31 km e volta 0,37 km). Candidato: medir a distância sobre a
   rota suavizada, com teste da fixture do Ibirapuera para não piorar o caso bom.
+- **2º teste na rua (corrida, 21/12, precisão média 9,7 m):** sem zigue-zague; restaram (1) espora de 7 m voltando a
+  128° no fim, corrigida em `aparaEsporas` (perna de ponta < 15 m com curva > 100° sai, depois do Douglas-Peucker;
+  `segmentosFinais` = rota salva e resumo) e publicada no OTA de 21/12 (commit 85d8265); (2) gancho perto do início,
+  provavelmente a travessia da rua (real); (3) trecho deslocado 10–15 m da R. Albuquerque Lins: desvio constante por
+  reflexo nos prédios, que suavização não corrige.
+- **Decisão do dev (21/12):** encaixar a rota na rua ("snap to road", ex.: Google Roads API) fica para o futuro, com
+  recurso pago. Antes de ligar: atualizar a política de privacidade e a Segurança dos dados (a rota passaria a ir a
+  terceiro) e levantar o custo por atividade salva.
 - **Armadilha:** publicar OTA sempre com `npm run update:production -- "<mensagem>"` (ou `update:preview`). Esses scripts
   passam `--environment`, que injeta as `EXPO_PUBLIC_*` do EAS. `eas update` direto sai sem elas: o app cai ao abrir
   ("EXPO_PUBLIC_SUPABASE_URL ... precisam estar definidos") e o expo-updates volta sozinho para o update anterior.
