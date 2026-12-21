@@ -40,6 +40,7 @@ import {
   regraDoDesafio,
   validarLancamento,
 } from '@/lib/challengeLancamento';
+import { notaOutro } from '@/lib/desafioResumoPontuacao';
 import { hojeDoDesafio } from '@/lib/challengePeriods';
 import { explicarPontos, type Lancamento, type TipoAtividade } from '@/lib/challengeScoring';
 import { friendlyMessage } from '@/lib/friendlyError';
@@ -400,7 +401,7 @@ export default function LancarDesafioScreen() {
             </View>
             {outro && (
               <Text className="text-text-muted text-xs" testID="lancar-outro-nota">
-                Outro conta lançamento e tempo. Distância e calorias não contam pontos.
+                {notaOutro(d)}
               </Text>
             )}
 

@@ -1,9 +1,11 @@
 import { memo } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Award, ChevronRight, Clock } from 'lucide-react-native';
+import { posicaoCard } from '@/lib/desafioResumoPontuacao';
 import { subtituloCard } from '@/lib/meusDesafios';
 import { colors } from '@/lib/theme';
 import type { DesafioResumo } from '@/types/desafios';
+import Avatar from '@/components/ui/Avatar';
 import CapaDesafio from './CapaDesafio';
 
 type Props = {
@@ -15,7 +17,9 @@ type Props = {
 function CardDesafio({ resumo, onPress }: Props) {
   const pendente = resumo.my_status === 'pending';
   const encerrado = !pendente && resumo.estado === 'encerrado';
-  const subtitulo = subtituloCard(resumo);
+  const posicao = posicaoCard(resumo);
+  const topo = (resumo.top_members ?? []).slice(0, 3);
+  const subtitulo = subtituloCard(resumo, { semPosicao: !!posicao && !encerrado });
   const testID = `desafio-card-${resumo.challenge_id}`;
 
   if (pendente) {
@@ -94,6 +98,25 @@ function CardDesafio({ resumo, onPress }: Props) {
             </View>
           )}
         </View>
+        {topo.length > 0 && (
+          <View className="flex-row" testID={`${testID}-topo`}>
+            {topo.map((m, i) => (
+              <View
+                key={m.user_id}
+                className="rounded-full border-2 border-surface"
+                style={{ marginLeft: i === 0 ? 0 : -8 }}
+              >
+                <Avatar url={m.avatar_url} name={m.full_name} size={24} />
+              </View>
+            ))}
+          </View>
+        )}
+        {posicao && (
+          <View className="items-center" testID={`${testID}-posicao`}>
+            <Text className="text-accent text-2xl font-extrabold">{posicao.numero}</Text>
+            <Text className="text-text-muted text-[10px]">{posicao.legenda}</Text>
+          </View>
+        )}
         <ChevronRight size={16} color={colors.textMuted} />
       </View>
     </Pressable>

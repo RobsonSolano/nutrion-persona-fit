@@ -28,6 +28,7 @@ import {
   normalizarCodigo,
 } from '@/lib/challengeCodigo';
 import { rotuloPeriodoDesafio } from '@/lib/challengePeriods';
+import { pontuaPor } from '@/lib/desafioResumoPontuacao';
 import { MAX_MEMBROS_DESAFIO } from '@/lib/meusDesafios';
 import { precisaPremiumParaNovo } from '@/lib/desafioLimite';
 import { voltarOuIr } from '@/lib/voltarOuIr';
@@ -71,6 +72,7 @@ function FluxoEntrar() {
   const completo = codigoCompleto(codigo);
   const previaQ = usePreviaDesafio(codigo, true);
   const previa = completo ? previaQ.data : undefined;
+  const pontua = previa?.scoring ? pontuaPor(previa.scoring) : null;
   const { aceitos, aceitar, aceitando } = useTermosDesafios();
   const { pedir, pedindo } = usePedirEntradaDesafio();
   const meusQ = useMeusDesafios();
@@ -234,7 +236,20 @@ function FluxoEntrar() {
                       {previa.members_count}/{previa.max_members}
                     </Text>
                   </View>
+                  {pontua && (
+                    <View className="flex-1" testID="entrar-pontua-por">
+                      <Text className="text-text-muted text-[12px]">Pontua por</Text>
+                      <Text className="text-text text-[14px] font-semibold" numberOfLines={1}>
+                        {pontua.titulo}
+                      </Text>
+                    </View>
+                  )}
                 </View>
+                {!!pontua?.detalhe && (
+                  <Text className="text-text-dim text-[13px]" testID="entrar-pontua-detalhe">
+                    {pontua.detalhe}
+                  </Text>
+                )}
                 {previa.description ? (
                   <Text className="text-text-dim text-[13px] leading-relaxed">
                     {previa.description}
