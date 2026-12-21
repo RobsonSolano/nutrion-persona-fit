@@ -3,7 +3,7 @@ import { decidirPedido, listarPedidos } from '@/services/desafioPedidos';
 import { notificarAprovacao } from '@/services/desafioPush';
 import { queryKeys } from '@/lib/queryKeys';
 import { useAuth } from './useAuth';
-import { invalidarChaves } from './desafioCache';
+import { invalidarChaves, invalidarParticipantes } from './desafioCache';
 import { invalidarMeusDesafios } from './useMeusDesafios';
 
 /** Pedidos de entrada do desafio (tela do organizador). */
@@ -26,16 +26,15 @@ export function useDecidirPedido(challengeId: string | undefined) {
       decidirPedido(id, v.userId, v.aprovar),
     onSuccess: (_status, v) => {
       if (v.aprovar) notificarAprovacao(id, v.userId);
-      void invalidarMeusDesafios(qc, user?.id ?? 'none');
-      void invalidarChaves(qc, [queryKeys.desafioPedidos(id)]);
-      // Recusar não muda quem participa: só aprovar mexe em detalhe, ranking e membros.
-      if (v.aprovar) {
-        void invalidarChaves(qc, [
-          queryKeys.desafioDetalhe(id),
-          queryKeys.desafioRankingBase(id),
-          queryKeys.desafioMembros(id),
-        ]);
-      }
+      const userId = user?.id ?? 'none';
+      // Aprovar muda quem participa (detalhe, ranking, membros dos Ajustes, selo): tudo junto.
+      // Recusar só mexe nos pedidos e no selo; os membros seguem os mesmos.
+      void (v.aprovar
+        ? invalidarParticipantes(qc, id, userId)
+        : Promise.all([
+            invalidarChaves(qc, [queryKeys.desafioPedidos(id)]),
+            invalidarMeusDesafios(qc, userId),
+          ]));
     },
   });
   return { decidir: m.mutateAsync, decidindo: m.isPending };

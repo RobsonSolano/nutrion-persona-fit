@@ -89,7 +89,7 @@ export default function PassoAjustes({ valor, onChange, erros = {} }: Props) {
         <View className={`flex-row items-center py-3 ${linhaBorda}`} style={{ gap: 10 }}>
           <View className="flex-1">
             <Text className="text-text text-sm font-semibold">{'Aceitar "Outro"'}</Text>
-            <Text className="text-text-muted text-xs">Nome livre, pontua por lançamento e tempo</Text>
+            <Text className="text-text-muted text-xs">Nome livre, com pontos conforme o modo do desafio</Text>
           </View>
           <Switch
             testID="desafio-aceitar-outro"
