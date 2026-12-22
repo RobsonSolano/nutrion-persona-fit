@@ -1672,13 +1672,13 @@ expo-task-manager, react-native-maps, expo-sqlite, react-native-view-shot, expo-
   revisão Google). Liberar para todos: `update app_config set cardio_liberado = true` (sem build/OTA) + anunciar.
 - Corrigido antes da loja: GPS ficava impossível de salvar quando um salto de pontos passava do teto da modalidade
   (RPC recusava); agora GPS só tem limite de sanidade de 50 m/s (migration 20261220130000).
-- Vídeo da declaração de FGS da Play: `~/Desktop/persona-cardio-play.mp4` (emulador Pixel 8, APK preview build 9).
+- Vídeo da declaração de FGS da Play: no YouTube (não listado, link acima); o arquivo local foi apagado em 21/12.
 
 ### Envio às lojas (2026-12-20)
 - **Play:** 1.6.0 (versionCode 11) enviada em produção, rollout 100%, junto com Data safety (+ localização precisa;
   condicionamento físico já estava), declaração Health apps (Activity and fitness + Nutrition; texto do
   ACTIVITY_RECOGNITION = pedômetro do cárdio) e declaração de FGS (location, vídeo do YouTube). Managed publishing
-  desligado: **publica sozinha ao aprovar**. Backup do Data safety: `~/Desktop/data_safety_export.csv`.
+  desligado: **publica sozinha ao aprovar**. Backup do Data safety: `.specs/features/2026-12-20-desafios/assets/data-safety/data_safety_export.csv`.
 - **Apple:** 1.6.0 (build 7) enviada à revisão; Privacidade do app publicada com Localização precisa (funcionalidade,
   vinculada, sem rastreamento); notas para o revisor reescritas (inclui o "Em breve" da liberação gradual).
   Lançamento **manual**: depois de aprovada, o dev clica em lançar.
