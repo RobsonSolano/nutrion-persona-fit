@@ -1672,7 +1672,7 @@ expo-task-manager, react-native-maps, expo-sqlite, react-native-view-shot, expo-
   revisão Google). Liberar para todos: `update app_config set cardio_liberado = true` (sem build/OTA) + anunciar.
 - Corrigido antes da loja: GPS ficava impossível de salvar quando um salto de pontos passava do teto da modalidade
   (RPC recusava); agora GPS só tem limite de sanidade de 50 m/s (migration 20261220130000).
-- Vídeo da declaração de FGS da Play: no YouTube (não listado, link acima); o arquivo local foi apagado em 21/12.
+- Vídeo da declaração de FGS da Play: https://youtube.com/shorts/8Daqm6q8yck (não listado); o arquivo local foi apagado em 21/12.
 
 ### Envio às lojas (2026-12-20)
 - **Play:** 1.6.0 (versionCode 11) enviada em produção, rollout 100%, junto com Data safety (+ localização precisa;
