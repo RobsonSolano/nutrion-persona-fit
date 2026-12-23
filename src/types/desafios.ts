@@ -137,26 +137,6 @@ export type MembroBanido = {
   decided_at: string;
 };
 
-/** Linha de `challenge_feed`. */
-export type LancamentoFeed = {
-  entry_id: string;
-  user_id: string;
-  full_name: string | null;
-  avatar_url: string | null;
-  activity_key: string;
-  activity_label: string;
-  kind: string;
-  title: string | null;
-  occurred_at: string;
-  local_day: DataISO;
-  duration_min: number;
-  distance_m: number | null;
-  calories: number | null;
-  points_raw: number;
-  is_outro: boolean;
-  created_at: string;
-};
-
 /** Linha de `challenge_leaderboard`. */
 export type LinhaRanking = {
   rank: number;
