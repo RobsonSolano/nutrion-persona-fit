@@ -122,11 +122,12 @@ function CapaDesafio({ preset, nome, altura, raio = 16, mostrarIcone = true, fot
   const foto = fotoUri && fotoUri !== uriComFalha ? fotoUri : null;
   const p = capaValida(preset);
   const Fundo = FUNDOS[p];
+  const rotulo = rotuloCapa(p, !!foto);
   return (
     <View
       accessible
       accessibilityRole="image"
-      accessibilityLabel={nome ? `${rotuloCapa(p)}: ${nome}` : rotuloCapa(p)}
+      accessibilityLabel={nome ? `${rotulo}: ${nome}` : rotulo}
       style={{
         height: altura,
         borderRadius: raio,

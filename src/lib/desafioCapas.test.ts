@@ -24,5 +24,6 @@ describe('desafioCapas', () => {
     expect(rotuloCapa('violeta')).toBe('Capa violeta');
     expect(rotuloCapa('pista')).toBe('Capa pista');
     expect(rotuloCapa('xyz')).toBe('Capa neon');
+    expect(rotuloCapa('neon', true)).toBe('Capa do desafio (foto)');
   });
 });

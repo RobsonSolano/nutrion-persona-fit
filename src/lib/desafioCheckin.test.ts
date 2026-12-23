@@ -22,6 +22,8 @@ import {
   separarHorasMinutos,
   validarAtividadeCheckin,
   validarCheckin,
+  errosVisiveis,
+  horaSugeridaAtividade,
   type AtividadeRascunho,
 } from './desafioCheckin';
 import { MSG_LANCAMENTO } from './challengeLancamento';
@@ -256,5 +258,37 @@ describe('paraPontuacao', () => {
   it('total ausente vira 0', () => {
     expect(paraPontuacao(null, []).total_minutes).toBe(0);
     expect(paraPontuacao(NaN, []).total_minutes).toBe(0);
+  });
+});
+
+describe('errosVisiveis', () => {
+  const erros = { titulo: 'sem título', atividades: 'sem atividade', total: 'sem total' };
+
+  it('formulário recém-aberto não mostra erro', () => {
+    expect(errosVisiveis(erros, {}, false)).toEqual({});
+  });
+
+  it('mostra só o erro do campo já tocado', () => {
+    expect(errosVisiveis(erros, { titulo: true }, false)).toEqual({ titulo: 'sem título' });
+  });
+
+  it('depois da tentativa de lançar mostra todos', () => {
+    expect(errosVisiveis(erros, {}, true)).toEqual(erros);
+  });
+});
+
+describe('horaSugeridaAtividade', () => {
+  const ativ = (inicioMin: number, duracaoMin: number) => ({ inicioMin, duracaoMin }) as AtividadeRascunho;
+
+  it('sem atividades, usa o início do lançamento', () => {
+    expect(horaSugeridaAtividade([], 1320)).toBe(1320);
+  });
+
+  it('sugere o fim da última atividade', () => {
+    expect(horaSugeridaAtividade([ativ(600, 30), ativ(1320, 60)], 600)).toBe(1380);
+  });
+
+  it('não passa de 23:59', () => {
+    expect(horaSugeridaAtividade([ativ(1380, 90)], 1380)).toBe(1439);
   });
 });

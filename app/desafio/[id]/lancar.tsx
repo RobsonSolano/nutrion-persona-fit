@@ -10,7 +10,7 @@ import {
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { Check, ChevronLeft, ChevronRight, Plus, X } from 'lucide-react-native';
-import { Button, Card, Input, Screen } from '@/components/ui';
+import { Button, Card, ConfirmModal, Input, Screen } from '@/components/ui';
 import { useAlert } from '@/components/GlobalAlertProvider';
 import EditorAtividade from '@/components/desafios/lancar/EditorAtividade';
 import EscolhaFotoLancamento from '@/components/desafios/lancar/EscolhaFotoLancamento';
@@ -48,7 +48,9 @@ import {
   cabecalhoInicial,
   editarInicio,
   editarTotal,
+  errosVisiveis,
   horaDeMinutos,
+  horaSugeridaAtividade,
   minutosDaHora,
   montarPayloadCheckin,
   paraPontuacao,
@@ -58,6 +60,7 @@ import {
   separarHorasMinutos,
   validarCheckin,
   type AtividadeRascunho,
+  type CamposTocados,
 } from '@/lib/desafioCheckin';
 import { entryIdDoAlvo, erroDoTotal, type EstadoEnvio } from '@/lib/desafioEnvio';
 import { notaOutro } from '@/lib/desafioResumoPontuacao';
@@ -106,6 +109,9 @@ export default function LancarDesafioScreen() {
   const [dia, setDia] = useState<string | null>(null);
   const [titulo, setTitulo] = useState('');
   const [erro, setErro] = useState<string | null>(null);
+  const [tocados, setTocados] = useState<CamposTocados>({});
+  const [tentou, setTentou] = useState(false);
+  const [confirmarDescarte, setConfirmarDescarte] = useState(false);
   const [extras, setExtras] = useState<string[]>([]);
   // Falhou em parte: os que já entraram não são lançados de novo.
   const [jaLancados, setJaLancados] = useState<string[]>([]);
@@ -173,7 +179,7 @@ export default function LancarDesafioScreen() {
   const podeLancar = Object.keys(pendencias).length === 0;
   const erroInicio =
     cabecalho.inicioManual && cabecalho.inicioMin == null ? MSG_LANCAMENTO.hora : undefined;
-  const erroTotal = erroDoTotal(totalMin);
+  const erros = errosVisiveis({ ...pendencias, total: erroDoTotal(totalMin) }, tocados, tentou);
 
   const emAndamento = d?.estado === 'andamento';
 
@@ -213,9 +219,14 @@ export default function LancarDesafioScreen() {
     setExtras((a) => (a.includes(cid) ? a.filter((x) => x !== cid) : [...a, cid]));
   }
 
+  function tocar(...campos: (keyof CamposTocados)[]) {
+    setTocados((t) => ({ ...t, ...Object.fromEntries(campos.map((c) => [c, true])) }));
+  }
+
   function mudarAtividades(novas: AtividadeRascunho[]) {
     setAtividades(novas);
     setCabecalho((c) => aplicarAtividades(c, novas));
+    tocar('atividades', 'total');
     setErro(null);
   }
 
@@ -245,12 +256,19 @@ export default function LancarDesafioScreen() {
     const novo = { ...totalTexto, ...p };
     setTotalTxt(novo);
     setCabecalho((c) => editarTotal(c, parseHorasMinutos(novo.horas, novo.minutos)));
+    tocar('total');
     setErro(null);
   }
 
   function fechar() {
     foto.limpar();
     router.back();
+  }
+
+  // Sem foto não há formulário: nada a perder, fecha direto.
+  function pedirParaFechar() {
+    if (!foto.foto) return fechar();
+    setConfirmarDescarte(true);
   }
 
   async function escolherFoto(origem: OrigemFoto) {
@@ -266,6 +284,7 @@ export default function LancarDesafioScreen() {
   async function salvar() {
     const fotoUri = foto.foto?.uri;
     if (enviando.current || !d || !dia || !fotoUri || !user) return;
+    setTentou(true);
     setErro(null);
 
     const msg = validarCheckin({
@@ -343,7 +362,7 @@ export default function LancarDesafioScreen() {
       <KeyboardAvoidingView behavior="padding" className="flex-1">
         <View className="flex-row items-center justify-between px-5 py-3 border-b border-border-subtle">
           <Pressable
-            onPress={fechar}
+            onPress={pedirParaFechar}
             disabled={lancar.isPending}
             hitSlop={12}
             testID="lancar-fechar"
@@ -406,10 +425,14 @@ export default function LancarDesafioScreen() {
                 <Input
                   label="Título"
                   value={titulo}
-                  onChangeText={setTitulo}
+                  onChangeText={(t) => {
+                    setTitulo(t);
+                    tocar('titulo');
+                  }}
+                  onBlur={() => tocar('titulo')}
                   placeholder="Ex.: Treino de hoje pago"
                   maxLength={TITULO_MAX}
-                  error={pendencias.titulo}
+                  error={erros.titulo}
                   testID="lancar-titulo"
                 />
 
@@ -495,9 +518,9 @@ export default function LancarDesafioScreen() {
                       />
                     </View>
                   </View>
-                  {erroTotal && (
+                  {erros.total && (
                     <Text className="text-danger text-xs mt-2" testID="lancar-total-erro">
-                      {erroTotal}
+                      {erros.total}
                     </Text>
                   )}
                 </View>
@@ -512,9 +535,9 @@ export default function LancarDesafioScreen() {
                       onRemover={() => removerAtividade(a.uid)}
                     />
                   ))}
-                  {pendencias.atividades && (
+                  {erros.atividades && (
                     <Text className="text-danger text-xs" testID="lancar-atividades-erro">
-                      {pendencias.atividades}
+                      {erros.atividades}
                     </Text>
                   )}
                   {atividades.length < MAX_ATIVIDADES && (
@@ -621,7 +644,7 @@ export default function LancarDesafioScreen() {
             favoritos={favoritosQ.data ?? []}
             allowOther={d.allow_other}
             valorInicial={emEdicao}
-            horaPadraoMin={cabecalho.inicioMin ?? minutosDeAgora()}
+            horaPadraoMin={horaSugeridaAtividade(atividades, cabecalho.inicioMin ?? minutosDeAgora())}
             notaOutro={notaOutro(d)}
             onSalvar={salvarAtividade}
             onRemover={emEdicao ? () => removerAtividade(emEdicao.uid) : undefined}
@@ -629,6 +652,17 @@ export default function LancarDesafioScreen() {
           />
         )}
       </KeyboardAvoidingView>
+
+      <ConfirmModal
+        visible={confirmarDescarte}
+        onClose={() => setConfirmarDescarte(false)}
+        title="Descartar lançamento?"
+        message="A foto e o que você preencheu serão perdidos."
+        actions={[
+          { label: 'Descartar', variant: 'danger', onPress: fechar },
+          { label: 'Cancelar', onPress: () => setConfirmarDescarte(false) },
+        ]}
+      />
     </Screen>
   );
 }

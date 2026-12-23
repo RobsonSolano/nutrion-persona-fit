@@ -18,6 +18,8 @@ export function capaValida(valor: unknown): CapaPreset {
     : CAPA_PADRAO;
 }
 
-export function rotuloCapa(valor: unknown): string {
+/** Rótulo de acessibilidade; com foto, o nome da capa pronta não vale. */
+export function rotuloCapa(valor: unknown, comFoto = false): string {
+  if (comFoto) return 'Capa do desafio (foto)';
   return ROTULOS[capaValida(valor)];
 }

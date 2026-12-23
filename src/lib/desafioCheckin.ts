@@ -159,6 +159,21 @@ export function pendenciasCheckin(p: {
   return faltas;
 }
 
+export type CamposTocados = Partial<Record<keyof PendenciasCheckin, boolean>>;
+
+/** Erro só aparece no campo já mexido, ou em todos depois de tentar lançar. */
+export function errosVisiveis(erros: PendenciasCheckin, tocados: CamposTocados, tentou: boolean): PendenciasCheckin {
+  if (tentou) return erros;
+  const campos = Object.keys(erros) as (keyof PendenciasCheckin)[];
+  return Object.fromEntries(campos.filter((c) => tocados[c]).map((c) => [c, erros[c]]));
+}
+
+/** Início sugerido para a próxima atividade: o fim da última, sem passar das 23:59. */
+export function horaSugeridaAtividade(atividades: AtividadeRascunho[], semAtividadesMin: number): number {
+  const ultima = atividades[atividades.length - 1];
+  return ultima ? Math.min(ultima.inicioMin + ultima.duracaoMin, 24 * 60 - 1) : semAtividadesMin;
+}
+
 /** Dia 'AAAA-MM-DD' + minutos desde 00:00, no fuso do aparelho. */
 const instante = (dia: string, min: number) => montarInicio(dia, { horas: Math.floor(min / 60), minutos: min % 60 });
 
