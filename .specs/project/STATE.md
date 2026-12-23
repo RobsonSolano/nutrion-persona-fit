@@ -1742,7 +1742,14 @@ Maestro: 4 ondas, 14 tarefas (T01–T14). Custo: onda 1 0,83 M / 10 agentes / 11
 onda 3 0,95 M / 10 / 6 min; onda 4 0,83 M / 9 / 6 min (+ planejamento 0,65 M). Suíte 1268 testes.
 SQL validado num Supabase local (`npx supabase@latest`): migrations aplicam e os 22 testes SQL dão ALL PASS.
 
-### Ordem de deploy (nada aplicado ainda)
+### Em produção (2026-12-22)
+- Migrations `20261220140000_desafios_fase1`, `20261220150000_desafios_tentativas_codigo` e
+  `20261221120000_desafios_ajustes_teste` aplicadas (dry-run mostrou só elas). `desafios_liberado = false`.
+- `desafios_liberados`: dev, revisão Apple, revisão Google e a esposa do dev (`mah.rferreiira@hotmail.com`).
+- Edge `send-push-notification` publicada (pedido e aprovação de entrada).
+- Falta o app: merge na develop + OTA (preview no emulador antes da produção, ver memória do OTA).
+
+### Ordem de deploy (planejada)
 1. Migrations `20261220140000_desafios_fase1.sql` e `20261220150000_desafios_tentativas_codigo.sql` (`db push --dry-run`
    mostrando só elas). Flag `app_config.desafios_liberado = false`; lista `desafios_liberados` com dev + revisões.
 2. Deploy da edge `send-push-notification` (eventos de pedido e aprovação).
