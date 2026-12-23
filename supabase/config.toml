@@ -41,6 +41,10 @@ verify_jwt = false
 # Mesmo motivo do chat-ai: token validado na função via auth.getUser().
 verify_jwt = false
 
+[functions.challenge-delete]
+# Mesmo motivo do chat-ai: token validado na função via auth.getUser().
+verify_jwt = false
+
 [functions.onboarding-plan]
 verify_jwt = false
 
@@ -60,6 +64,10 @@ verify_jwt = false
 
 [functions.cron-instagram-publish]
 # Chamado pelo pg_cron sem usuário (fila do Instagram). A proteção é o X-Cron-Secret.
+verify_jwt = false
+
+[functions.cron-challenge-media-cleanup]
+# Chamado pelo pg_cron sem usuário (limpeza das fotos dos desafios). A proteção é o X-Cron-Secret.
 verify_jwt = false
 
 # Lembretes de push (jobs nutrion-* do pg_cron, sem JWT). Com verify_jwt ligado o

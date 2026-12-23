@@ -14,10 +14,22 @@ export async function salvarEdicao(id: string, payload: PayloadEdicao): Promise<
   if (error) throw error;
 }
 
-/** Só o organizador; apaga tudo em cascata. */
+/**
+ * Só o organizador; a edge function apaga as fotos do storage e depois o desafio em cascata.
+ * O código do servidor (`desafio_*`) vira a mensagem do `Error`, para o `desafiosErro` traduzir.
+ */
 export async function excluirDesafio(id: string): Promise<void> {
-  const { error } = await supabase.rpc('delete_challenge', { p_challenge_id: id });
-  if (error) throw error;
+  const { error } = await supabase.functions.invoke('challenge-delete', {
+    body: { challenge_id: id },
+  });
+  if (!error) return;
+  // O invoke engole o corpo de erro: lê pela resposta em `context`.
+  const contexto: unknown = (error as { context?: unknown }).context;
+  const corpo: { error?: unknown } | null =
+    contexto instanceof Response ? await contexto.json().catch(() => null) : null;
+  const codigo = corpo?.error;
+  if (typeof codigo === 'string' && codigo.startsWith('desafio_')) throw new Error(codigo);
+  throw error;
 }
 
 /** Participante sai (`left`); o organizador recebe `desafio_dono_nao_sai`. */

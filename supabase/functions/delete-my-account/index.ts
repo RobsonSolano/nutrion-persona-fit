@@ -12,12 +12,15 @@
 //      (fire-and-forget) ANTES do delete — depois não tem como saber
 //      quem era nem ter o token (cascade apaga).
 //   4. INSERT em account_deletion_log (auditoria sem PII, só hashes).
-//   5. auth.admin.deleteUser(caller.id) → cascade total.
-//   6. Retorna { ok: true }.
+//   5. Apaga do storage as fotos dos desafios que a pessoa organiza
+//      (melhor esforço), antes que o cascade leve os ids.
+//   6. auth.admin.deleteUser(caller.id) → cascade total.
+//   7. Retorna { ok: true }.
 
 import { serve } from 'std/http/server.ts';
 import { createClient } from '@supabase/supabase-js';
 import { sendPushAi } from '../_shared/pushAi.ts';
+import { BUCKET_MIDIA, apagarPrefixoDesafio } from '../_shared/challengeMedia.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SUPABASE_ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY')!;
@@ -162,7 +165,25 @@ serve(async (req: Request) => {
       // NÃO aborta — audit é nice-to-have, não pode bloquear LGPD.
     }
 
-    // 5. Hard delete via auth admin → cascade limpa tudo
+    // 5. Fotos dos desafios dela (DS-18). Falha só vai para o log: não impede a exclusão.
+    try {
+      const { data: desafios, error: desafiosErr } = await supaService
+        .from('challenges')
+        .select('id')
+        .eq('owner_id', caller.id)
+        // Desafio já limpo pelo job não tem mais foto nem aceita nova.
+        .is('media_purged_at', null);
+      if (desafiosErr) throw desafiosErr;
+      const storage = supaService.storage.from(BUCKET_MIDIA);
+      for (const desafio of desafios ?? []) {
+        const { erro } = await apagarPrefixoDesafio(storage, desafio.id as string);
+        if (erro) console.error('[delete-my-account] fotos do desafio:', desafio.id, erro);
+      }
+    } catch (err) {
+      console.error('[delete-my-account] limpeza das fotos falhou:', err);
+    }
+
+    // 6. Hard delete via auth admin → cascade limpa tudo
     const { error: deleteErr } = await supaService.auth.admin.deleteUser(
       caller.id,
     );
