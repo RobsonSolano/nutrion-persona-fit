@@ -237,6 +237,8 @@ O servidor monta o `photo_path` (`'{challenge_id}/{auth.uid()}/{entry_id}.webp'`
 - Testes esperados (SQL): "ranking igual" depois da migração; "`add_challenge_entry` e `challenge_feed` antigos continuam funcionando e o lançamento antigo aparece no `challenge_feed_v2`".
 - Contrato deste arquivo: linhas da T27 na tabela de funções, "Ordem das checagens" (o compat reusa a função interna) e "Migração dos dados".
 **Ler antes:**
+
+**Ajustes da onda 1 — fazem parte desta tarefa (migration NOVA, não editar a 20261222140000 da T24):** (1) endurecer o storage: depois que o lançamento é publicado, o autor não pode apagar e reenviar a foto no mesmo caminho (trocaria a imagem sem passar pelo filtro); só `delete_challenge_entry`/limpeza apagam. Teste SQL. (2) O feed de compatibilidade e o `challenge_feed_v2` ordenam por `started_at` (a T24 removeu `challenge_entries_feed_idx`): criar o índice que o feed novo usa, se faltar.
 - `supabase/migrations/20261222140000_desafios_lancamento_v2.sql` (T24): `_challenge_gravar_lancamento` (formato do jsonb que ela espera, `p_exigir_foto = false`), `_desafio_migrar_lancamentos_v2`, `challenge_entry_activities`.
 - `supabase/migrations/20261220140000_desafios_fase1.sql`: `challenge_feed` (~1666–1700: colunas, `#variable_conflict use_column`, cursor e `limit`), `challenge_activity_favorites` (~1703–1725), `_challenge_ranking` (~1731–1797, copiar inteira e trocar só o `max(e.occurred_at)`), grants (~1816–1837).
 - `supabase/migrations/20261221120000_desafios_ajustes_teste.sql` ~252–423 (`add_challenge_entry` atual: payload e retorno, inclusive `points_counted`).
@@ -345,6 +347,8 @@ O servidor monta o `photo_path` (`'{challenge_id}/{auth.uid()}/{entry_id}.webp'`
 - POC: `assets/poc.html` seções 7a e 7b.
 - Contrato deste arquivo: payload de `add_challenge_checkin`, "Storage" e "App" (T25, T26, T30).
 **Ler antes:**
+
+**Ajuste da onda 1 (T26) — faz parte desta tarefa:** o upload da foto é `upsert: false` sem policy de update; se `add_challenge_checkin` falhar depois do upload, a nova tentativa com o mesmo `entryId` falha. Antes de tentar de novo, apagar a foto com `apagarFotoLancamento` (ou gerar `entryId` novo). "Cancelar" chama `limpar()` e volta ao desafio.
 - `app/desafio/[id]/lancar.tsx` atual inteiro (estrutura da tela, `useGuardaDesafios`, carregamento do detalhe/catálogo/favoritos, erro ao carregar volta, seletor de dia com `diasPermitidos` e chevrons, aviso de desafio fora do período, bloco "Lançar em" com `useQueries` dos detalhes dos outros desafios, `jaLancados`, `resumirResultadoLancamento`, haptics, `enviando` ref).
 - `src/lib/desafioCheckin.ts`, `src/lib/challengeScoring.ts` (`explicarPontosCheckin`), `src/lib/desafioLancarEm.ts` (`montarPreviaCheckinPorDesafio`, `ItemLancarCheckin`) e `src/types/desafios.ts` (`PayloadCheckin`) — T25.
 - `src/hooks/useFotoLancamento.ts`, `src/services/desafioFotoLancamento.ts` (`enviarFotoLancamento`, `copiarFotoLancamento`, `apagarFotoLancamento`), `src/lib/desafioFotoLancamento.ts` (`planoFotos`, `caminhoFotoLancamento`), `EscolhaFotoLancamento`, `MiniaturaFotoLancamento` — T26.
