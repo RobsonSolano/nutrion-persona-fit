@@ -35,6 +35,8 @@ const MENSAGENS: Record<string, MensagemDesafio> = {
   lancamento_velocidade_impossivel: { title: 'Confira os números', message: 'Esse ritmo não parece real. Confira a distância e o tempo.' },
   lancamento_calorias_invalidas: { title: 'Calorias', message: 'Confira as calorias informadas.' },
   lancamento_prazo_apagar: { title: 'Prazo', message: 'O prazo para apagar este lançamento já passou.' },
+  desafio_capa_sem_arquivo: { title: 'Capa', message: 'Não encontramos a foto enviada. Tente de novo.' },
+  desafio_midia_falhou: { title: 'Fotos do desafio', message: 'Não deu para apagar as fotos do desafio agora. Tente de novo.' },
 };
 
 export const CODIGOS_DESAFIO: string[] = Object.keys(MENSAGENS);

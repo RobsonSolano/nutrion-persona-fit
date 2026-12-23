@@ -34,6 +34,8 @@ const CONTRATO = [
   'lancamento_velocidade_impossivel',
   'lancamento_calorias_invalidas',
   'lancamento_prazo_apagar',
+  'desafio_capa_sem_arquivo',
+  'desafio_midia_falhou',
 ];
 
 describe('mensagemDesafio', () => {
@@ -64,6 +66,17 @@ describe('mensagemDesafio', () => {
       'Este desafio já está com 40 participantes.',
     );
     expect(mensagemDesafio('desafio_dono_nao_sai')?.message).toContain('exclua o desafio');
+  });
+
+  it('mensagens da capa e das fotos', () => {
+    expect(mensagemDesafio('desafio_capa_sem_arquivo')).toEqual({
+      title: 'Capa',
+      message: 'Não encontramos a foto enviada. Tente de novo.',
+    });
+    expect(mensagemDesafio('desafio_midia_falhou')).toEqual({
+      title: 'Fotos do desafio',
+      message: 'Não deu para apagar as fotos do desafio agora. Tente de novo.',
+    });
   });
 
   it('reconhece o código dentro do texto do erro do Postgres', () => {
