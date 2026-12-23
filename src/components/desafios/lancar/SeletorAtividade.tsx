@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { ChevronRight, Search, Star } from 'lucide-react-native';
+import SeloLivre from '@/components/desafios/SeloLivre';
 import { FolhaInferior, Input } from '@/components/ui';
 import {
   agruparPorCategoria,
@@ -39,13 +40,7 @@ function Linha({
       style={ativa ? { borderColor: colors.accent } : undefined}
     >
       <Text className="text-text text-sm font-semibold">{a.label}</Text>
-      {a.key === 'outro' && (
-        <View className="rounded-full px-2 py-0.5" style={{ backgroundColor: 'rgba(139,92,246,0.18)' }}>
-          <Text className="text-[10px] font-bold" style={{ color: colors.violetSoft }}>
-            LIVRE
-          </Text>
-        </View>
-      )}
+      {a.key === 'outro' && <SeloLivre />}
     </Pressable>
   );
 }

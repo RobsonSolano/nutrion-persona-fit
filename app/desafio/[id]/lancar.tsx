@@ -9,52 +9,74 @@ import {
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { Check, ChevronLeft, ChevronRight, X } from 'lucide-react-native';
-import { Button, Card, Input, Screen } from '@/components/ui';
+import { Check, ChevronLeft, ChevronRight, Plus, X } from 'lucide-react-native';
+import { Button, Card, ConfirmModal, Input, Screen } from '@/components/ui';
 import { useAlert } from '@/components/GlobalAlertProvider';
-import SeletorAtividade from '@/components/desafios/lancar/SeletorAtividade';
+import EditorAtividade from '@/components/desafios/lancar/EditorAtividade';
+import EscolhaFotoLancamento from '@/components/desafios/lancar/EscolhaFotoLancamento';
+import LinhaAtividadeLancamento from '@/components/desafios/lancar/LinhaAtividadeLancamento';
+import MiniaturaFotoLancamento from '@/components/desafios/lancar/MiniaturaFotoLancamento';
+import { useAuth } from '@/hooks/useAuth';
 import { useCatalogoAtividades } from '@/hooks/useCatalogoAtividades';
 import { useDesafio } from '@/hooks/useDesafioDetalhe';
+import { useFotoLancamento, type OrigemFoto } from '@/hooks/useFotoLancamento';
 import { useGuardaDesafios } from '@/hooks/useGuardaDesafios';
 import { useQueries } from '@tanstack/react-query';
-import { useFavoritosAtividades, useLancarEmVarios } from '@/hooks/useLancarDesafio';
+import { useFavoritosAtividades, useLancarCheckin } from '@/hooks/useLancarDesafio';
 import { useMeusDesafios } from '@/hooks/useMeusDesafios';
 import { buscarDesafio } from '@/services/desafioDetalhe';
 import { queryKeys } from '@/lib/queryKeys';
 import {
   desafiosParaLancar,
-  montarPreviaPorDesafio,
+  montarPreviaCheckinPorDesafio,
   mostrarLancarEm,
   resumirResultadoLancamento,
   textoLinhaLancarEm,
 } from '@/lib/desafioLancarEm';
-import { parseDistanciaKm, parseHora, montarInicio } from '@/lib/cardioActivity';
-import { formatHora, rotuloDia } from '@/lib/cardioFormat';
+import { novoUuidV4 } from '@/lib/cardioActivity';
+import { rotuloDia } from '@/lib/cardioFormat';
 import {
   MSG_LANCAMENTO,
-  NOME_OUTRO_MAX,
   TITULO_MAX,
   diasPermitidos,
   ehOutro,
-  montarPayloadLancamento,
-  parseCalorias,
   regraDoDesafio,
-  validarLancamento,
 } from '@/lib/challengeLancamento';
+import {
+  MAX_ATIVIDADES,
+  aplicarAtividades,
+  cabecalhoInicial,
+  editarInicio,
+  editarTotal,
+  errosVisiveis,
+  horaDeMinutos,
+  horaSugeridaAtividade,
+  minutosDaHora,
+  montarPayloadCheckin,
+  paraPontuacao,
+  parseHorasMinutos,
+  pendenciasCheckin,
+  recalcular,
+  separarHorasMinutos,
+  validarCheckin,
+  type AtividadeRascunho,
+  type CamposTocados,
+} from '@/lib/desafioCheckin';
+import { entryIdDoAlvo, erroDoTotal, type EstadoEnvio } from '@/lib/desafioEnvio';
 import { notaOutro } from '@/lib/desafioResumoPontuacao';
 import { hojeDoDesafio } from '@/lib/challengePeriods';
-import { explicarPontos, type Lancamento, type TipoAtividade } from '@/lib/challengeScoring';
+import { explicarPontosCheckin } from '@/lib/challengeScoring';
 import { friendlyMessage } from '@/lib/friendlyError';
 import { captureError } from '@/lib/sentry';
 import { colors } from '@/lib/theme';
-import type { AtividadeCatalogo, DesafioDetalhe } from '@/types/desafios';
+import type { DesafioDetalhe } from '@/types/desafios';
 
 const combinarDados = (rs: { data?: DesafioDetalhe }[]) => rs.map((r) => r.data);
 
-/** Inteiro digitado ("", "40") → número; vazio = NaN (duração é obrigatória). */
-function inteiro(t: string): number {
-  const s = t.trim();
-  return /^\d+$/.test(s) ? Number(s) : NaN;
+/** Hora de agora em minutos desde 00:00 (sempre entre 0 e 1439). */
+function minutosDeAgora(): number {
+  const agora = new Date();
+  return agora.getHours() * 60 + agora.getMinutes();
 }
 
 export default function LancarDesafioScreen() {
@@ -66,24 +88,42 @@ export default function LancarDesafioScreen() {
   const detalhe = useDesafio(id);
   const catalogoQ = useCatalogoAtividades();
   const favoritosQ = useFavoritosAtividades();
-  const lancar = useLancarEmVarios();
+  const lancar = useLancarCheckin();
+  const { user } = useAuth();
+  const foto = useFotoLancamento();
   const meus = useMeusDesafios();
   const enviando = useRef(false);
+  const montada = useRef(true);
+  const envio = useRef<EstadoEnvio | null>(null);
 
   const d = detalhe.data;
 
-  const [atividade, setAtividade] = useState<AtividadeCatalogo | null>(null);
+  const [trocandoFoto, setTrocandoFoto] = useState(false);
+  const [atividades, setAtividades] = useState<AtividadeRascunho[]>([]);
+  const [cabecalho, setCabecalho] = useState(cabecalhoInicial);
+  // Texto digitado nos campos editados à mão; no automático vale o `cabecalho`.
+  const [inicioTxt, setInicioTxt] = useState('');
+  const [totalTxt, setTotalTxt] = useState({ horas: '', minutos: '' });
+  const [editorAberto, setEditorAberto] = useState(false);
+  const [emEdicao, setEmEdicao] = useState<AtividadeRascunho | null>(null);
   const [dia, setDia] = useState<string | null>(null);
-  const [hora, setHora] = useState(() => formatHora(new Date()));
-  const [duracao, setDuracao] = useState('');
-  const [distancia, setDistancia] = useState('');
-  const [caloriasTxt, setCaloriasTxt] = useState('');
   const [titulo, setTitulo] = useState('');
-  const [nomeOutro, setNomeOutro] = useState('');
   const [erro, setErro] = useState<string | null>(null);
+  const [tocados, setTocados] = useState<CamposTocados>({});
+  const [tentou, setTentou] = useState(false);
+  const [confirmarDescarte, setConfirmarDescarte] = useState(false);
   const [extras, setExtras] = useState<string[]>([]);
   // Falhou em parte: os que já entraram não são lançados de novo.
   const [jaLancados, setJaLancados] = useState<string[]>([]);
+  // Algum desafio ficou sem resposta: a foto não pode mudar (o id é o mesmo).
+  const [semResposta, setSemResposta] = useState(false);
+
+  useEffect(() => {
+    montada.current = true;
+    return () => {
+      montada.current = false;
+    };
+  }, []);
 
   const hojeIso = d ? hojeDoDesafio(d.timezone) : null;
   const dias = useMemo(
@@ -116,30 +156,30 @@ export default function LancarDesafioScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [detalhe.isError]);
 
-  const ehDist = atividade?.kind === 'dist';
-  const outro = !!atividade && ehOutro(atividade);
-  const duracaoNum = inteiro(duracao);
-  const dist = ehDist ? parseDistanciaKm(distancia) : { metros: null, erro: null };
-  const distanciaM = dist.metros;
-  // Outro não leva calorias (o campo nem aparece).
-  const calorias = outro ? null : parseCalorias(caloriasTxt);
+  const totalMin = cabecalho.totalMin;
+  const inicioTexto = cabecalho.inicioManual
+    ? inicioTxt
+    : cabecalho.inicioMin == null
+      ? ''
+      : horaDeMinutos(cabecalho.inicioMin);
+  const totalTexto = cabecalho.totalManual ? totalTxt : separarHorasMinutos(totalMin);
+  const manual = cabecalho.inicioManual || cabecalho.totalManual;
 
-  const lancamento = useMemo<Lancamento | null>(() => {
-    if (!atividade || !Number.isInteger(duracaoNum) || duracaoNum < 1) return null;
-    return {
-      activity_key: atividade.key,
-      kind: atividade.kind as TipoAtividade,
-      duration_min: duracaoNum,
-      distance_m: distanciaM,
-      calories: calorias == null || Number.isNaN(calorias) ? null : calorias,
-    };
-  }, [atividade, duracaoNum, distanciaM, calorias]);
-
+  const pontuavel = useMemo(
+    () => (atividades.length > 0 ? paraPontuacao(totalMin, atividades) : null),
+    [totalMin, atividades],
+  );
   // Prévia: o valor gravado vem do servidor; isto é só a conta da regra do desafio.
-  const previa = useMemo(() => {
-    if (!d || !atividade || !lancamento) return null;
-    return explicarPontos(regraDoDesafio(d), { ...lancamento, rotuloAtividade: atividade.label.toLowerCase() });
-  }, [d, atividade, lancamento]);
+  const previa = useMemo(
+    () => (d && pontuavel ? explicarPontosCheckin(regraDoDesafio(d), pontuavel) : null),
+    [d, pontuavel],
+  );
+
+  const pendencias = pendenciasCheckin({ titulo, atividades, totalMin });
+  const podeLancar = Object.keys(pendencias).length === 0;
+  const erroInicio =
+    cabecalho.inicioManual && cabecalho.inicioMin == null ? MSG_LANCAMENTO.hora : undefined;
+  const erros = errosVisiveis({ ...pendencias, total: erroDoTotal(totalMin) }, tocados, tentou);
 
   const emAndamento = d?.estado === 'andamento';
 
@@ -163,81 +203,146 @@ export default function LancarDesafioScreen() {
     return m;
   }, [d, detalhesOutros]);
   const previaPorDesafio = useMemo(() => {
-    if (!mostrarBloco || !lancamento) return [];
-    return montarPreviaPorDesafio(
+    if (!mostrarBloco || !pontuavel) return [];
+    return montarPreviaCheckinPorDesafio(
       [...detalhePorId.values()].map((x) => ({
         id: x.id,
         name: x.name,
         regra: regraDoDesafio(x),
         allow_other: x.allow_other,
       })),
-      lancamento,
+      pontuavel,
     );
-  }, [mostrarBloco, lancamento, detalhePorId]);
+  }, [mostrarBloco, pontuavel, detalhePorId]);
 
   function alternarExtra(cid: string) {
     setExtras((a) => (a.includes(cid) ? a.filter((x) => x !== cid) : [...a, cid]));
   }
 
+  function tocar(...campos: (keyof CamposTocados)[]) {
+    setTocados((t) => ({ ...t, ...Object.fromEntries(campos.map((c) => [c, true])) }));
+  }
+
+  function mudarAtividades(novas: AtividadeRascunho[]) {
+    setAtividades(novas);
+    setCabecalho((c) => aplicarAtividades(c, novas));
+    tocar('atividades', 'total');
+    setErro(null);
+  }
+
+  function abrirEditor(a: AtividadeRascunho | null) {
+    setEmEdicao(a);
+    setEditorAberto(true);
+  }
+
+  function salvarAtividade(a: AtividadeRascunho) {
+    const existe = atividades.some((x) => x.uid === a.uid);
+    mudarAtividades(existe ? atividades.map((x) => (x.uid === a.uid ? a : x)) : [...atividades, a]);
+    setEditorAberto(false);
+  }
+
+  function removerAtividade(uid: string) {
+    mudarAtividades(atividades.filter((x) => x.uid !== uid));
+    setEditorAberto(false);
+  }
+
+  function mudarInicio(texto: string) {
+    setInicioTxt(texto);
+    setCabecalho((c) => editarInicio(c, minutosDaHora(texto)));
+    setErro(null);
+  }
+
+  function mudarTotal(p: Partial<{ horas: string; minutos: string }>) {
+    const novo = { ...totalTexto, ...p };
+    setTotalTxt(novo);
+    setCabecalho((c) => editarTotal(c, parseHorasMinutos(novo.horas, novo.minutos)));
+    tocar('total');
+    setErro(null);
+  }
+
+  function fechar() {
+    foto.limpar();
+    router.back();
+  }
+
+  // Sem foto não há formulário: nada a perder, fecha direto.
+  function pedirParaFechar() {
+    if (!foto.foto) return fechar();
+    setConfirmarDescarte(true);
+  }
+
+  async function escolherFoto(origem: OrigemFoto) {
+    if (await foto.escolher(origem)) setTrocandoFoto(false);
+  }
+
+  function cancelarFoto() {
+    if (!foto.foto) return fechar();
+    foto.cancelar();
+    setTrocandoFoto(false);
+  }
+
   async function salvar() {
-    if (enviando.current || !d || !atividade || !dia) return;
+    const fotoUri = foto.foto?.uri;
+    if (enviando.current || !d || !dia || !fotoUri || !user) return;
+    setTentou(true);
     setErro(null);
 
-    const horaParse = parseHora(hora);
-    if (!horaParse) return setErro(MSG_LANCAMENTO.hora);
-    if (dist.erro) return setErro(dist.erro);
-    if (Number.isNaN(calorias)) return setErro(MSG_LANCAMENTO.calorias);
-    const inicio = montarInicio(dia, horaParse);
-    if (inicio.getTime() > Date.now() + 60_000) return setErro(MSG_LANCAMENTO.futuro);
-
-    const msg = validarLancamento({
-      atividade,
-      duration_min: duracaoNum,
-      distance_m: distanciaM,
-      calories: calorias,
+    const msg = validarCheckin({
       titulo,
-      nomeOutro,
+      dia,
+      inicioMin: cabecalho.inicioMin,
+      totalMin,
+      atividades,
       allowOther: d.allow_other,
     });
-    if (msg) return setErro(msg);
+    const inicioMin = cabecalho.inicioMin;
+    if (msg || inicioMin == null || totalMin == null) return setErro(msg ?? MSG_LANCAMENTO.hora);
 
     const marcados = mostrarBloco
       ? extras.map((e) => detalhePorId.get(e)).filter((x): x is DesafioDetalhe => !!x)
       : [];
     const alvos = [d, ...marcados].filter((x) => !jaLancados.includes(x.id));
     if (alvos.length === 0) return;
-    if (outro) {
+    if (atividades.some((a) => ehOutro(a.atividade))) {
       const recusa = alvos.find((x) => !x.allow_other);
       if (recusa) return setErro(`"${recusa.name}" não aceita a atividade Outro. Desmarque esse desafio.`);
     }
 
+    // Os ids valem para todas as tentativas: o servidor não duplica o lançamento.
+    const estado = (envio.current ??= { checkinId: novoUuidV4(), incertos: {} });
+
     enviando.current = true;
     try {
-      const rs = await lancar.mutateAsync(
-        alvos.map((x) => ({
+      const r = await lancar.mutateAsync({
+        userId: user.id,
+        fotoUri,
+        estado,
+        itens: alvos.map((x) => ({
           id: x.id,
           name: x.name,
-          payload: montarPayloadLancamento({
+          payload: montarPayloadCheckin({
             challengeId: x.id,
-            atividade,
-            occurredAtIso: inicio.toISOString(),
-            duration_min: duracaoNum,
-            distance_m: distanciaM,
-            calories: calorias,
+            entryId: entryIdDoAlvo(estado, x.id, novoUuidV4),
+            checkinId: estado.checkinId,
             titulo,
-            nomeOutro,
+            dia,
+            inicioMin,
+            totalMin,
+            atividades,
           }),
         })),
-      );
-      const resumo = resumirResultadoLancamento(rs);
+      });
+      envio.current = r.estado;
+      const resumo = resumirResultadoLancamento(r.resultados);
       if (resumo.todosOk) {
         void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         alert.showAlert({ title: resumo.titulo, message: resumo.mensagem, type: 'success' });
-        router.back();
+        if (montada.current) router.back();
       } else {
         // Falhou em algum: fica na tela com só os que falharam, para tentar de novo.
         alert.showAlert({ title: resumo.titulo, message: resumo.mensagem, type: 'error' });
-        setJaLancados((f) => [...f, ...rs.filter((r) => r.ok).map((r) => r.id)]);
+        setSemResposta(Object.keys(r.estado.incertos).length > 0);
+        setJaLancados((f) => [...f, ...r.resultados.filter((x) => x.ok).map((x) => x.id)]);
         setExtras((a) => a.filter((x) => resumo.falharamIds.includes(x)));
       }
     } catch (e) {
@@ -250,20 +355,22 @@ export default function LancarDesafioScreen() {
 
   const carregando = detalhe.isLoading || catalogoQ.isLoading || !d;
   const falhaCatalogo = catalogoQ.isError;
+  const podeTrocarFoto = jaLancados.length === 0 && !semResposta;
 
   return (
     <Screen variant="hero" edges={['top', 'bottom']}>
       <KeyboardAvoidingView behavior="padding" className="flex-1">
         <View className="flex-row items-center justify-between px-5 py-3 border-b border-border-subtle">
           <Pressable
-            onPress={() => router.back()}
+            onPress={pedirParaFechar}
+            disabled={lancar.isPending}
             hitSlop={12}
             testID="lancar-fechar"
             className="h-10 w-10 rounded-2xl bg-surface-raised border border-border items-center justify-center active:opacity-70"
           >
             <X size={18} color={colors.textDim} />
           </Pressable>
-          <Text className="text-text font-semibold">Lançar atividade</Text>
+          <Text className="text-text font-semibold">Lançar</Text>
           <View style={{ width: 40 }} />
         </View>
 
@@ -300,205 +407,262 @@ export default function LancarDesafioScreen() {
               </Card>
             )}
 
-            <SeletorAtividade
-              catalogo={catalogoQ.data ?? []}
-              favoritos={favoritosQ.data ?? []}
-              allowOther={d.allow_other}
-              valor={atividade}
-              onChange={(a) => {
-                setAtividade(a);
-                setErro(null);
-              }}
-            />
-
-            {outro && (
-              <Input
-                label="Qual atividade você fez?"
-                value={nomeOutro}
-                onChangeText={setNomeOutro}
-                placeholder="Ex.: Stand up paddle"
-                maxLength={NOME_OUTRO_MAX}
-                testID="lancar-nome-outro"
+            {!foto.foto || trocandoFoto ? (
+              <EscolhaFotoLancamento
+                preparando={foto.preparando}
+                verificando={foto.verificando}
+                onEscolher={escolherFoto}
+                onCancelar={cancelarFoto}
               />
-            )}
-
-            <View className="flex-row gap-3">
-              <View style={{ flex: 3 }}>
-                <Text className="text-text-dim text-xs uppercase tracking-widest mb-2">Data</Text>
-                <View className="flex-row items-center justify-between rounded-2xl border border-border bg-surface px-2 py-2.5">
-                  <Pressable
-                    testID="lancar-dia-anterior"
-                    hitSlop={8}
-                    disabled={semAnterior}
-                    onPress={() => setDia(dias[indiceDia - 1])}
-                    className={`h-8 w-8 items-center justify-center ${semAnterior ? 'opacity-30' : 'active:opacity-60'}`}
-                  >
-                    <ChevronLeft size={18} color={colors.textDim} />
-                  </Pressable>
-                  <Text className="text-text text-sm font-semibold" testID="lancar-dia-rotulo">
-                    {dia && hojeIso ? rotuloDia(dia, hojeIso) : '—'}
-                  </Text>
-                  <Pressable
-                    testID="lancar-dia-proximo"
-                    hitSlop={8}
-                    disabled={semProximo}
-                    onPress={() => setDia(dias[indiceDia + 1])}
-                    className={`h-8 w-8 items-center justify-center ${semProximo ? 'opacity-30' : 'active:opacity-60'}`}
-                  >
-                    <ChevronRight size={18} color={colors.textDim} />
-                  </Pressable>
-                </View>
-              </View>
-              <View style={{ flex: 2 }}>
-                <Input
-                  label="Hora"
-                  value={hora}
-                  onChangeText={setHora}
-                  placeholder="07:30"
-                  keyboardType="numbers-and-punctuation"
-                  maxLength={5}
-                  testID="lancar-hora"
+            ) : (
+              <>
+                <MiniaturaFotoLancamento
+                  uri={foto.foto.uri}
+                  onTrocar={podeTrocarFoto ? () => setTrocandoFoto(true) : undefined}
+                  desabilitado={lancar.isPending}
                 />
-              </View>
-            </View>
 
-            <View className="flex-row gap-3">
-              <View className="flex-1">
                 <Input
-                  label="Tempo (min)"
-                  value={duracao}
-                  onChangeText={setDuracao}
-                  placeholder="min"
-                  keyboardType="number-pad"
-                  maxLength={3}
-                  testID="lancar-duracao"
+                  label="Título"
+                  value={titulo}
+                  onChangeText={(t) => {
+                    setTitulo(t);
+                    tocar('titulo');
+                  }}
+                  onBlur={() => tocar('titulo')}
+                  placeholder="Ex.: Treino de hoje pago"
+                  maxLength={TITULO_MAX}
+                  error={erros.titulo}
+                  testID="lancar-titulo"
                 />
-              </View>
-              {ehDist && (
-                <View className="flex-1">
-                  <Input
-                    label="Distância (km)"
-                    value={distancia}
-                    onChangeText={setDistancia}
-                    placeholder="0,0"
-                    keyboardType="decimal-pad"
-                    testID="lancar-distancia"
-                  />
-                </View>
-              )}
-              {!outro && (
-                <View className="flex-1">
-                  <Input
-                    label="Calorias"
-                    value={caloriasTxt}
-                    onChangeText={setCaloriasTxt}
-                    placeholder="Opcional"
-                    keyboardType="number-pad"
-                    maxLength={4}
-                    testID="lancar-calorias"
-                  />
-                </View>
-              )}
-            </View>
-            {outro && (
-              <Text className="text-text-muted text-xs" testID="lancar-outro-nota">
-                {notaOutro(d)}
-              </Text>
-            )}
 
-            <Input
-              label="Título"
-              value={titulo}
-              onChangeText={setTitulo}
-              placeholder="Opcional"
-              maxLength={TITULO_MAX}
-              testID="lancar-titulo-campo"
-            />
-
-            {mostrarBloco && (
-              <Card padding="md">
-                <Text className="text-text-dim text-xs uppercase tracking-widest mb-2">Lançar em</Text>
-                <View className="gap-2" testID="lancar-em">
-                  {candidatos.map((c) => {
-                    const atual = c.challenge_id === id;
-                    const jaLancado = jaLancados.includes(c.challenge_id);
-                    const marcado = !jaLancado && (atual || extras.includes(c.challenge_id));
-                    const linha = previaPorDesafio.find((x) => x.id === c.challenge_id);
-                    return (
+                <View className="flex-row gap-3">
+                  <View style={{ flex: 3 }}>
+                    <Text className="text-text-dim text-xs uppercase tracking-widest mb-2">Dia</Text>
+                    <View className="flex-row items-center justify-between rounded-2xl border border-border bg-surface px-2 py-2.5">
                       <Pressable
-                        key={c.challenge_id}
-                        testID={`lancar-em-${c.challenge_id}`}
-                        disabled={atual || jaLancado}
-                        onPress={() => alternarExtra(c.challenge_id)}
-                        accessibilityRole="checkbox"
-                        accessibilityState={{ checked: marcado, disabled: atual || jaLancado }}
-                        className="flex-row items-center gap-3 active:opacity-70"
+                        testID="lancar-dia-anterior"
+                        hitSlop={8}
+                        disabled={semAnterior}
+                        onPress={() => setDia(dias[indiceDia - 1])}
+                        className={`h-8 w-8 items-center justify-center ${semAnterior ? 'opacity-30' : 'active:opacity-60'}`}
                       >
-                        <View
-                          className={`h-6 w-6 rounded-md border items-center justify-center ${marcado ? 'bg-accent border-accent' : 'border-border'}`}
-                        >
-                          {marcado && <Check size={14} color={colors.bg} />}
-                        </View>
-                        <View className="flex-1">
-                          <Text className="text-text text-sm" numberOfLines={1}>
-                            {c.name}
-                          </Text>
-                          {marcado && linha && (
-                            <Text className="text-text-muted text-xs" testID={`lancar-em-texto-${c.challenge_id}`}>
-                              {textoLinhaLancarEm(linha)}
-                            </Text>
-                          )}
-                        </View>
-                        {jaLancado ? (
-                          <Text className="text-text-muted text-xs">Lançado</Text>
-                        ) : linha ? (
-                          <Text className="text-sm font-semibold" style={{ color: linha.aceita ? colors.accent : colors.danger }}>
-                            {linha.aceita ? `+${linha.pontos} pts` : 'Não aceita Outro'}
-                          </Text>
-                        ) : null}
+                        <ChevronLeft size={18} color={colors.textDim} />
                       </Pressable>
-                    );
-                  })}
-                </View>
-              </Card>
-            )}
-
-            {previa && !mostrarBloco && (
-              <Card padding="md">
-                <View className="flex-row items-center gap-3">
-                  <View className="flex-1">
-                    <Text className="text-text-dim text-xs" testID="lancar-previa-texto">
-                      {previa.texto}
-                    </Text>
-                    {d.daily_points_cap != null && (
-                      <Text className="text-text-muted text-xs mt-1" testID="lancar-previa-teto">
-                        No ranking vale no máximo {d.daily_points_cap} pts por dia.
+                      <Text className="text-text text-sm font-semibold" testID="lancar-dia-rotulo">
+                        {dia && hojeIso ? rotuloDia(dia, hojeIso) : '—'}
                       </Text>
+                      <Pressable
+                        testID="lancar-dia-proximo"
+                        hitSlop={8}
+                        disabled={semProximo}
+                        onPress={() => setDia(dias[indiceDia + 1])}
+                        className={`h-8 w-8 items-center justify-center ${semProximo ? 'opacity-30' : 'active:opacity-60'}`}
+                      >
+                        <ChevronRight size={18} color={colors.textDim} />
+                      </Pressable>
+                    </View>
+                  </View>
+                  <View style={{ flex: 2 }}>
+                    <Input
+                      label="Hora de início"
+                      value={inicioTexto}
+                      onChangeText={mudarInicio}
+                      placeholder="07:30"
+                      keyboardType="numbers-and-punctuation"
+                      maxLength={5}
+                      error={erroInicio}
+                      testID="lancar-inicio"
+                    />
+                  </View>
+                </View>
+
+                <View>
+                  <View className="flex-row items-center justify-between mb-2">
+                    <Text className="text-text-dim text-xs uppercase tracking-widest">Tempo total</Text>
+                    {manual && (
+                      <Pressable
+                        testID="lancar-recalcular"
+                        accessibilityRole="button"
+                        hitSlop={8}
+                        onPress={() => setCabecalho((c) => recalcular(c, atividades))}
+                        className="active:opacity-60"
+                      >
+                        <Text className="text-accent text-xs font-semibold">Recalcular</Text>
+                      </Pressable>
                     )}
                   </View>
-                  <Text className="text-lg font-bold" style={{ color: colors.accent }} testID="lancar-previa-pts">
-                    Você ganha {previa.total} pts
-                  </Text>
+                  <View className="flex-row gap-3">
+                    <View className="flex-1">
+                      <Input
+                        value={totalTexto.horas}
+                        onChangeText={(horas) => mudarTotal({ horas })}
+                        placeholder="0"
+                        keyboardType="number-pad"
+                        maxLength={2}
+                        rightAccessory={<Text className="text-text-muted text-sm">Horas</Text>}
+                        accessibilityLabel="Horas"
+                        testID="lancar-total-horas"
+                      />
+                    </View>
+                    <View className="flex-1">
+                      <Input
+                        value={totalTexto.minutos}
+                        onChangeText={(minutos) => mudarTotal({ minutos })}
+                        placeholder="0"
+                        keyboardType="number-pad"
+                        maxLength={2}
+                        rightAccessory={<Text className="text-text-muted text-sm">Minutos</Text>}
+                        accessibilityLabel="Minutos"
+                        testID="lancar-total-minutos"
+                      />
+                    </View>
+                  </View>
+                  {erros.total && (
+                    <Text className="text-danger text-xs mt-2" testID="lancar-total-erro">
+                      {erros.total}
+                    </Text>
+                  )}
                 </View>
-              </Card>
-            )}
 
-            {erro && (
-              <Text className="text-danger text-sm" testID="lancar-erro">
-                {erro}
-              </Text>
-            )}
+                <View className="gap-2">
+                  <Text className="text-text-dim text-xs uppercase tracking-widest">Atividades</Text>
+                  {atividades.map((a) => (
+                    <LinhaAtividadeLancamento
+                      key={a.uid}
+                      a={a}
+                      onEditar={() => abrirEditor(a)}
+                      onRemover={() => removerAtividade(a.uid)}
+                    />
+                  ))}
+                  {erros.atividades && (
+                    <Text className="text-danger text-xs" testID="lancar-atividades-erro">
+                      {erros.atividades}
+                    </Text>
+                  )}
+                  {atividades.length < MAX_ATIVIDADES && (
+                    <Button
+                      label="Adicionar atividade"
+                      variant="secondary"
+                      icon={<Plus size={16} color={colors.text} />}
+                      onPress={() => abrirEditor(null)}
+                      testID="lancar-adicionar-atividade"
+                    />
+                  )}
+                </View>
 
-            <Button
-              label="Lançar"
-              onPress={salvar}
-              loading={lancar.isPending}
-              disabled={!emAndamento || !atividade || !dia}
-              testID="lancar-salvar"
-            />
+                {mostrarBloco && (
+                  <Card padding="md">
+                    <Text className="text-text-dim text-xs uppercase tracking-widest mb-2">Lançar em</Text>
+                    <View className="gap-2" testID="lancar-em">
+                      {candidatos.map((c) => {
+                        const atual = c.challenge_id === id;
+                        const jaLancado = jaLancados.includes(c.challenge_id);
+                        const marcado = !jaLancado && (atual || extras.includes(c.challenge_id));
+                        const linha = previaPorDesafio.find((x) => x.id === c.challenge_id);
+                        return (
+                          <Pressable
+                            key={c.challenge_id}
+                            testID={`lancar-em-${c.challenge_id}`}
+                            disabled={atual || jaLancado}
+                            onPress={() => alternarExtra(c.challenge_id)}
+                            accessibilityRole="checkbox"
+                            accessibilityState={{ checked: marcado, disabled: atual || jaLancado }}
+                            className="flex-row items-center gap-3 active:opacity-70"
+                          >
+                            <View
+                              className={`h-6 w-6 rounded-md border items-center justify-center ${marcado ? 'bg-accent border-accent' : 'border-border'}`}
+                            >
+                              {marcado && <Check size={14} color={colors.bg} />}
+                            </View>
+                            <View className="flex-1">
+                              <Text className="text-text text-sm" numberOfLines={1}>
+                                {c.name}
+                              </Text>
+                              {marcado && linha && (
+                                <Text className="text-text-muted text-xs" testID={`lancar-em-texto-${c.challenge_id}`}>
+                                  {textoLinhaLancarEm(linha)}
+                                </Text>
+                              )}
+                            </View>
+                            {jaLancado ? (
+                              <Text className="text-text-muted text-xs">Lançado</Text>
+                            ) : linha ? (
+                              <Text className="text-sm font-semibold" style={{ color: linha.aceita ? colors.accent : colors.danger }}>
+                                {linha.aceita ? `+${linha.pontos} pts` : 'Não aceita Outro'}
+                              </Text>
+                            ) : null}
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                  </Card>
+                )}
+
+                {previa && !mostrarBloco && (
+                  <Card padding="md">
+                    <View className="flex-row items-center gap-3">
+                      <View className="flex-1">
+                        <Text className="text-text-dim text-xs" testID="lancar-previa-texto">
+                          {previa.texto}
+                        </Text>
+                        {d.daily_points_cap != null && (
+                          <Text className="text-text-muted text-xs mt-1" testID="lancar-previa-teto">
+                            No ranking vale no máximo {d.daily_points_cap} pts por dia.
+                          </Text>
+                        )}
+                      </View>
+                      <Text className="text-lg font-bold" style={{ color: colors.accent }} testID="lancar-previa-pts">
+                        Você ganha {previa.total} pts
+                      </Text>
+                    </View>
+                  </Card>
+                )}
+
+                {erro && (
+                  <Text className="text-danger text-sm" testID="lancar-erro">
+                    {erro}
+                  </Text>
+                )}
+
+                <Button
+                  label="Lançar"
+                  onPress={salvar}
+                  loading={lancar.isPending}
+                  disabled={!emAndamento || !dia || !podeLancar}
+                  testID="lancar-salvar"
+                />
+              </>
+            )}
           </ScrollView>
         )}
+
+        {!carregando && (
+          <EditorAtividade
+            visivel={editorAberto}
+            catalogo={catalogoQ.data ?? []}
+            favoritos={favoritosQ.data ?? []}
+            allowOther={d.allow_other}
+            valorInicial={emEdicao}
+            horaPadraoMin={horaSugeridaAtividade(atividades, cabecalho.inicioMin ?? minutosDeAgora())}
+            notaOutro={notaOutro(d)}
+            onSalvar={salvarAtividade}
+            onRemover={emEdicao ? () => removerAtividade(emEdicao.uid) : undefined}
+            onFechar={() => setEditorAberto(false)}
+          />
+        )}
       </KeyboardAvoidingView>
+
+      <ConfirmModal
+        visible={confirmarDescarte}
+        onClose={() => setConfirmarDescarte(false)}
+        title="Descartar lançamento?"
+        message="A foto e o que você preencheu serão perdidos."
+        actions={[
+          { label: 'Descartar', variant: 'danger', onPress: fechar },
+          { label: 'Cancelar', onPress: () => setConfirmarDescarte(false) },
+        ]}
+      />
     </Screen>
   );
 }

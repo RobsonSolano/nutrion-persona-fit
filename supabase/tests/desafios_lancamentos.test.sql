@@ -7,7 +7,7 @@
 --        favoritos, my_rank e "free que caiu de plano continua lançando".
 --
 -- Transacional + ROLLBACK: não polui o banco. Rodar contra o LOCAL, depois de aplicar as migrations
--- 20261220140000_desafios_fase1.sql e 20261220150000_desafios_tentativas_codigo.sql:
+-- até 20261222150000_desafios_lancamento_v2_compat.sql:
 --   docker exec -i supabase_db_nutrion psql -U postgres -d postgres \
 --     -v ON_ERROR_STOP=1 < supabase/tests/desafios_lancamentos.test.sql
 -- Saída esperada ao final: NOTICE "DESAFIOS_LANCAMENTOS: ALL PASS".
@@ -190,7 +190,7 @@ begin
   assert (v ->> 'points_raw')::int = 55, format('caso 4 (distância): %s', v);
   v := public._t_add(2, 4, 'musculacao', 60, '{"distance_m":3000}');
   assert (v ->> 'points_raw')::int = 0, format('caso 5 (distância, musculação): %s', v);
-  assert (select distance_m is null from public.challenge_entries where id = (v ->> 'entry_id')::uuid),
+  assert (select distance_m is null from public.challenge_entry_activities where entry_id = (v ->> 'entry_id')::uuid),
     'distância é descartada para atividade que não é de distância';
 
   v := public._t_add(2, 5, 'corrida', 40);
@@ -210,7 +210,10 @@ begin
   -- points_raw nunca vem do app: o campo enviado é ignorado.
   v := public._t_add(2, 1, 'corrida', 40, '{"points_raw":9999,"source":"workout_session"}');
   assert (v ->> 'points_raw')::int = 10, 'points_raw do app ignorado';
-  assert (select source = 'manual' and points_raw = 10 from public.challenge_entries where id = (v ->> 'entry_id')::uuid),
+  assert (select a.source = 'manual' and e.points_raw = 10
+            from public.challenge_entries e
+            join public.challenge_entry_activities a on a.entry_id = e.id
+           where e.id = (v ->> 'entry_id')::uuid),
     'source sempre manual';
   raise notice 'OK 1: pontos (9 casos da T02)';
 end $$;
@@ -587,6 +590,8 @@ begin
   insert into public.challenge_entries (challenge_id, user_id, activity_key, occurred_at, local_day, duration_min, points_raw) values
     (public._t_ch(11), public._t_u(1), 'corrida', now() - interval '10 days', public._t_hoje() - 10, 30, 30),
     (public._t_ch(11), public._t_u(2), 'corrida', now() - interval '9 days',  public._t_hoje() - 9,  30, 20);
+  -- T27: como na produção, o que está no formato antigo é migrado antes de ler o ranking.
+  perform public._desafio_migrar_lancamentos_v2();
   select * into r from public.my_challenges() where challenge_id = public._t_ch(11);
   assert r.estado = 'encerrado' and r.my_rank = 2, format('encerrado: posição final de M: %s', r);
   -- T15: top_members acompanha o my_rank (geral no encerrado: D 30 vem na frente de M 20; no máximo 3).

@@ -60,6 +60,7 @@ export const queryKeys = {
   desafioPedidos: (id: string) => ['desafio-pedidos', id] as const,
   desafioMembros: (id: string) => ['desafio-membros', id] as const,
   desafioBanidos: (id: string) => ['desafio-banidos', id] as const,
+  desafioCapaUrl: (path: string) => ['desafio-capa-url', path] as const,
   desafioFavoritos: (userId: string) => ['desafio-favoritos', userId] as const,
   cardioLast: (userId: string) => ['cardio-last', userId] as const,
   cardioLiberado: (userId: string) => ['cardio-liberado', userId] as const,

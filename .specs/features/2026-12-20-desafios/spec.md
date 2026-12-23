@@ -84,7 +84,7 @@ de `profiles` (exclusão de conta já limpa o banco).
 | `challenges` | 1 | `id`, `owner_id`, `name` (3–40), `description` (≤ 280), `invite_code` único (8 caracteres sem 0/O/1/I), `starts_on`, `ends_on`, `timezone` (`America/Sao_Paulo`), `main_period` (`day`), `cover_preset`, `cover_path` (F2), `cover_hidden_at` (F2), `scoring_preset` (`presenca`, `minutos`, `calorias`, `distancia`, `personalizado`), `points_per_entry`, `points_per_time` + `time_step_min` (X pts a cada N min; N em 5, 10, 15, 30 ou 60), `points_per_km`, `points_per_100kcal`, `daily_points_cap` (obrigatório no Personalizado), `max_entries_per_day` (3), `backlog_days` (1), `allow_other` (true), `max_members` (40, limite fixo), `created_at` | select: membro ativo ou dono |
 | `challenge_activity_rules` | 1 | `challenge_id`, `activity_key` → `activity_types`, `points` (≥ 0, pontos por lançamento daquela modalidade); único (`challenge_id`, `activity_key`). Só existe no Personalizado com "por atividade" ligado; atividade sem linha vale 0 nessa parcela | select: membro ativo ou dono; escrita só por RPC |
 | `challenge_members` | 1 | PK (`challenge_id`, `user_id`), `role` (`owner`, `member`), `status` (`pending`, `active`, `rejected`, `removed`, `left`, **`banned`**), `auto_post` (F3, "Sempre lançar", padrão false), `requested_code`, `requested_at`, `decided_at`, `decided_by` | select: a própria linha, ou membros ativos do mesmo desafio veem os ativos; pendentes só o dono, via RPC |
-| `challenge_entries` | 1 | `id`, `challenge_id`, `user_id`, `checkin_id` (mesmo id nos desafios do mesmo lançamento), `activity_key`, `activity_label` (nome livre do Outro, ≤ 40), `title` (≤ 60), `occurred_at`, `local_day` (no fuso do desafio, preenchido no servidor), `duration_min`, `distance_m`, `calories`, `source` (`manual`, `workout_session`, `cardio_activity`), `session_id` → `workout_sessions` **on delete cascade**, `points_raw` (só o servidor escreve), `photo_path` (F2), `photo_status` (`none`, `visible`, `hidden`, `removed`) (F2), `created_at`; único (`challenge_id`, `session_id`) | select: membro ativo; delete do próprio até 24 h; insert só por RPC |
+| `challenge_entries` | 1 | `id`, `challenge_id`, `user_id`, `checkin_id` (mesmo id nos desafios do mesmo lançamento), `activity_key`, `activity_label` (nome livre do Outro, ≤ 40), `title` (≤ 60), `occurred_at`, `local_day` (no fuso do desafio, preenchido no servidor), `duration_min`, `distance_m`, `calories`, `source` (`manual`, `workout_session`, `cardio_activity`), `session_id` → `workout_sessions` **on delete cascade**, `points_raw` (só o servidor escreve), `photo_path` (F2), `photo_status` (`none`, `visible`, `hidden`, `removed`) (F2), `created_at`; único (`challenge_id`, `session_id`). **Na Fase 1.5 vira o lançamento** (foto, título, `started_at`, `total_minutes`) e as atividades vão para `challenge_entry_activities` (ver Fase 1.5) | select: membro ativo; delete do próprio até 24 h; insert só por RPC |
 | `challenge_reports` | 2 | `id`, `challenge_id`, `target` (`entry`, `cover`), `entry_id`, `reporter_id`, `reason` (enum), `details` (≤ 200), `created_at`, `resolved_at`, `resolved_by`, `resolution`; único (`entry_id`/`challenge_id`+`target`, `reporter_id`) | sem select direto; o denunciante vê as suas pela RPC; organizador e admin por RPC |
 | `user_blocks` | 2 | PK (`blocker_id`, `blocked_id`), `created_at` | select/insert/delete só do próprio `blocker_id` |
 | `desafios_bloqueados` | 2 | `user_id` PK, `motivo`, `blocked_by`, `created_at` — **decidido (2026-12-20):** bloqueio do painel vale só para Desafios; não usa `access_blocks` | sem policies; só admin por RPC |
@@ -107,6 +107,9 @@ que checam `is_admin(auth.uid())`.
 - **Fórmula única** (servidor; o app só faz a prévia com a mesma função em `src/lib/challengeScoring.ts`):
   `points_raw = por lançamento + pontos da atividade + floor(min / N) × pts por tempo + floor(km × por km) +
   floor(kcal/100) × por 100 kcal`. Parcela desligada = 0.
+- **A partir da Fase 1.5 (DS-64)**, com várias atividades por lançamento: por lançamento 1 vez; pontos da atividade
+  somados por atividade; por tempo sobre o **tempo total do lançamento**; km e kcal somados das atividades que pontuam por
+  eles. Teto diário no fim, sobre o dia.
 - Por tipo de atividade: `dist` usa todos os termos; `tempo` ignora km; **`outro` — decidido (2026-12-20):** só por
   lançamento + por tempo, sem km e kcal, com selo LIVRE, aceito por padrão (`allow_other = true`); `habito` só existe a
   partir da Fase 5 (DS-51) e vale um valor fixo.
@@ -223,6 +226,8 @@ que checam `is_admin(auth.uid())`.
 - **Regras**: modo de pontuação e números (no Personalizado, as formas ligadas e a tabela por atividade), teto diário, janela retroativa, máximo por dia, se aceita Outro, período e datas.
 
 ### DS-13 — Lançar atividade (manual)
+> Substituído na Fase 1.5 (DS-60 a DS-67): o lançamento passa a ter foto obrigatória, título e várias atividades. O
+> seletor de atividades e a regra de "sem Lançar em" continuam valendo.
 - Modal com: atividade (seletor), data/hora (padrão agora, dentro da janela retroativa), duração, distância (só tipo `dist`),
   calorias (opcional), título (opcional, ≤ 60) e a prévia de pontos com a fórmula do desafio.
 - Seletor com busca, **Favoritos** (as 3 atividades mais lançadas pela pessoa) e as categorias do catálogo: Musculação,
@@ -235,6 +240,7 @@ que checam `is_admin(auth.uid())`.
   (Premium), na Fase 3 (DS-31).
 
 ### DS-14 — Validações do lançamento (servidor)
+> Na Fase 1.5, as checagens por atividade continuam e as do lançamento estão no DS-65.
 - Recusa com mensagem: não é membro ativo; desafio fora do período; data fora de `[hoje − janela, agora]`; passou do máximo
   de lançamentos do dia; atividade Outro desligada; valores impossíveis (corrida > 25 km/h, caminhada > 9 km/h, bike >
   60 km/h, > 300 min, > 2.000 kcal ou > 1.200 kcal/h).
@@ -274,18 +280,137 @@ que checam `is_admin(auth.uid())`.
 - O lançamento soma as formas ligadas; o teto diário vale no ranking (igual aos modos prontos). Regras só mudam antes do
   início.
 
+## Fase 1.5 — Lançamento com foto e várias atividades (decidido 2026-12-22)
+
+A Fase 1 está em produção (tabelas e RPCs das migrations `20261220140000`, `20261220150000` e `20261221120000`, com
+lançamentos reais de 2 usuários). Esta fase troca o **lançamento** de "1 atividade, sem foto" para "1 foto + título +
+várias atividades". Reaproveita da capa por foto (`20261222120000`, T19–T23): o bucket `challenge-media` (só
+`image/webp` até 500 KB), a compressão WebP no aparelho, a edge function `challenge-photo-check` e a limpeza do fim do
+desafio (DS-29). Traz para cá o lado do lançamento do DS-20 e do DS-22; denúncia, ocultação e moderação (DS-23 a DS-28)
+continuam na Fase 2. Sai por OTA na 1.6.0 (câmera e galeria já estão no binário via `expo-image-picker`, com a permissão
+de câmera configurada).
+
+### Exemplo do dono (vale como caso de teste)
+"Treino de hoje pago", dia 22, início **22:00**, total **1 h 30**. Atividades: **Musculação** 22:00, 1 h; **Esteira**
+23:00, 30 min. Início e total foram preenchidos sozinhos a partir das atividades. Pontuação, por modo:
+Presença = 10; Minutos (10 a cada 10 min) = 90; Personalizado com 10 por lançamento + Musculação 15 + Esteira 10 + 1 a
+cada 10 min = 10 + 25 + 9 = **44**. O teto diário corta depois, sobre o total do dia.
+
+### Modelo de dados (Fase 1.5)
+- **`challenge_entries` vira o lançamento:** ganha `started_at timestamptz` (início do lançamento), `total_minutes int`
+  (1–600; o que vale para "por tempo"); `title` passa a ser obrigatório no RPC novo (1–60, sem espaços nas pontas);
+  `photo_path` e `photo_status` passam a ser usados (`visible` ao publicar). `local_day` = dia de `started_at` no fuso do
+  desafio. `checkin_id` continua igual nos desafios do mesmo lançamento (DS-31). As colunas por atividade (`activity_key`,
+  `activity_label`, `occurred_at`, `duration_min`, `distance_m`, `calories`, `source`, `session_id`) ficam **nulas e
+  obsoletas** depois da migração e saem numa migration posterior, quando a compatibilidade (DS-68) acabar.
+- **Nova `challenge_entry_activities`:** `id`, `entry_id` → `challenge_entries` **on delete cascade**, `challenge_id`
+  (cópia, para o índice único), `position` (ordem na lista), `activity_key` → `activity_types`, `activity_label` (nome do
+  Outro, ≤ 40), `started_at timestamptz`, `duration_min` (1–300), `distance_m` (só `kind = 'dist'`, opcional), `calories`
+  (opcional, 0–2.000), `source` (`manual`, `workout_session`, `cardio_activity`), `session_id` → `workout_sessions` **on
+  delete cascade**, `created_at`. Único (`challenge_id`, `session_id`) (a mesma sessão não entra 2× no mesmo desafio).
+  RLS ligada: select para membro ativo do desafio; escrita só por RPC.
+- **Storage:** foto do lançamento em `{challenge_id}/{user_id}/{entry_id}.webp`. Policies novas: o autor grava e apaga só
+  no próprio caminho (`{challenge_id}/{auth.uid()}/…`) de desafio em que é membro ativo; leitura igual à da capa (membro
+  ativo e admin). Com vários desafios (DS-31), o app sobe uma vez e **copia** para o prefixo de cada desafio (cada
+  desafio continua limpável sozinho pelo DS-29).
+
+### Migração dos dados existentes (na mesma migration, idempotente)
+- Para cada `challenge_entries` sem atividade: cria 1 `challenge_entry_activities` com `activity_key`, `activity_label`,
+  `started_at = occurred_at`, `duration_min`, `distance_m`, `calories`, `source`, `session_id` e `position = 0`; no
+  lançamento grava `started_at = occurred_at`, `total_minutes = duration_min` e `title = coalesce(title, rótulo da
+  atividade ou nome do Outro)`.
+- `points_raw` **não muda**: com 1 atividade a fórmula nova dá o mesmo valor (conferido por teste em cima dos dados
+  migrados). Ranking, `local_day` e `points_counted` continuam iguais.
+- Lançamentos antigos ficam **sem foto** (a obrigatoriedade vale para o que for lançado daqui para frente); o feed mostra
+  o item sem foto, sem placeholder de erro.
+- Antes de aplicar em produção: `--dry-run` mostrando só esta migration e contagem de lançamentos antes/depois igual.
+
+### DS-60 — Foto obrigatória, primeiro passo do lançamento
+- QUANDO a pessoa toca **"Lançar"**, ENTÃO o primeiro passo é escolher a foto: **Câmera** ou **Galeria**. Sem foto não há
+  formulário (cancelar volta à tela do desafio). Vale para **todo desafio**; a opção "Foto obrigatória" do organizador
+  deixa de existir.
+- A foto é reduzida e convertida para WebP no aparelho com a regra do DS-20 (lado maior 1080 px, qualidade 0,7; acima de
+  300 KB refaz com 0,55), passa pelo filtro de nudez do DS-22 já reduzida ("Verificando foto…"; reprovada → "Essa foto não
+  pode ser publicada" e volta à escolha; falha ou mais de 15 s → segue) e só então abre o formulário com a miniatura e
+  "Trocar foto".
+- O servidor recusa lançamento novo sem foto (`lancamento_sem_foto`) e confere que o objeto existe no caminho do próprio
+  usuário naquele desafio. Verificável: o objeto é `image/webp`, ≤ 300 KB numa foto de 12 MP.
+
+### DS-61 — Formulário do lançamento
+- Campos: **Título** (obrigatório, até 60, ex. "Treino de hoje pago"), **Dia** (padrão hoje, dentro da janela retroativa),
+  **Hora de início**, **Tempo total** em **horas** e **minutos** (dois campos separados) e a lista **Atividades** com
+  **"Adicionar atividade"**. Prévia de pontos no rodapé com a regra do desafio (mesma função do servidor).
+- QUANDO falta título, atividade ou o total é 0, ENTÃO o botão **"Lançar"** fica desabilitado e o campo mostra o que falta.
+
+### DS-62 — Atividades do lançamento
+- "Adicionar atividade" abre o seletor atual (busca, Favoritos, categorias, Outro com nome obrigatório quando o desafio
+  aceita) e depois os campos: **hora de início**, **duração** em horas e minutos separados (1 min a 5 h), **calorias**
+  (opcional) e **km** (opcional, só em atividade de distância: corrida, caminhada, esteira, trilha, ciclismo, mountain bike,
+  remo, natação…).
+- De 1 a **5** atividades por lançamento; cada uma pode ser editada e removida. Atividades ficam no mesmo dia do lançamento
+  (sem cruzar meia-noite nesta fase).
+- Favoritos passam a contar as atividades (não os lançamentos).
+
+### DS-63 — Início e total calculados, editáveis
+- Ao adicionar, editar ou remover atividade, o app preenche **Hora de início** = a mais cedo das atividades e **Tempo
+  total** = soma das durações. QUANDO a pessoa edita um desses campos à mão, ENTÃO ele deixa de ser recalculado (um
+  "Recalcular" volta ao automático).
+- O **tempo total do lançamento** é o que vale para "por tempo"; as durações das atividades valem para as checagens de
+  plausibilidade (velocidade, kcal/h).
+- No exemplo do dono: atividades 22:00 (1 h) e 23:00 (30 min) → início 22:00, total 1 h 30.
+
+### DS-64 — Pontuação com várias atividades
+- Cada forma no seu nível: **por lançamento** conta 1 vez; **por atividade** soma o valor de cada atividade (a mesma
+  modalidade 2× soma 2×); **por tempo** usa o tempo total do lançamento (`floor(total / N) × pts`); **km** e **kcal** somam
+  os de todas as atividades que pontuam por eles (km só das de distância; kcal das de distância e de tempo; Outro não soma
+  km nem kcal). Modos prontos seguem a mesma lógica.
+- O **teto diário** continua no fim, sobre a soma do dia (ranking e `points_counted`), como hoje.
+- Verificável pelo exemplo do dono (Presença 10, Minutos 90, Personalizado 44) e por: servidor e prévia do app iguais.
+
+### DS-65 — Validações do lançamento novo (servidor)
+- Recusa com mensagem: sem foto; sem título; sem atividade ou mais de 5; atividade inválida/inativa ou Outro desligado ou
+  sem nome; duração de atividade fora de 1–300 min; total fora de 1–600 min; dia/início fora da janela retroativa, antes
+  da entrada da pessoa ou fora do período do desafio; início no futuro (tolerância 5 min); valores impossíveis **por
+  atividade** (velocidade máxima da modalidade, mais de 2.000 kcal ou mais de 1.200 kcal/h); passou do máximo de
+  **lançamentos** por dia (cada lançamento conta 1, não cada atividade).
+- `points_raw` calculado só no servidor; lançamento e atividades gravados na mesma transação (ou tudo, ou nada).
+
+### DS-66 — Atividades do desafio mostram o lançamento
+- Cada item do feed (agrupado por dia, como hoje) mostra **foto**, **título**, autor, hora de início, tempo total, pontos e a
+  lista das atividades (nome, duração, km e kcal quando houver, selo LIVRE no Outro). Tocar na foto abre em tela cheia.
+- A foto é lida por URL assinada; lançamento antigo sem foto aparece só com os textos.
+
+### DS-67 — Apagar lançamento
+- O autor apaga o lançamento inteiro (até 24 h depois, como hoje): somem o lançamento, as atividades e a **foto** do
+  storage (o app apaga o arquivo depois da RPC; o que sobrar por falha sai no DS-29). O ranking recalcula na próxima
+  leitura.
+
+### DS-68 — Compatibilidade com o app 1.6.0 que ainda não baixou o OTA novo
+- A Fase 1 em produção chama `add_challenge_entry(p jsonb)` (1 atividade, sem foto) e lê `challenge_feed` com as colunas
+  antigas. O OTA novo sai junto com a migration, mas aparelhos sem ele continuariam chamando o contrato antigo.
+- **Sem quebrar:** o lançamento novo usa uma RPC nova, `add_challenge_checkin(p jsonb)`, e o feed novo
+  `challenge_feed_v2` (foto, título, total e atividades). Durante a transição, `add_challenge_entry` continua aceitando o
+  payload antigo e grava no modelo novo (1 atividade, `title` = rótulo, sem foto) e `challenge_feed` continua devolvendo as
+  mesmas colunas (a primeira atividade e os totais), para o app antigo seguir funcionando.
+- `delete_challenge_entry`, `challenge_leaderboard`, `my_challenges`, `challenge_detail` e
+  `challenge_activity_favorites` mantêm a assinatura.
+- **Fim da transição:** quando todos os liberados (hoje 2 usuários + contas de revisão) estiverem no OTA novo, uma
+  migration faz `add_challenge_entry` recusar com `app_desatualizado` (o app antigo mostra o erro genérico) e remove as
+  colunas obsoletas. Antes de ligar a chave geral (DS-01), a transição tem de ter acabado.
+- Verificável: com a migration aplicada, o build atual (sem o OTA novo) lança, vê o feed e o ranking sem erro.
+
 ## Fase 2 — Fotos e moderação (pré-requisito para liberar a todos)
 
 ### DS-20 — Foto no lançamento
-- Foto opcional (câmera ou galeria via `expo-image-picker`), guardada no bucket privado `challenge-media` e exibida no item
-  da atividade por URL assinada.
+- **Antecipado para a Fase 1.5 (decidido 2026-12-22):** a foto do lançamento é **obrigatória em todo desafio** e é o
+  primeiro passo do lançamento (DS-60). Guardada no bucket privado `challenge-media` e exibida por URL assinada.
 - **Decidido (2026-12-20): toda imagem é reduzida e convertida para WebP no aparelho antes do upload**, com
   `expo-image-manipulator` (`SaveFormat.WEBP`): lançamento com o **lado maior em 1080 px** (sem ampliar foto menor) e
   qualidade 0,7; se passar de 300 KB, refaz com 0,55. Função pura de parâmetros em `src/lib/` (ao lado de
   `imageCompress.ts`, que segue igual para as outras telas). Metadados (EXIF/GPS) não sobem: a reexportação já os descarta.
 - Verificável: o objeto no storage tem `Content-Type image/webp` e, para uma foto típica de celular (12 MP), fica
   **≤ 300 KB**; o bucket recusa qualquer outro formato ou arquivo acima de 500 KB.
-- Opção do organizador **"Foto obrigatória"** (desligada por padrão; o servidor recusa lançamento sem foto quando ligada).
+- ~~Opção do organizador "Foto obrigatória"~~: removida (2026-12-22); a foto é sempre obrigatória.
 
 ### DS-21 — Capa por foto
 - No passo 1 da criação e nos ajustes, a capa pode ser uma foto da galeria, recortada em 16:9 e convertida para WebP
@@ -293,6 +418,7 @@ que checam `is_admin(auth.uid())`.
   disponíveis.
 
 ### DS-22 — Pré-filtro de nudez (decidido 2026-12-20)
+> Já existe para a capa (`challenge-photo-check`); a foto do lançamento passa pelo mesmo filtro na Fase 1.5 (DS-60).
 - Antes de publicar uma foto (lançamento ou capa), uma edge function manda a imagem **já reduzida em WebP** (DS-20) à IA de
   visão já usada no sanity check (1 chamada por foto). Se o teste mostrar que a API de visão não aceita WebP, o app manda
   à função uma cópia JPEG reduzida gerada na mesma passada do manipulator (só para o filtro; o que sobe ao storage continua
@@ -302,7 +428,7 @@ que checam `is_admin(auth.uid())`.
 ### DS-23 — Denunciar
 - Em cada lançamento de outra pessoa (menu "…") e na capa: **Denunciar**, com motivo obrigatório (nudez ou conteúdo sexual,
   violência, ódio ou assédio, spam ou propaganda, foto que não é da atividade, outro com texto ≤ 200).
-- QUANDO denuncia, ENTÃO a foto e os textos livres (título, nome do Outro) daquele lançamento **somem na hora para quem
+- QUANDO denuncia, ENTÃO a foto e os textos livres (título e nomes de Outro das atividades) daquele lançamento **somem na hora para quem
   denunciou** (vira "Você denunciou este conteúdo"); a mesma pessoa não denuncia o mesmo item duas vezes.
 
 ### DS-24 — Ocultação automática
@@ -349,28 +475,33 @@ que checam `is_admin(auth.uid())`.
 
 ## Fase 3 — Treino e cárdio viram lançamento
 
-### DS-30 — Lançar treino concluído (decidido 2026-12-20)
-- QUANDO a pessoa conclui um treino de musculação ou salva um cárdio (manual ou GPS) e está em **1 desafio só** em
-  andamento, ENTÃO o lançamento é criado **automaticamente** nele, sem folha e sem perguntar; um aviso curto mostra os
-  pontos ganhos ("+12 pts"). Se o servidor recusar (ex.: máximo do dia, fora da janela), o aviso diz o motivo e nada é
-  lançado.
-- QUANDO está em **mais de 1** desafio em andamento (Premium), ENTÃO aparece a folha "Lançar nos desafios?" com os desafios
-  marcados; confirmar cria um lançamento em cada um. Cada desafio da folha tem **"Sempre lançar"**: marcado, os próximos
-  treinos/cárdios entram naquele desafio sem perguntar (`challenge_members.auto_post = true`). Desmarcar fica nos ajustes do
-  desafio (visão do participante). Se todos estão em "Sempre lançar", a folha não aparece e vale o aviso de pontos.
+### DS-30 — Lançar treino concluído (revisto em 2026-12-22 — **pendente de decisão**)
+> Conflito: a decisão G (2026-12-20) previa lançar **automático, sem perguntar**, com 1 desafio; a foto obrigatória
+> (2026-12-22) impede lançar sem a pessoa tirar ou escolher a foto. **Proposta:** o treino/cárdio concluído **preenche o
+> lançamento**, e a pessoa só põe a foto e confirma.
+- QUANDO a pessoa conclui um treino de musculação ou salva um cárdio (manual ou GPS) e está em desafio em andamento, ENTÃO
+  aparece o convite **"Lançar no desafio"** (com 1 desafio, sem escolher desafio; com mais de 1, com os desafios
+  marcados). Tocar abre a escolha da foto (DS-60) e o formulário já preenchido: título com o nome do treino ou da
+  modalidade, dia, início, total e as atividades da sessão. "Agora não" fecha sem lançar.
+- Treino e cárdio da mesma noite podem virar **um lançamento só**: se já há um lançamento meu de hoje criado a partir de
+  outra sessão nas últimas 3 h, o convite oferece "Juntar ao lançamento de hoje" (acrescenta a atividade, sem nova foto).
+- "Sempre lançar" (`auto_post`) **sai**: sem foto não há lançamento automático. A coluna fica sem uso.
 - Musculação → atividade Musculação com a duração da sessão. Cárdio → atividade correspondente (corrida, caminhada,
   ciclismo, esteira, bike ergométrica, elíptico, remo; o "outro" do cárdio vira Outro com o nome "Cárdio") com distância e
   calorias do registro de cárdio, e selo **GPS** quando a origem é GPS.
-- A mesma sessão nunca entra duas vezes no mesmo desafio (único por `challenge_id` + `session_id`). Apagar a sessão apaga
-  os lançamentos ligados a ela.
-- Vale a janela retroativa e as validações do DS-14 (sessão de dia antigo, como no ajuste do treino pendente, é recusada se
-  fora da janela).
+- A mesma sessão nunca entra duas vezes no mesmo desafio (único por `challenge_id` + `session_id` em
+  `challenge_entry_activities`). Apagar a sessão apaga a atividade ligada a ela; lançamento que fica sem atividade é
+  apagado junto (com a foto).
+- Vale a janela retroativa e as validações do DS-65.
 
 ### DS-31 — Um lançamento em vários desafios (só para quem está em mais de 1)
-- QUANDO a pessoa está em mais de 1 desafio em andamento, ENTÃO o modal manual mostra "Lançar também em" com os outros
-  desafios (o desafio de onde abriu já vem marcado e fixo; os demais desmarcados). Cada desafio calcula os pontos com a
-  própria regra; os lançamentos compartilham o `checkin_id` e a foto.
+- QUANDO a pessoa está em mais de 1 desafio em andamento, ENTÃO o formulário do lançamento mostra "Lançar também em" com os
+  outros desafios (o desafio de onde abriu já vem marcado e fixo; os demais desmarcados).
+- O **mesmo lançamento** (foto, título, início, total e atividades) é gravado em cada desafio marcado, com a pontuação e as
+  validações de cada um, compartilhando o `checkin_id`. A foto é enviada uma vez e copiada para o prefixo de cada desafio.
+  Se um desafio recusar (ex.: máximo do dia), os outros gravam e o aviso diz qual recusou e por quê.
 - QUANDO está em 1 desafio só, ENTÃO essa seção não existe (DS-13).
+- Pode ser antecipado para a Fase 1.5, já que o formulário é refeito nela.
 
 ## Fase 4 — Fechamento, vitórias e relatório
 
@@ -399,8 +530,9 @@ que checam `is_admin(auth.uid())`.
 | Fase | Entrega | Critérios | Testável sozinha porque |
 |---|---|---|---|
 | 1 | Núcleo: flag, aba, criar (modos prontos e Personalizado), convite, pedidos, lançar manual, atividades por dia, ranking, plano, painel (lista) | DS-01 a DS-19 (19) | Grupo real usa de ponta a ponta com capas prontas, só a lista de liberados |
-| 2 | Fotos e moderação completa + fila no painel | DS-20 a DS-29 (10) | Libera a chave geral; denúncia/ocultação testáveis com 3 contas |
-| 3 | Treino e cárdio viram lançamento (automático com 1 desafio); vários desafios por lançamento (com mais de 1) | DS-30, DS-31 (2) | Concluir treino/cárdio e ver o ponto no ranking |
+| 1.5 | Lançamento com foto obrigatória, título e várias atividades; migração dos dados; contrato antigo mantido na transição | DS-60 a DS-68 (9) | Lançar o exemplo do dono e ver foto, atividades e pontos; app sem o OTA novo continua lançando |
+| 2 | Fotos (capa) e moderação completa + fila no painel | DS-20 a DS-29 (10; o lado do lançamento do DS-20/DS-22 já entra na 1.5) | Libera a chave geral; denúncia/ocultação testáveis com 3 contas |
+| 3 | Treino e cárdio preenchem o lançamento (falta só a foto); vários desafios por lançamento (com mais de 1) | DS-30, DS-31 (2) | Concluir treino/cárdio e ver o ponto no ranking |
 | 4 | Fechamento, vitórias, pushes de fim, relatório | DS-40 a DS-42 (3) | Rodar o job com data simulada e gerar a imagem |
 | 5 | Bons hábitos | DS-51 (1) | Opcional |
 
@@ -419,6 +551,14 @@ que checam `is_admin(auth.uid())`.
   plano continua ativo e lançando mas não entra em novo, `desafios_bloqueados` impede criar/entrar, `auto_post` lança sem
   perguntar e não duplica a sessão, Personalizado sem nenhuma forma ligada ou sem máximo por dia é recusado, servidor e
   prévia do app dão os mesmos pontos.
+- Fase 1.5: vitest de `challengeScoring` com várias atividades (exemplo do dono: Presença 10, Minutos 90, Personalizado
+  44; km/kcal somados; Outro sem km/kcal; mesma modalidade 2× soma 2×) e da regra de início/total (mais cedo, soma,
+  edição manual para de recalcular). SQL: migração dos dados de teste (1 atividade por lançamento, `points_raw` igual ao
+  recalculado, mesma contagem antes/depois, ranking igual), `add_challenge_checkin` recusa sem foto/título/atividade, com 6
+  atividades e com total 0; limite diário conta lançamentos; apagar lançamento apaga as atividades; `add_challenge_entry` e
+  `challenge_feed` antigos continuam funcionando e o lançamento antigo aparece no `challenge_feed_v2`; policy do storage não
+  deixa gravar no caminho de outro usuário. Tela: lançar o exemplo do dono no Simulador com foto da galeria e conferir feed
+  e ranking; o filtro de nudez com no máximo ~2 chamadas reais.
 - Tela: Simulador iOS + Maestro com 2–3 contas de teste (lição do cárdio: o tester web não roda o app; marcar
   `visual=false` na Maestro e testar no chat principal). Painel: vitest + navegador.
 
@@ -445,7 +585,7 @@ que checam `is_admin(auth.uid())`.
 - **E. Limite grátis de 1:** desafios não encerrados em que a pessoa está ativa ou com pedido pendente; organizar conta.
 - **F. Bloquear usuário (painel):** só de Desafios, tabela própria `desafios_bloqueados`; não usa `access_blocks`.
 - **G. Treino/cárdio concluído:** com 1 desafio, lança automático (sem folha e sem "Lançar em"); com mais de 1, folha com
-  "Sempre lançar" por desafio.
+  "Sempre lançar" por desafio. **Em revisão (2026-12-22):** a foto obrigatória impede o automático; ver DS-30.
 - **Pontuação Personalizado (Fase 1):** formas por lançamento, por atividade e por tempo (X pts a cada N min), combináveis,
   com máximo de pontos por dia.
 - **Regras menores aceitas:** pontuação só muda antes do início; valores impossíveis recusados na hora; organizador não
@@ -455,3 +595,13 @@ que checam `is_admin(auth.uid())`.
   ninguém de desafio existente; só impede entrar em novos acima do limite.
 - **Fotos (2026-12-20):** quando o desafio acaba, todas as fotos dele (lançamentos e capa enviada) são apagadas do storage
   (DS-29); toda imagem é reduzida e salva em WebP no aparelho antes do upload (DS-20, DS-21).
+
+## Decisões tomadas (dono, 2026-12-22) — lançamento
+- **Foto sempre obrigatória**, em todo lançamento e todo desafio; o lançamento começa pela foto (câmera ou galeria), com a
+  mesma compressão WebP, o mesmo filtro de nudez (falhou, publica) e a mesma limpeza no fim do desafio da capa.
+- **Várias atividades num lançamento, cada forma no seu nível:** por lançamento 1 vez; por atividade soma cada atividade;
+  por tempo usa o tempo total do lançamento; km e kcal somam as atividades; teto diário no fim.
+- **Início e tempo total calculados das atividades e editáveis** (início = a primeira; total = soma); o total é o que vale
+  para pontos por tempo.
+- **km opcional** nas atividades de distância (corrida, caminhada, bike…); calorias opcional em todas.
+- Pendente: como fica o "lançar automático" do treino/cárdio concluído (DS-30) com a foto obrigatória — proposta no DS-30.

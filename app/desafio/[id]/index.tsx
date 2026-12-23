@@ -13,7 +13,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Inbox, Plus, Settings, UserPlus } from 'lucide-react-native';
 import { Button, Card, Screen, SegmentedControl } from '@/components/ui';
 import { useAlert } from '@/components/GlobalAlertProvider';
-import CapaDesafio from '@/components/desafios/CapaDesafio';
+import CapaDesafioRemota from '@/components/desafios/CapaDesafioRemota';
 import AbaAtividades from '@/components/desafios/detalhe/AbaAtividades';
 import AbaRanking from '@/components/desafios/detalhe/AbaRanking';
 import AbaRegras from '@/components/desafios/detalhe/AbaRegras';
@@ -188,7 +188,13 @@ export default function DesafioDetalheScreen() {
         ) : (
           <View className="gap-3">
             <View className="rounded-3xl border border-border bg-surface overflow-hidden">
-              <CapaDesafio preset={d.cover_preset} nome={d.name} altura={110} raio={0} />
+              <CapaDesafioRemota
+                coverPath={d.cover_path}
+                preset={d.cover_preset}
+                nome={d.name}
+                altura={110}
+                raio={0}
+              />
               <FaixaLiderVoce desafio={d} meuUserId={meuUserId} />
             </View>
 

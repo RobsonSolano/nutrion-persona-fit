@@ -1,11 +1,6 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import {
-  TAMANHO_PAGINA_FEED,
-  buscarDesafio,
-  buscarRanking,
-  listarFeed,
-  type CursorFeed,
-} from '@/services/desafioDetalhe';
+import { buscarDesafio, buscarRanking, listarFeedV2 } from '@/services/desafioDetalhe';
+import { cursorDoFeed, type CursorFeed } from '@/lib/desafioFeed';
 import { ehDesafioNaoEncontrado } from '@/lib/desafiosErro';
 import { queryKeys } from '@/lib/queryKeys';
 import type { PeriodoRanking } from '@/types/desafios';
@@ -29,13 +24,9 @@ export function useFeedDesafio(id: string | undefined) {
   const liberado = useDesafiosLiberado();
   return useInfiniteQuery({
     queryKey: queryKeys.desafioFeed(id ?? 'none'),
-    queryFn: ({ pageParam }) => listarFeed(id as string, pageParam),
+    queryFn: ({ pageParam }) => listarFeedV2(id as string, pageParam),
     initialPageParam: null as CursorFeed | null,
-    getNextPageParam: (ultima): CursorFeed | undefined => {
-      if (ultima.length < TAMANHO_PAGINA_FEED) return undefined;
-      const fim = ultima[ultima.length - 1];
-      return { before: fim.occurred_at, beforeId: fim.entry_id };
-    },
+    getNextPageParam: cursorDoFeed,
     enabled: !!id && liberado === true,
     staleTime: 30_000,
   });

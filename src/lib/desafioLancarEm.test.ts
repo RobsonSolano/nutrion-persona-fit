@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   desafiosParaLancar,
   mostrarLancarEm,
+  montarPreviaCheckinPorDesafio,
   montarPreviaPorDesafio,
   resumirResultadoLancamento,
   textoLinhaLancarEm,
@@ -115,5 +116,32 @@ describe('resumirResultadoLancamento com teto', () => {
       { id: 'b', name: 'B', ok: true, pontos: 33 },
     ]);
     expect(r.titulo).toBe('+83 pts em 2 desafios');
+  });
+});
+
+describe('montarPreviaCheckinPorDesafio', () => {
+  const corrida = { activity_key: 'corrida', kind: 'dist' as const, distance_m: null, calories: null };
+  const outro = { activity_key: 'outro', kind: 'outro' as const, distance_m: null, calories: null };
+
+  it('uma linha por desafio com pontos e texto da regra de cada um', () => {
+    const r = montarPreviaCheckinPorDesafio(
+      [
+        { id: 'a', name: 'A', regra: regra(), allow_other: true },
+        { id: 'b', name: 'B', regra: regra({ points_per_entry: 0, points_per_time: 10, time_step_min: 10 }), allow_other: true },
+      ],
+      { total_minutes: 90, atividades: [corrida, corrida] },
+    );
+    expect(r.map((x) => [x.id, x.pontos, x.aceita])).toEqual([['a', 10, true], ['b', 90, true]]);
+    expect(r[1].texto).toBe('90 por tempo = 90 pts');
+  });
+  it('Outro em qualquer atividade deixa indisponível o desafio que não aceita', () => {
+    const r = montarPreviaCheckinPorDesafio(
+      [
+        { id: 'a', name: 'A', regra: regra(), allow_other: false },
+        { id: 'b', name: 'B', regra: regra(), allow_other: true },
+      ],
+      { total_minutes: 40, atividades: [corrida, outro] },
+    );
+    expect(r.map((x) => x.aceita)).toEqual([false, true]);
   });
 });

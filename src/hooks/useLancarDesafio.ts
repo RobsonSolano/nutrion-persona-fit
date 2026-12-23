@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   apagarLancamento,
+  enviarLancamento,
   lancarAtividade,
   listarFavoritosAtividades,
 } from '@/services/desafioLancamento';
@@ -68,11 +69,33 @@ export function useLancarEmVarios() {
   });
 }
 
+/** Lançamento com foto: envia a foto e chama `add_challenge_checkin` em cada desafio. */
+export function useLancarCheckin() {
+  const qc = useQueryClient();
+  const { user } = useAuth();
+  return useMutation({
+    mutationFn: enviarLancamento,
+    onSuccess: async ({ resultados, estado }) => {
+      const userId = user?.id ?? 'none';
+      // Sem resposta também invalida: o lançamento pode ter sido gravado.
+      const mudaram = resultados.filter((r) => r.ok || estado.incertos[r.id]);
+      await Promise.all([
+        ...mudaram.map((r) =>
+          invalidarChaves(qc, [queryKeys.desafioFeed(r.id), queryKeys.desafioRankingBase(r.id)]),
+        ),
+        invalidarMeusDesafios(qc, userId),
+        qc.invalidateQueries({ queryKey: queryKeys.desafioFavoritos(userId) }),
+      ]);
+    },
+  });
+}
+
 /** Apaga o próprio lançamento (até 24 h). */
 export function useApagarLancamento(challengeId: string) {
   const invalidar = useInvalidarLancamentos(challengeId);
   return useMutation({
-    mutationFn: (entryId: string) => apagarLancamento(entryId),
+    mutationFn: ({ entryId, photoPath }: { entryId: string; photoPath: string | null }) =>
+      apagarLancamento(entryId, photoPath),
     onSuccess: invalidar,
   });
 }

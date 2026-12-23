@@ -1,11 +1,13 @@
 import { supabase } from './supabase';
-import type { DesafioDetalhe, LancamentoFeed, LinhaRanking, PeriodoRanking } from '@/types/desafios';
-
-/** Itens por página do feed (o servidor limita pelo mesmo valor). */
-export const TAMANHO_PAGINA_FEED = 30;
-
-/** Cursor do feed: `occurred_at` e `entry_id` do último item recebido. */
-export type CursorFeed = { before: string; beforeId: string };
+import { urlsAssinadas } from './desafioMidia';
+import {
+  TAMANHO_PAGINA_FEED,
+  caminhosDasFotos,
+  comUrlsDeFoto,
+  type CursorFeed,
+} from '@/lib/desafioFeed';
+import { captureError } from '@/lib/sentry';
+import type { DesafioDetalhe, LancamentoFeedV2, LinhaRanking, PeriodoRanking } from '@/types/desafios';
 
 /** `challenge_detail`: o servidor responde `desafio_nao_encontrado` para quem não é membro ativo. */
 export async function buscarDesafio(id: string): Promise<DesafioDetalhe> {
@@ -15,15 +17,24 @@ export async function buscarDesafio(id: string): Promise<DesafioDetalhe> {
   return data as unknown as DesafioDetalhe;
 }
 
-export async function listarFeed(id: string, cursor?: CursorFeed | null): Promise<LancamentoFeed[]> {
-  const { data, error } = await supabase.rpc('challenge_feed', {
+/** `challenge_feed_v2`, com as URLs das fotos assinadas numa única chamada por página. */
+export async function listarFeedV2(id: string, cursor?: CursorFeed | null): Promise<LancamentoFeedV2[]> {
+  const { data, error } = await supabase.rpc('challenge_feed_v2', {
     p_challenge_id: id,
     p_before: cursor?.before ?? undefined,
     p_before_id: cursor?.beforeId ?? undefined,
     p_limit: TAMANHO_PAGINA_FEED,
   });
   if (error) throw error;
-  return (data ?? []) as unknown as LancamentoFeed[];
+  const itens = (data ?? []) as unknown as LancamentoFeedV2[];
+  // Falha ao assinar não derruba o feed: ele aparece sem as fotos.
+  let urls: Record<string, string> = {};
+  try {
+    urls = await urlsAssinadas(caminhosDasFotos(itens));
+  } catch (e) {
+    captureError(e, { acao: 'desafio-fotos-assinar' });
+  }
+  return comUrlsDeFoto(itens, urls);
 }
 
 export async function buscarRanking(
