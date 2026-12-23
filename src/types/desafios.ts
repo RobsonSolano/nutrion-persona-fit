@@ -1,5 +1,6 @@
 // Tipos do contrato banco <-> app dos Desafios (Fase 1). Grafia fixa: ver
 // "Contrato banco ↔ app" em .specs/features/2026-12-20-desafios/tasks.md.
+import type { TipoAtividade } from '@/lib/challengeScoring';
 import type { CapaPreset } from '@/lib/desafioCapas';
 
 export type { CapaPreset };
@@ -179,6 +180,62 @@ export type PayloadLancamento = {
   duration_min: number;
   distance_m?: number;
   calories?: number;
+};
+
+/** Atividade dentro do payload de `add_challenge_checkin`. */
+export type AtividadeCheckinPayload = {
+  activity_key: string;
+  /** Só no Outro. */
+  activity_label?: string;
+  started_at: string;
+  duration_min: number;
+  distance_m?: number;
+  calories?: number;
+};
+
+/** Parâmetro `p` de `add_challenge_checkin`. */
+export type PayloadCheckin = {
+  challenge_id: string;
+  /** Gerado no app; é o nome do arquivo da foto. */
+  entry_id: string;
+  /** Gerado no app; igual nos desafios do mesmo lançamento. */
+  checkin_id: string;
+  title: string;
+  started_at: string;
+  total_minutes: number;
+  activities: AtividadeCheckinPayload[];
+};
+
+/** Item de `challenge_feed_v2().activities`. */
+export type AtividadeDoLancamento = {
+  position: number;
+  activity_key: string;
+  label: string;
+  kind: TipoAtividade;
+  is_outro: boolean;
+  started_at: string;
+  duration_min: number;
+  distance_m: number | null;
+  calories: number | null;
+};
+
+/** Linha de `challenge_feed_v2`. */
+export type LancamentoFeedV2 = {
+  entry_id: string;
+  user_id: string;
+  full_name: string | null;
+  avatar_url: string | null;
+  title: string;
+  started_at: string;
+  local_day: DataISO;
+  total_minutes: number;
+  points_raw: number;
+  /** Null quando o lançamento não tem foto visível. */
+  photo_path: string | null;
+  created_at: string;
+  activities: AtividadeDoLancamento[];
+  /** URL assinada, preenchida no app. */
+  photo_url?: string | null;
 };
 
 /** `points_counted` = o que o lançamento somou no placar do dia após o teto diário. */

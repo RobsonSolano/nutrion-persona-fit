@@ -1,9 +1,17 @@
 // "Lançar em" (spec 2026-12-20-desafios, T16): lançar a mesma atividade em
 // vários desafios. Lógica pura, sem RN; o servidor valida cada lançamento.
 
-import { calcularPontos, explicarPontos, pts, type Lancamento, type RegraPontuacao } from './challengeScoring';
+import {
+  calcularPontosCheckin,
+  comoCheckin,
+  explicarPontosCheckin,
+  pts,
+  type CheckinPontuavel,
+  type Lancamento,
+  type RegraPontuacao,
+} from './challengeScoring';
 import { MSG_LANCAMENTO } from './challengeLancamento';
-import type { EstadoDesafio, PayloadLancamento } from '@/types/desafios';
+import type { EstadoDesafio, PayloadCheckin, PayloadLancamento } from '@/types/desafios';
 
 export type CandidatoLancar = {
   challenge_id: string;
@@ -40,12 +48,18 @@ export type PreviaDesafio = {
 
 /** Prévia de pontos por desafio (a conta de cada regra; o valor final vem do servidor). */
 export function montarPreviaPorDesafio(desafios: DesafioParaPrevia[], l: Lancamento): PreviaDesafio[] {
+  return montarPreviaCheckinPorDesafio(desafios, comoCheckin(l));
+}
+
+/** Prévia por desafio do lançamento com várias atividades; um Outro na lista já exige desafio que aceite. */
+export function montarPreviaCheckinPorDesafio(desafios: DesafioParaPrevia[], checkin: CheckinPontuavel): PreviaDesafio[] {
+  const temOutro = checkin.atividades.some((a) => a.kind === 'outro');
   return desafios.map((d) => ({
     id: d.id,
     name: d.name,
-    pontos: calcularPontos(d.regra, l),
-    texto: explicarPontos(d.regra, l).texto,
-    aceita: !(l.kind === 'outro' && !d.allow_other),
+    pontos: calcularPontosCheckin(d.regra, checkin),
+    texto: explicarPontosCheckin(d.regra, checkin).texto,
+    aceita: !(temOutro && !d.allow_other),
   }));
 }
 
@@ -60,6 +74,9 @@ export type ResultadoPorDesafio =
 
 /** Um desafio-alvo do lançamento, com o payload já montado. */
 export type ItemLancarEm = { id: string; name: string; payload: PayloadLancamento };
+
+/** Um desafio-alvo do lançamento com foto, com o payload de `add_challenge_checkin`. */
+export type ItemLancarCheckin = { id: string; name: string; payload: PayloadCheckin };
 
 export type ResumoLancamento = {
   todosOk: boolean;

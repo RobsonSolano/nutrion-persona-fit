@@ -36,6 +36,11 @@ const CONTRATO = [
   'lancamento_prazo_apagar',
   'desafio_capa_sem_arquivo',
   'desafio_midia_falhou',
+  'lancamento_sem_foto',
+  'lancamento_sem_titulo',
+  'lancamento_atividades_quantidade',
+  'lancamento_total_invalido',
+  'lancamento_atividade_outro_dia',
 ];
 
 describe('mensagemDesafio', () => {
@@ -89,6 +94,16 @@ describe('mensagemDesafio', () => {
     expect(mensagemDesafio('needs_upgrade:challenge_multi')).toBeNull();
     expect(mensagemDesafio('qualquer coisa')).toBeNull();
     expect(mensagemDesafio('')).toBeNull();
+  });
+});
+
+describe('códigos do lançamento com foto', () => {
+  it('têm os textos do contrato', () => {
+    expect(mensagemDesafio('lancamento_sem_foto')).toEqual({ title: 'Foto', message: 'O lançamento precisa de uma foto. Tente enviar de novo.' });
+    expect(mensagemDesafio('lancamento_sem_titulo')).toEqual({ title: 'Título', message: 'Dê um título ao lançamento.' });
+    expect(mensagemDesafio('lancamento_atividades_quantidade')).toEqual({ title: 'Atividades', message: 'O lançamento precisa ter de 1 a 5 atividades.' });
+    expect(mensagemDesafio('lancamento_total_invalido')).toEqual({ title: 'Tempo total', message: 'O tempo total deve ser de 1 min a 10 h.' });
+    expect(mensagemDesafio('lancamento_atividade_outro_dia')).toEqual({ title: 'Atividades', message: 'Todas as atividades precisam ser no mesmo dia do lançamento.' });
   });
 });
 
