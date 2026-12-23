@@ -37,6 +37,10 @@ additional_redirect_urls = ["nutrion://"]
 # segura: validamos o token manualmente via supabase.auth.getUser().
 verify_jwt = false
 
+[functions.challenge-photo-check]
+# Mesmo motivo do chat-ai: token validado na função via auth.getUser().
+verify_jwt = false
+
 [functions.onboarding-plan]
 verify_jwt = false
 
