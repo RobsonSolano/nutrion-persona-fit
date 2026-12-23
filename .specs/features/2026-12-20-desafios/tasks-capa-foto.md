@@ -76,7 +76,7 @@
 ---
 
 ### T19 — Banco: bucket `challenge-media`, capa por foto e RPCs da limpeza
-**Onda:** 1 · **Visual:** não · **Depende de:** — · **Status:** pendente
+**Onda:** 1 · **Visual:** não · **Depende de:** — · **Status:** finalizado
 **O quê:** Migration nova que cria o bucket privado de mídia dos desafios com as policies (organizador grava a capa, membros leem), a coluna `media_purged_at`, a RPC `set_challenge_cover`, devolve `cover_path` em `challenge_detail` e `my_challenges`, cria as duas RPCs da limpeza (só `service_role`) e agenda o job diário no pg_cron. Com teste SQL.
 **Arquivos:** `supabase/migrations/20261222120000_desafios_capa_foto.sql`, `supabase/tests/desafios_capa_foto.test.sql`
 **Da spec:**
@@ -107,7 +107,7 @@
 ---
 
 ### T20 — Edge function do pré-filtro de nudez (`challenge-photo-check`)
-**Onda:** 1 · **Visual:** não · **Depende de:** — · **Status:** pendente
+**Onda:** 1 · **Visual:** não · **Depende de:** — · **Status:** finalizado
 **O quê:** Edge function nova que recebe a capa já reduzida, faz **1** chamada ao modelo de visão do Groq (o mesmo do sanity check) perguntando se há nudez ou conteúdo sexual e devolve o veredito. Qualquer falha da IA vira `indefinido` (o app publica). Regra pura testada com vitest e mocks.
 **Arquivos:** `supabase/functions/challenge-photo-check/index.ts`, `supabase/functions/challenge-photo-check/deno.json`, `supabase/functions/_shared/filtroNudez.ts`, `supabase/functions/_shared/filtroNudez.test.ts`, `supabase/config.toml`
 **Da spec:**
@@ -136,7 +136,7 @@
 ---
 
 ### T21 — App: regras da imagem da capa e exibição da capa por foto
-**Onda:** 1 · **Visual:** não · **Depende de:** — · **Status:** pendente
+**Onda:** 1 · **Visual:** não · **Depende de:** — · **Status:** finalizado
 **O quê:** Regras puras da capa (parâmetros de recorte 16:9 e compressão WebP, segunda tentativa, caminho no storage, decisão do filtro) com TDD, e a exibição da capa por foto: a `CapaDesafio` passa a aceitar uma foto, e a lista "Meus desafios" e a tela do desafio mostram a foto por URL assinada quando o desafio tem `cover_path`, caindo na capa pronta enquanto carrega ou se falhar.
 **Arquivos:** `src/lib/desafioMidia.ts`, `src/lib/desafioMidia.test.ts`, `src/lib/desafiosErro.ts`, `src/lib/desafiosErro.test.ts`, `src/services/desafioMidia.ts`, `src/hooks/useCapaUrl.ts`, `src/components/desafios/CapaDesafio.tsx`, `src/components/desafios/CapaDesafioRemota.tsx`, `src/components/desafios/CardDesafio.tsx`, `app/desafio/[id]/index.tsx`, `src/types/desafios.ts`, `src/lib/queryKeys.ts`
 **Da spec:**
