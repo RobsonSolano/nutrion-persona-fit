@@ -64,17 +64,11 @@ async function listarArquivos(storage: StorageMidia, prefixo: string): Promise<s
   }
 }
 
-/** Apaga tudo de `{challengeId}/`, com subpastas. Não lança: a falha volta em `erro`. */
-export async function apagarPrefixoDesafio(
-  storage: StorageMidia,
-  challengeId: string,
-): Promise<ResultadoApagar> {
-  // Um prefixo vazio ou estranho varreria outras pastas do bucket.
-  if (!ehUuid(challengeId)) return { apagados: 0, erro: 'desafio_id_invalido' };
-
+/** Lista e remove em lotes tudo de `{prefixo}/`. Quem chama já validou o prefixo. */
+async function apagarPasta(storage: StorageMidia, prefixo: string): Promise<ResultadoApagar> {
   let apagados = 0;
   try {
-    for (const lote of emLotes(await listarArquivos(storage, challengeId), LOTE_REMOCAO)) {
+    for (const lote of emLotes(await listarArquivos(storage, prefixo), LOTE_REMOCAO)) {
       const { error } = await storage.remove(lote);
       if (error) return { apagados, erro: error.message };
       apagados += lote.length;
@@ -83,6 +77,26 @@ export async function apagarPrefixoDesafio(
   } catch (err) {
     return { apagados, erro: mensagem(err) };
   }
+}
+
+/** Apaga tudo de `{challengeId}/`, com subpastas. Não lança: a falha volta em `erro`. */
+export async function apagarPrefixoDesafio(
+  storage: StorageMidia,
+  challengeId: string,
+): Promise<ResultadoApagar> {
+  // Um prefixo vazio ou estranho varreria outras pastas do bucket.
+  if (!ehUuid(challengeId)) return { apagados: 0, erro: 'desafio_id_invalido' };
+  return apagarPasta(storage, challengeId);
+}
+
+/** Apaga só as fotos de uma pessoa em `{challengeId}/{userId}/`. Não lança. */
+export async function apagarPastaParticipante(
+  storage: StorageMidia,
+  challengeId: string,
+  userId: string,
+): Promise<ResultadoApagar> {
+  if (!ehUuid(challengeId) || !ehUuid(userId)) return { apagados: 0, erro: 'caminho_invalido' };
+  return apagarPasta(storage, `${challengeId}/${userId}`);
 }
 
 export type DepsLimpeza = {

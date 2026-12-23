@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  apagarPastaParticipante,
   apagarPrefixoDesafio,
   emLotes,
   limparEncerrados,
@@ -10,6 +11,7 @@ import {
 const CID = 'de5af19e-0000-0000-000c-000000000001';
 const OUTRO = 'de5af19e-0000-0000-000c-000000000002';
 const UID = 'de5af19e-0000-0000-0000-000000000001';
+const OUTRO_UID = 'de5af19e-0000-0000-0000-000000000002';
 
 /** Storage falso: guarda os caminhos e lista um nível por vez, como a API (pasta = id nulo). */
 function storageFalso(caminhos: string[], falhas: { list?: string; remove?: string } = {}) {
@@ -108,6 +110,64 @@ describe('apagarPrefixoDesafio', () => {
       expect(r).toEqual({ apagados: 0, erro: 'desafio_id_invalido' });
     }
     expect(f.objetos.size).toBe(1);
+  });
+});
+
+describe('apagarPastaParticipante', () => {
+  it('apaga só a pasta da pessoa: capa, outros participantes e outros desafios ficam', async () => {
+    const ficam = [`${CID}/cover.webp`, `${CID}/${OUTRO_UID}/1.webp`, `${OUTRO}/${UID}/1.webp`];
+    const f = storageFalso([`${CID}/${UID}/1.webp`, `${CID}/${UID}/2.webp`, ...ficam]);
+    await expect(apagarPastaParticipante(f.storage, CID, UID)).resolves.toEqual({ apagados: 2 });
+    expect([...f.objetos].sort()).toEqual([...ficam].sort());
+  });
+
+  it('pagina a listagem e remove em lotes de 100', async () => {
+    const f = storageFalso(Array.from({ length: 1050 }, (_, i) => `${CID}/${UID}/${i}.webp`));
+    await expect(apagarPastaParticipante(f.storage, CID, UID)).resolves.toEqual({ apagados: 1050 });
+    expect(f.objetos.size).toBe(0);
+    expect(Math.max(...f.lotes)).toBe(100);
+    expect(f.lotes).toHaveLength(11);
+  });
+
+  it('pasta vazia não chama o remove', async () => {
+    const f = storageFalso([`${CID}/cover.webp`]);
+    await expect(apagarPastaParticipante(f.storage, CID, UID)).resolves.toEqual({ apagados: 0 });
+    expect(f.lotes).toEqual([]);
+  });
+
+  it('id que não é uuid é recusado sem chamar o storage', async () => {
+    const storage = { list: vi.fn(), remove: vi.fn() };
+    for (const [cid, uid] of [
+      ['', UID],
+      [CID, ''],
+      ['..', UID],
+      [CID, `${UID}/x`],
+    ]) {
+      await expect(apagarPastaParticipante(storage, cid, uid)).resolves.toEqual({
+        apagados: 0,
+        erro: 'caminho_invalido',
+      });
+    }
+    expect(storage.list).not.toHaveBeenCalled();
+    expect(storage.remove).not.toHaveBeenCalled();
+  });
+
+  it('falha no list, no remove ou exceção viram erro, sem lançar', async () => {
+    const caminho = [`${CID}/${UID}/1.webp`];
+    await expect(
+      apagarPastaParticipante(storageFalso(caminho, { list: 'caiu' }).storage, CID, UID),
+    ).resolves.toEqual({ apagados: 0, erro: 'caiu' });
+    await expect(
+      apagarPastaParticipante(storageFalso(caminho, { remove: 'negado' }).storage, CID, UID),
+    ).resolves.toEqual({ apagados: 0, erro: 'negado' });
+    const semRede: StorageMidia = {
+      list: () => Promise.reject(new Error('sem rede')),
+      remove: async () => ({ error: null }),
+    };
+    await expect(apagarPastaParticipante(semRede, CID, UID)).resolves.toEqual({
+      apagados: 0,
+      erro: 'sem rede',
+    });
   });
 });
 

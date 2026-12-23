@@ -12,15 +12,20 @@
 //      (fire-and-forget) ANTES do delete — depois não tem como saber
 //      quem era nem ter o token (cascade apaga).
 //   4. INSERT em account_deletion_log (auditoria sem PII, só hashes).
-//   5. Apaga do storage as fotos dos desafios que a pessoa organiza
-//      (melhor esforço), antes que o cascade leve os ids.
+//   5. Apaga do storage as fotos dos desafios que a pessoa organiza e
+//      as fotos dela nos desafios de outros (melhor esforço), antes que
+//      o cascade leve os ids.
 //   6. auth.admin.deleteUser(caller.id) → cascade total.
 //   7. Retorna { ok: true }.
 
 import { serve } from 'std/http/server.ts';
 import { createClient } from '@supabase/supabase-js';
 import { sendPushAi } from '../_shared/pushAi.ts';
-import { BUCKET_MIDIA, apagarPrefixoDesafio } from '../_shared/challengeMedia.ts';
+import {
+  BUCKET_MIDIA,
+  apagarPastaParticipante,
+  apagarPrefixoDesafio,
+} from '../_shared/challengeMedia.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SUPABASE_ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY')!;
@@ -165,7 +170,9 @@ serve(async (req: Request) => {
       // NÃO aborta — audit é nice-to-have, não pode bloquear LGPD.
     }
 
-    // 5. Fotos dos desafios dela (DS-18). Falha só vai para o log: não impede a exclusão.
+    // 5. Fotos dos desafios dela e as dela nos desafios de outros (DS-18, DS-29).
+    //    Falha só vai para o log: não impede a exclusão.
+    const storage = supaService.storage.from(BUCKET_MIDIA);
     try {
       const { data: desafios, error: desafiosErr } = await supaService
         .from('challenges')
@@ -174,13 +181,30 @@ serve(async (req: Request) => {
         // Desafio já limpo pelo job não tem mais foto nem aceita nova.
         .is('media_purged_at', null);
       if (desafiosErr) throw desafiosErr;
-      const storage = supaService.storage.from(BUCKET_MIDIA);
       for (const desafio of desafios ?? []) {
         const { erro } = await apagarPrefixoDesafio(storage, desafio.id as string);
         if (erro) console.error('[delete-my-account] fotos do desafio:', desafio.id, erro);
       }
     } catch (err) {
       console.error('[delete-my-account] limpeza das fotos falhou:', err);
+    }
+
+    // Bloco separado: falha nos desafios que organiza não pula as fotos nos de outros.
+    try {
+      // Qualquer status: quem saiu ou foi removido ainda tem foto no bucket.
+      const { data: participacoes, error: participacoesErr } = await supaService
+        .from('challenge_members')
+        .select('challenge_id, challenges!inner(owner_id, media_purged_at)')
+        .eq('user_id', caller.id)
+        .neq('challenges.owner_id', caller.id)
+        .is('challenges.media_purged_at', null);
+      if (participacoesErr) throw participacoesErr;
+      for (const { challenge_id } of participacoes ?? []) {
+        const { erro } = await apagarPastaParticipante(storage, challenge_id as string, caller.id);
+        if (erro) console.error('[delete-my-account] fotos no desafio:', challenge_id, erro);
+      }
+    } catch (err) {
+      console.error('[delete-my-account] limpeza das fotos em desafios de outros falhou:', err);
     }
 
     // 6. Hard delete via auth admin → cascade limpa tudo
