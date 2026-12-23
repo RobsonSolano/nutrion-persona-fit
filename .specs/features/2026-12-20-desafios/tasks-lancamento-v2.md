@@ -225,7 +225,7 @@ O servidor monta o `photo_path` (`'{challenge_id}/{auth.uid()}/{entry_id}.webp'`
 ---
 
 ### T27 — Banco: compatibilidade do app antigo, `challenge_feed_v2`, ranking e favoritos
-**Onda:** 2 · **Visual:** não · **Depende de:** T24 · **Status:** pendente
+**Onda:** 2 · **Visual:** não · **Depende de:** T24 · **Status:** finalizado
 **O quê:** Segunda migration da fase, que põe os leitores e o contrato antigo em cima do modelo novo: `add_challenge_entry` (app 1.6.0 sem o OTA) passa a gravar 1 atividade sem foto no modelo novo, `challenge_feed` continua devolvendo as mesmas colunas, nasce o `challenge_feed_v2` (foto, título, total e atividades), o ranking desempata pelo início do lançamento e os favoritos contam atividades. Com teste SQL e os testes antigos dos Desafios verdes.
 **Arquivos:** `supabase/migrations/20261222150000_desafios_lancamento_v2_compat.sql`, `supabase/tests/desafios_lancamento_v2_compat.test.sql`, `supabase/tests/desafios_lancamentos.test.sql`, `supabase/tests/desafios_fase1.test.sql`, `supabase/tests/desafios_capa_foto.test.sql`
 **Da spec:**
@@ -257,7 +257,7 @@ O servidor monta o `photo_path` (`'{challenge_id}/{auth.uid()}/{entry_id}.webp'`
 ---
 
 ### T28 — App: Atividades do desafio mostram o lançamento (foto, título, atividades) e apagar com a foto
-**Onda:** 2 · **Visual:** não · **Depende de:** T25, T26 · **Status:** pendente
+**Onda:** 2 · **Visual:** não · **Depende de:** T25, T26 · **Status:** finalizado
 **O quê:** A aba Atividades passa a ler o `challenge_feed_v2`: cada item mostra a foto (URL assinada, em lote por página), o título, o autor, a hora de início, o tempo total, os pontos e a lista das atividades (nome, duração, km e kcal quando houver, selo LIVRE no Outro). Tocar na foto abre em tela cheia. Lançamento antigo sem foto aparece só com os textos. "Apagar" (autor, até 24 h) apaga o lançamento e depois o arquivo da foto.
 **Arquivos:** `src/services/desafioDetalhe.ts`, `src/services/desafioMidia.ts`, `src/services/desafioLancamento.ts`, `src/hooks/useDesafioDetalhe.ts`, `src/hooks/useLancarDesafio.ts`, `src/components/desafios/detalhe/AbaAtividades.tsx`, `src/components/desafios/detalhe/ItemAtividade.tsx`, `src/components/desafios/detalhe/FotoTelaCheia.tsx`, `src/lib/desafioFeed.ts`, `src/lib/desafioFeed.test.ts`
 **Da spec:**
@@ -289,7 +289,7 @@ O servidor monta o `photo_path` (`'{challenge_id}/{auth.uid()}/{entry_id}.webp'`
 ---
 
 ### T30 — App: editor de atividade do lançamento
-**Onda:** 2 · **Visual:** não · **Depende de:** T25 · **Status:** pendente
+**Onda:** 2 · **Visual:** não · **Depende de:** T25 · **Status:** finalizado
 **O quê:** O componente que adiciona ou edita uma atividade do lançamento: abre o seletor atual (busca, Favoritos, categorias, Outro quando o desafio aceita) e depois os campos hora de início, duração em horas e minutos (1 min a 5 h), calorias (opcional; não aparece no Outro) e km (opcional, só em atividade de distância), com validação na hora e botões "Salvar atividade" e "Remover". Mais a linha da atividade para a lista do formulário (editar e remover).
 **Arquivos:** `src/components/desafios/lancar/EditorAtividade.tsx`, `src/components/desafios/lancar/LinhaAtividadeLancamento.tsx`
 **Da spec:**
