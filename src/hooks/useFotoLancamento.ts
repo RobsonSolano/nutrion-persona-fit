@@ -19,13 +19,18 @@ export function useFotoLancamento() {
   const rodada = useRef(0);
   const ocupado = useRef(false);
 
-  const limpar = useCallback(() => {
+  /** Abandona a escolha em andamento e mantém a foto atual. */
+  const cancelar = useCallback(() => {
     rodada.current += 1;
     ocupado.current = false;
-    setFoto(null);
     setPreparando(false);
     setVerificando(false);
   }, []);
+
+  const limpar = useCallback(() => {
+    cancelar();
+    setFoto(null);
+  }, [cancelar]);
 
   /** `true` só quando uma foto nova foi aceita. */
   async function escolher(origem: OrigemFoto): Promise<boolean> {
@@ -85,5 +90,5 @@ export function useFotoLancamento() {
     }
   }
 
-  return { foto, preparando, verificando, escolher, limpar };
+  return { foto, preparando, verificando, escolher, cancelar, limpar };
 }

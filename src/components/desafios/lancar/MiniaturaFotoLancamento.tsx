@@ -2,7 +2,8 @@ import { Image, Pressable, Text, View } from 'react-native';
 
 type Props = {
   uri: string;
-  onTrocar: () => void;
+  /** Ausente = a foto não pode mais ser trocada. */
+  onTrocar?: () => void;
   desabilitado?: boolean;
 };
 
@@ -18,17 +19,19 @@ export default function MiniaturaFotoLancamento({ uri, onTrocar, desabilitado }:
           style={{ width: 72, height: 72 }}
         />
       </View>
-      <Pressable
-        testID="lancar-foto-trocar"
-        accessibilityRole="button"
-        accessibilityState={{ disabled: desabilitado }}
-        hitSlop={8}
-        disabled={desabilitado}
-        onPress={onTrocar}
-        className={desabilitado ? 'opacity-50' : 'active:opacity-60'}
-      >
-        <Text className="text-accent text-sm font-semibold">Trocar foto</Text>
-      </Pressable>
+      {onTrocar && (
+        <Pressable
+          testID="lancar-foto-trocar"
+          accessibilityRole="button"
+          accessibilityState={{ disabled: desabilitado }}
+          hitSlop={8}
+          disabled={desabilitado}
+          onPress={onTrocar}
+          className={desabilitado ? 'opacity-50' : 'active:opacity-60'}
+        >
+          <Text className="text-accent text-sm font-semibold">Trocar foto</Text>
+        </Pressable>
+      )}
     </View>
   );
 }
