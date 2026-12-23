@@ -312,7 +312,7 @@ O servidor monta o `photo_path` (`'{challenge_id}/{auth.uid()}/{entry_id}.webp'`
 ---
 
 ### T29 — Exclusão de conta apaga as fotos da pessoa nos desafios de outros
-**Onda:** 3 · **Visual:** não · **Depende de:** T24 · **Status:** pendente
+**Onda:** 3 · **Visual:** não · **Depende de:** T24 · **Status:** finalizado
 **O quê:** Com foto no lançamento, a pessoa passa a ter arquivos em `{challenge_id}/{user_id}/` de desafios que ela não organiza. A exclusão de conta passa a apagar essas pastas (pela API do Storage, melhor esforço), além dos prefixos inteiros dos desafios que ela organiza (o que já faz).
 **Arquivos:** `supabase/functions/_shared/challengeMedia.ts`, `supabase/functions/_shared/challengeMedia.test.ts`, `supabase/functions/delete-my-account/index.ts`
 **Da spec:**
@@ -335,7 +335,7 @@ O servidor monta o `photo_path` (`'{challenge_id}/{auth.uid()}/{entry_id}.webp'`
 ---
 
 ### T31 — App: tela Lançar nova (foto primeiro, formulário, várias atividades, "Lançar em")
-**Onda:** 3 · **Visual:** não · **Depende de:** T24, T25, T26, T28, T30 · **Status:** pendente
+**Onda:** 3 · **Visual:** não · **Depende de:** T24, T25, T26, T28, T30 · **Status:** finalizado
 **O quê:** A tela `app/desafio/[id]/lancar.tsx` refeita: abre no passo da foto (Câmera/Galeria; cancelar volta ao desafio); com a foto aprovada, mostra o formulário com a miniatura e "Trocar foto", Título, Dia, Hora de início, Tempo total (horas e minutos) com "Recalcular", a lista de atividades ("Adicionar atividade", editar, remover, até 5), a prévia de pontos no rodapé e, para quem está em 2+ desafios, o "Lançar em". "Lançar" sobe a foto uma vez, copia para os outros desafios marcados, chama `add_challenge_checkin` em cada um e mostra o resumo.
 **Arquivos:** `app/desafio/[id]/lancar.tsx`, `src/services/desafioLancamento.ts`, `src/hooks/useLancarDesafio.ts`
 **Da spec:**
