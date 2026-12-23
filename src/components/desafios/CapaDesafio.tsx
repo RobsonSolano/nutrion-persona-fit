@@ -1,5 +1,6 @@
-import { memo, ReactElement, ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { memo, ReactElement, ReactNode, useState } from 'react';
+import { Image, StyleSheet, Text, View } from 'react-native';
+import { LinearGradient as Degrade } from 'expo-linear-gradient';
 import Svg, {
   Defs,
   LinearGradient,
@@ -18,6 +19,8 @@ type Props = {
   altura: number;
   raio?: number;
   mostrarIcone?: boolean;
+  /** Foto da capa; sem ela (ou se falhar ao carregar) fica a capa pronta. */
+  fotoUri?: string | null;
 };
 
 const BASE = colors.surfaceMuted;
@@ -113,7 +116,10 @@ const FUNDOS: Record<CapaPreset, () => ReactElement> = {
   pista: FundoPista,
 };
 
-function CapaDesafio({ preset, nome, altura, raio = 16, mostrarIcone = true }: Props) {
+function CapaDesafio({ preset, nome, altura, raio = 16, mostrarIcone = true, fotoUri }: Props) {
+  // Guarda qual URI falhou: uma URI nova (capa trocada) tenta de novo.
+  const [uriComFalha, setUriComFalha] = useState<string | null>(null);
+  const foto = fotoUri && fotoUri !== uriComFalha ? fotoUri : null;
   const p = capaValida(preset);
   const Fundo = FUNDOS[p];
   return (
@@ -132,7 +138,23 @@ function CapaDesafio({ preset, nome, altura, raio = 16, mostrarIcone = true }: P
       <View style={StyleSheet.absoluteFill}>
         <Fundo />
       </View>
-      {mostrarIcone && (
+      {foto && (
+        <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+          <Image
+            testID="desafio-capa-foto"
+            source={{ uri: foto }}
+            resizeMode="cover"
+            style={StyleSheet.absoluteFill}
+            onError={() => setUriComFalha(foto)}
+          />
+          <Degrade
+            colors={['transparent', 'rgba(0,0,0,0.75)']}
+            locations={[0.35, 1]}
+            style={StyleSheet.absoluteFill}
+          />
+        </View>
+      )}
+      {mostrarIcone && !foto && (
         <View
           pointerEvents="none"
           style={{

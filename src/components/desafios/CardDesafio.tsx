@@ -6,7 +6,7 @@ import { subtituloCard } from '@/lib/meusDesafios';
 import { colors } from '@/lib/theme';
 import type { DesafioResumo } from '@/types/desafios';
 import Avatar from '@/components/ui/Avatar';
-import CapaDesafio from './CapaDesafio';
+import CapaDesafioRemota from './CapaDesafioRemota';
 
 type Props = {
   resumo: DesafioResumo;
@@ -74,7 +74,12 @@ function CardDesafio({ resumo, onPress }: Props) {
       accessibilityRole="button"
       className="overflow-hidden rounded-3xl border border-border bg-surface active:opacity-80"
     >
-      <CapaDesafio preset={resumo.cover_preset} altura={64} raio={0} />
+      <CapaDesafioRemota
+        coverPath={resumo.cover_path}
+        preset={resumo.cover_preset}
+        altura={64}
+        raio={0}
+      />
       <View className="flex-row items-center gap-2 px-4 py-3">
         <View className="flex-1">
           <View className="flex-row items-center gap-2">

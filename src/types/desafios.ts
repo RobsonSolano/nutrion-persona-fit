@@ -19,6 +19,8 @@ export type DesafioResumo = {
   challenge_id: string;
   name: string;
   cover_preset: CapaPreset;
+  /** Caminho da capa por foto no storage; ausente ou null = capa pronta. */
+  cover_path?: string | null;
   starts_on: DataISO;
   ends_on: DataISO;
   estado: EstadoDesafio;
@@ -62,6 +64,8 @@ export type DesafioDetalhe = {
   name: string;
   description: string | null;
   cover_preset: CapaPreset;
+  /** Caminho da capa por foto no storage; ausente ou null = capa pronta. */
+  cover_path?: string | null;
   owner_id: string;
   owner_name: string;
   starts_on: DataISO;
