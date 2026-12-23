@@ -19,9 +19,9 @@ values ('de5af22e-0000-0000-0000-000000000001', 'comum', null, 9922, 'Fila onda2
 insert into public.challenges (id, owner_id, name, invite_code, starts_on, ends_on, scoring_preset)
 values
   ('de5af22e-0000-0000-000c-000000000001', 'de5af22e-0000-0000-0000-000000000001',
-   'Fila 1 onda2', 'TQZFILA2', date '1990-01-01', date '1990-01-31', 'presenca'),
+   'Fila 1 onda2', 'TQZFKLA2', date '1990-01-01', date '1990-01-31', 'presenca'),
   ('de5af22e-0000-0000-000c-000000000002', 'de5af22e-0000-0000-0000-000000000001',
-   'Fila 2 onda2', 'TQZFILA3', date '1991-01-01', date '1991-01-31', 'presenca');
+   'Fila 2 onda2', 'TQZFKLA3', date '1991-01-01', date '1991-01-31', 'presenca');
 
 do $$
 declare
