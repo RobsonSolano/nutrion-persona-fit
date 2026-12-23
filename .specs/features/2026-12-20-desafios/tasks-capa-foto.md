@@ -181,6 +181,8 @@
 - Testes esperados: "Limpeza (DS-29): teste da edge function com desafio de `ends_on` no passado e fotos de teste — prefixo vazio, colunas zeradas, `media_purged_at` gravado; segunda execução não faz nada; desafio em andamento não é tocado."
 - Contrato deste arquivo: linhas `cron-challenge-media-cleanup` e `challenge-delete`, RPCs `challenge_media_pendentes` e `challenge_media_marcar_limpo`, código `desafio_midia_falhou`.
 **Ler antes:**
+
+**Ajuste da onda 1 (achado da T19) — faz parte desta tarefa:** `challenge_media_pendentes` devolve os mais antigos primeiro; um desafio que falha sempre fica no topo do lote e, passando de 20, trava a fila. O job deve registrar a falha e seguir (ex.: contador/`media_purge_attempted_at` e ordenar por última tentativa, ou pular os que falharam nas últimas 24 h) — se precisar de SQL, numa migration NOVA 20261222130000+ (a 20261222120000 ainda não foi aplicada, mas é da T19: não edite). Teste da regra em função pura.
 - `supabase/migrations/20261222120000_desafios_capa_foto.sql` (T19): assinatura e retorno de `challenge_media_pendentes` e `challenge_media_marcar_limpo`, nome do job do pg_cron e URL chamada.
 - `supabase/functions/cron-ai-quota-alert/index.ts` (cron com `X-Cron-Secret`, CORS, `createClient` com service role e `persistSession: false`, helper `json`) e `alertRule.ts`/`alertRule.test.ts` (lógica pura sem import Deno testada no vitest).
 - `supabase/functions/delete-my-account/index.ts` (validação do JWT com `supaAuth`, `supaService`, ordem dos passos antes do `auth.admin.deleteUser`).
