@@ -470,6 +470,8 @@ begin
   insert into public.challenge_entries (id, challenge_id, user_id, activity_key, occurred_at, local_day, duration_min, created_at) values
     (v_e_novo,  v_ch, v_d, 'musculacao', now(), public._t_hoje(), 30, now()),
     (v_e_velho, v_ch, v_d, 'musculacao', now() - interval '2 days', public._t_hoje() - 2, 30, now() - interval '2 days');
+  -- T27: como na produção, o que está no formato antigo é migrado antes das leituras.
+  perform public._desafio_migrar_lancamentos_v2();
 
   -- M não é membro: nada vem.
   assert public._t_rls_count(v_m, format('select count(*) from public.challenges where id = %L', v_ch)) = 0, 'não membro não lê o desafio';
@@ -1052,6 +1054,8 @@ begin
   insert into public.challenge_entries (challenge_id, user_id, activity_key, occurred_at, local_day, duration_min, points_raw) values
     (v_x, v_w, 'corrida', now(), public._t_hoje(), 30, 30),
     (v_x, v_d, 'corrida', now(), public._t_hoje(), 30, 10);
+  -- T27: como na produção, o que está no formato antigo é migrado antes de ler o ranking.
+  perform public._desafio_migrar_lancamentos_v2();
 
   -- (1) V é free e tem 1 pedido pendente (X): repetir o pedido → desafio_ja_participa, não o paywall.
   v_msg := public._t_err(v_v, $q$select public.request_join_challenge('TESTEHAK')$q$);
