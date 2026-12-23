@@ -1765,3 +1765,27 @@ SQL validado num Supabase local (`npx supabase@latest`): migrations aplicam e os
 - Fora do escopo: `20261220120000_cardio_liberacao.sql` quebra `db reset` local (insere 3 ids que só existem em produção);
   trocar por `select … join auth.users` como a dos Desafios.
 - Free que pede de novo o mesmo desafio recebe paywall (gate do plano vem antes), a prévia já mostra "Pedido já enviado".
+
+## Desafios — capa por foto e lançamento com foto e várias atividades (2026-12-22)
+
+Pedidos do dono ao usar a Fase 1 no celular. Specs: `tasks-capa-foto.md` (T19–T23) e `tasks-lancamento-v2.md` (T24–T31),
+spec "Fase 1.5" (DS-60..68). Maestro: 5 ondas (~5 M tokens). Teste completo no emulador com Supabase local: fluxos a–h e os 6
+testes SQL dos Desafios ALL PASS; a migração preservou lançamentos antigos (1 atividade, mesmos pontos).
+
+### Em produção (22/12)
+- Migrations 20261222120000 (capa/bucket challenge-media/limpeza), 130000 (fila da limpeza), 140000 (lançamento v2 +
+  migração: 1 lançamento/10 pts → 1 atividade/10 pts, conferido), 150000 (compatibilidade do app antigo, feed_v2, storage).
+- Edge: challenge-photo-check (filtro de nudez; IA falha → publica), challenge-delete, cron-challenge-media-cleanup,
+  delete-my-account (agora apaga as fotos da pessoa). Job `nutrion-challenge-media-cleanup` às 03:15 UTC.
+- OTA preview c1d3c8c3 conferido no emulador; **OTA de produção 602f42b2** ("Melhorias de performance e aprimoramento da
+  nossa IA"), develop 8f776a3.
+
+### Pendências
+- Filtro de fotos sem chamada real ainda: conferir no log da challenge-photo-check se o modelo aceita WebP (se não,
+  FORMATO_FILTRO = 'jpeg').
+- Arrastar o modal (iOS) / voltar (Android) no lançamento descarta sem perguntar (o X pergunta); voltar durante
+  "Verificando foto…" da capa descarta a troca sem aviso; atividade que termina no futuro é aceita.
+- Duplicações a limpar: preparo de foto capa × lançamento, hooks useFotoCapa/useFotoLancamento, apagarArquivoMidia.
+- DS-30 (treino/cárdio lança sozinho) x foto obrigatória: decidir na Fase 3 (proposta: só pré-preencher).
+- Antes de liberar a todos: resto da Fase 2 (denúncia, ocultação, moderação, bloqueio, fila no painel) + classificação
+  etária Apple, conteúdo e Data safety da Play, política de privacidade.
