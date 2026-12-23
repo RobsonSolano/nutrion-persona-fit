@@ -321,6 +321,8 @@ O servidor monta o `photo_path` (`'{challenge_id}/{auth.uid()}/{entry_id}.webp'`
 - Storage (Fase 1.5): "foto do lançamento em `{challenge_id}/{user_id}/{entry_id}.webp`".
 - `tasks-capa-foto.md`, T22, Notas: "Fotos da pessoa em desafios de outros (`{cid}/{uid}/`) entram com a foto no lançamento, em outro plano: aqui só os desafios que ela organiza."
 **Ler antes:**
+
+**Ajuste da onda 2 (T28/T27) — faz parte desta tarefa:** o app apaga a foto do lançamento depois de `delete_challenge_entry`, mas o storage foi endurecido na T27 (migration 20261222150000). Conferir se a policy de delete ainda permite isso quando nenhum lançamento usa mais o caminho; se não permitir, garantir a remoção (policy ajustada numa migration NOVA depois de 20261222150000, ou remoção pelo servidor) com teste SQL. Não editar migrations existentes.
 - `supabase/functions/_shared/challengeMedia.ts` (`ehUuid`, `listarArquivos` recursiva com paginação, `apagarPrefixoDesafio` que não lança e devolve `{ apagados, erro? }`, `emLotes`) e `challengeMedia.test.ts` (storage falso, casos de prefixo com subpasta e falha no `remove`).
 - `supabase/functions/delete-my-account/index.ts` linhas ~165–185 (passo 5: fotos dos desafios que organiza, melhor esforço, antes do `deleteUser`).
 **Pronto quando:**
@@ -347,6 +349,8 @@ O servidor monta o `photo_path` (`'{challenge_id}/{auth.uid()}/{entry_id}.webp'`
 - POC: `assets/poc.html` seções 7a e 7b.
 - Contrato deste arquivo: payload de `add_challenge_checkin`, "Storage" e "App" (T25, T26, T30).
 **Ler antes:**
+
+**Ajustes da onda 2 — fazem parte desta tarefa:** (1) se a resposta do RPC se perder, reenviar a foto no mesmo caminho dá "duplicado" e o app não consegue apagá-la: tratar "duplicado" como já enviada e seguir para o RPC. (2) Editor (T30): passar `notaOutro={notaOutro(d)}`, `horaPadraoMin` entre 0 e 1439, e fechar a folha no `onSalvar`/`onRemover`; a checagem de horário no futuro fica no `validarCheckin`. (3) `src/components/desafios/lancar/SeletorAtividade.tsx` tem cópia própria do selo LIVRE: usar `src/components/desafios/SeloLivre.tsx`. (4) Remover o tipo `LancamentoFeed` sem uso em `src/types/desafios.ts`, se continuar sem uso.
 
 **Ajuste da onda 1 (T26) — faz parte desta tarefa:** o upload da foto é `upsert: false` sem policy de update; se `add_challenge_checkin` falhar depois do upload, a nova tentativa com o mesmo `entryId` falha. Antes de tentar de novo, apagar a foto com `apagarFotoLancamento` (ou gerar `entryId` novo). "Cancelar" chama `limpar()` e volta ao desafio.
 - `app/desafio/[id]/lancar.tsx` atual inteiro (estrutura da tela, `useGuardaDesafios`, carregamento do detalhe/catálogo/favoritos, erro ao carregar volta, seletor de dia com `diasPermitidos` e chevrons, aviso de desafio fora do período, bloco "Lançar em" com `useQueries` dos detalhes dos outros desafios, `jaLancados`, `resumirResultadoLancamento`, haptics, `enviando` ref).
