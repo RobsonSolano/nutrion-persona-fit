@@ -115,7 +115,7 @@ O servidor monta o `photo_path` (`'{challenge_id}/{auth.uid()}/{entry_id}.webp'`
 - **T25, `src/lib/challengeScoring.ts`:** `AtividadePontuavel = { activity_key: string; kind: TipoAtividade; distance_m: number | null; calories: number | null; rotulo?: string }`, `CheckinPontuavel = { total_minutes: number; atividades: AtividadePontuavel[] }`, `calcularPontosCheckin(regra, c)`, `explicarPontosCheckin(regra, c) → { parcelas, total, texto }`. `calcularPontos`/`explicarPontos` antigos continuam (o `calcularPontos` passa a delegar para o novo).
 - **T25, `src/lib/desafioCheckin.ts`:** `MAX_ATIVIDADES = 5`, `ATIVIDADE_MIN_MIN = 1`, `ATIVIDADE_MAX_MIN = 300`, `TOTAL_MIN_MIN = 1`, `TOTAL_MAX_MIN = 600`, `MSG_CHECKIN`; `AtividadeRascunho = { uid: string; atividade: AtividadeCatalogo; nomeOutro: string; inicioMin: number; duracaoMin: number; distanciaM: number | null; calorias: number | null }` (`inicioMin` = minutos desde 00:00 do dia do lançamento); `parseHorasMinutos(h, m)`, `separarHorasMinutos(min)`, `formatarDuracao(min)`, `horaDeMinutos(min)`, `minutosDaHora(texto)`; `CabecalhoLancamento = { inicioMin: number | null; totalMin: number | null; inicioManual: boolean; totalManual: boolean }`, `cabecalhoInicial()`, `calcularInicioETotal(atividades)`, `aplicarAtividades(cab, atividades)`, `editarInicio(cab, min)`, `editarTotal(cab, min)`, `recalcular(cab, atividades)`; `validarAtividadeCheckin(a, allowOther)`, `pendenciasCheckin(...)`, `validarCheckin(...)`, `montarPayloadCheckin(...)`, `paraPontuacao(totalMin, atividades)`.
 - **T25, `src/lib/desafioLancarEm.ts`:** `montarPreviaCheckinPorDesafio(desafios, checkin: CheckinPontuavel): PreviaDesafio[]` e `ItemLancarCheckin = { id: string; name: string; payload: PayloadCheckin }` (os antigos continuam).
-- **T26, `src/lib/desafioFotoLancamento.ts`:** `LANCAMENTO_LADO_MAIOR = 1080`, `LANCAMENTO_QUALIDADE = 0.7`, `acoesLancamento(largura, altura)`, `qualidadeLancamento(bytesDaPrimeira)`, `caminhoFotoLancamento(challengeId, userId, entryId)`, `planoFotos(userId, alvos)`.
+- **T26, `src/lib/desafioFotoLancamento.ts`:** `LANCAMENTO_LADO_MAIOR = 1080`, `LANCAMENTO_QUALIDADE = 0.7`, `acoesLancamento(largura, altura)`, `caminhoFotoLancamento(challengeId, userId, entryId)`, `planoFotos(userId, alvos)`.
 - **T26, `src/services/desafioFotoLancamento.ts`:** `prepararFotoLancamento(uri, largura, altura)`, `enviarFotoLancamento(path, uri)`, `copiarFotoLancamento(de, para)`, `apagarFotoLancamento(path)` (melhor esforço, nunca lança). **T26, `src/hooks/useFotoLancamento.ts`:** `useFotoLancamento() → { foto, preparando, verificando, escolher(origem), limpar }`. **T26, componentes:** `EscolhaFotoLancamento`, `MiniaturaFotoLancamento`.
 - **T28:** `listarFeedV2(id, cursor)`, `urlsAssinadas(paths)`, `apagarLancamento(entryId, photoPath?)`, `useApagarLancamento(challengeId)` com `mutate({ entryId, photoPath })`.
 - **T30:** `EditorAtividade` e `LinhaAtividadeLancamento` (props em cada tarefa).
@@ -123,7 +123,7 @@ O servidor monta o `photo_path` (`'{challenge_id}/{auth.uid()}/{entry_id}.webp'`
 ---
 
 ### T24 — Banco: lançamento com várias atividades, migração dos dados, foto no storage e `add_challenge_checkin`
-**Onda:** 1 · **Visual:** não · **Depende de:** — · **Status:** pendente
+**Onda:** 1 · **Visual:** não · **Depende de:** — · **Status:** finalizado
 **O quê:** Migration nova que transforma `challenge_entries` no lançamento (início, tempo total, foto), cria `challenge_entry_activities`, migra os lançamentos que já existem (cada um vira 1 atividade, mesmos pontos), cria as policies do storage para a foto do lançamento e a RPC nova `add_challenge_checkin` (foto obrigatória, 1 a 5 atividades, pontuação do DS-64, validações do DS-65, tudo na mesma transação). Com teste SQL.
 **Arquivos:** `supabase/migrations/20261222140000_desafios_lancamento_v2.sql`, `supabase/tests/desafios_lancamento_v2.test.sql`
 **Da spec:**
@@ -163,7 +163,7 @@ O servidor monta o `photo_path` (`'{challenge_id}/{auth.uid()}/{entry_id}.webp'`
 ---
 
 ### T25 — App: regras puras do lançamento novo (pontos com várias atividades, início/total, validações, tipos e erros)
-**Onda:** 1 · **Visual:** não · **Depende de:** — · **Status:** pendente
+**Onda:** 1 · **Visual:** não · **Depende de:** — · **Status:** finalizado
 **O quê:** Toda a lógica pura do lançamento novo, com TDD: pontuação com várias atividades (mesma conta do servidor), início e total calculados das atividades com edição manual e "Recalcular", horas/minutos, validações (1 a 5 atividades, durações, total, título), o que falta para habilitar "Lançar", o payload de `add_challenge_checkin` e a prévia por desafio do "Lançar em". Também os tipos novos e as mensagens dos códigos de erro novos.
 **Arquivos:** `src/lib/challengeScoring.ts`, `src/lib/challengeScoring.test.ts`, `src/lib/desafioCheckin.ts`, `src/lib/desafioCheckin.test.ts`, `src/lib/desafioLancarEm.ts`, `src/lib/desafioLancarEm.test.ts`, `src/lib/desafiosErro.ts`, `src/lib/desafiosErro.test.ts`, `src/types/desafios.ts`
 **Da spec:**
@@ -195,7 +195,7 @@ O servidor monta o `photo_path` (`'{challenge_id}/{auth.uid()}/{entry_id}.webp'`
 ---
 
 ### T26 — App: passo da foto do lançamento (câmera/galeria, WebP, filtro, envio ao storage)
-**Onda:** 1 · **Visual:** não · **Depende de:** — · **Status:** pendente
+**Onda:** 1 · **Visual:** não · **Depende de:** — · **Status:** finalizado
 **O quê:** O módulo da foto do lançamento, pronto para a tela usar: regras puras (lado maior 1080 px, qualidade 0,7, refaz com 0,55 acima de 300 KB, caminho no bucket, plano de envio e cópias para "Lançar em"), serviço que prepara a foto (WebP, sem EXIF), passa pelo filtro de nudez e envia/copia/apaga no storage, hook `useFotoLancamento` com câmera e galeria, e os componentes do passo da foto ("Câmera" / "Galeria", "Verificando foto…") e da miniatura com "Trocar foto".
 **Arquivos:** `src/lib/desafioFotoLancamento.ts`, `src/lib/desafioFotoLancamento.test.ts`, `src/services/desafioFotoLancamento.ts`, `src/hooks/useFotoLancamento.ts`, `src/components/desafios/lancar/EscolhaFotoLancamento.tsx`, `src/components/desafios/lancar/MiniaturaFotoLancamento.tsx`
 **Da spec:**
