@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import { apagarFotoLancamento } from './desafioFotoLancamento';
 import type { PayloadLancamento, ResultadoLancamento } from '@/types/desafios';
 
 /**
@@ -21,10 +22,14 @@ export async function lancarAtividade(payload: PayloadLancamento): Promise<Resul
   };
 }
 
-/** `delete_challenge_entry`: só o autor, até 24 h (`lancamento_prazo_apagar` depois disso). */
-export async function apagarLancamento(entryId: string): Promise<void> {
+/**
+ * `delete_challenge_entry`: só o autor, até 24 h (`lancamento_prazo_apagar` depois disso).
+ * A foto só é apagada depois que o lançamento saiu.
+ */
+export async function apagarLancamento(entryId: string, photoPath: string | null): Promise<void> {
   const { error } = await supabase.rpc('delete_challenge_entry', { p_entry_id: entryId });
   if (error) throw error;
+  if (photoPath) await apagarFotoLancamento(photoPath);
 }
 
 /** `challenge_activity_favorites`: as 3 atividades que eu mais lancei (chaves), em qualquer desafio. */

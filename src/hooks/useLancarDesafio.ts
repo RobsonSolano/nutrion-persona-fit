@@ -72,7 +72,8 @@ export function useLancarEmVarios() {
 export function useApagarLancamento(challengeId: string) {
   const invalidar = useInvalidarLancamentos(challengeId);
   return useMutation({
-    mutationFn: (entryId: string) => apagarLancamento(entryId),
+    mutationFn: ({ entryId, photoPath }: { entryId: string; photoPath: string | null }) =>
+      apagarLancamento(entryId, photoPath),
     onSuccess: invalidar,
   });
 }
