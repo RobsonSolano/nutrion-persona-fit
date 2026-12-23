@@ -168,7 +168,7 @@
 ---
 
 ### T22 — Limpeza das fotos: job diário, excluir desafio e exclusão de conta
-**Onda:** 2 · **Visual:** não · **Depende de:** T19 · **Status:** pendente
+**Onda:** 2 · **Visual:** não · **Depende de:** T19 · **Status:** finalizado
 **O quê:** Rotina única "apagar o prefixo do desafio" pela API do Storage (com subpastas, em lotes), usada por: (1) edge function `cron-challenge-media-cleanup`, chamada pelo pg_cron todo dia às 03:15 UTC, que limpa os desafios encerrados e marca `media_purged_at`; (2) edge function nova `challenge-delete`, que o app passa a chamar em "Excluir desafio" para apagar as fotos na hora e só depois excluir o desafio; (3) `delete-my-account`, que apaga os prefixos dos desafios que a pessoa organiza antes de excluir a conta.
 **Arquivos:** `supabase/functions/_shared/challengeMedia.ts`, `supabase/functions/_shared/challengeMedia.test.ts`, `supabase/functions/cron-challenge-media-cleanup/index.ts`, `supabase/functions/cron-challenge-media-cleanup/deno.json`, `supabase/functions/challenge-delete/index.ts`, `supabase/functions/challenge-delete/deno.json`, `supabase/functions/delete-my-account/index.ts`, `supabase/config.toml`, `src/services/desafioAjustes.ts`
 **Da spec:**
@@ -204,7 +204,7 @@
 ---
 
 ### T23 — Capa por foto na criação e nos Ajustes
-**Onda:** 2 · **Visual:** não · **Depende de:** T19, T20, T21 · **Status:** pendente
+**Onda:** 2 · **Visual:** não · **Depende de:** T19, T20, T21 · **Status:** finalizado
 **O quê:** No passo 1 de "Novo desafio" e na seção "Desafio" dos Ajustes (organizador), além das 3 capas prontas, o chip **"Foto"** abre a galeria; a foto é recortada em 16:9, reduzida para 1280 × 720 em WebP (0,75; refaz com 0,55 acima de 300 KB), passa pelo pré-filtro ("Verificando foto…") e, se não for reprovada, vira a capa: na criação, sobe logo depois de criar o desafio; nos Ajustes, ao salvar. Escolher uma capa pronta depois de ter foto volta para a capa pronta e apaga a foto.
 **Arquivos:** `src/services/desafioCapa.ts`, `src/hooks/useFotoCapa.ts`, `src/lib/desafioCapaEdicao.ts`, `src/lib/desafioCapaEdicao.test.ts`, `src/components/desafios/criar/PassoCapa.tsx`, `src/components/desafios/SeletorCapa.tsx`, `app/desafio/novo.tsx`, `app/desafio/[id]/ajustes.tsx`
 **Da spec:**
