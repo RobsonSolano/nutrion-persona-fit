@@ -1747,7 +1747,9 @@ SQL validado num Supabase local (`npx supabase@latest`): migrations aplicam e os
   `20261221120000_desafios_ajustes_teste` aplicadas (dry-run mostrou só elas). `desafios_liberado = false`.
 - `desafios_liberados`: dev, revisão Apple, revisão Google e a esposa do dev (`mah.rferreiira@hotmail.com`).
 - Edge `send-push-notification` publicada (pedido e aprovação de entrada).
-- Falta o app: merge na develop + OTA (preview no emulador antes da produção, ver memória do OTA).
+- App: `feature/desafios` mergeada na develop (f2ca9b0). OTA preview 0798ed31 conferido no emulador (sem ErrorRecovery,
+  aba escondida para não liberado) e OTA de **produção 6ce59abc** publicado em 22/12 (runtime 1.6.0).
+- Próximo: o dev e a esposa testam no celular; depois Fase 2 (fotos e moderação, pré-requisito para liberar a todos).
 
 ### Ordem de deploy (planejada)
 1. Migrations `20261220140000_desafios_fase1.sql` e `20261220150000_desafios_tentativas_codigo.sql` (`db push --dry-run`
