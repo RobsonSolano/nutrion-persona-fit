@@ -1,11 +1,11 @@
 // Pontuação dos desafios (spec 2026-12-20-desafios, T02). Lógica pura, sem RN.
 //
-// Fórmula única; o servidor (T04) replica exatamente esta conta e os mesmos
-// casos de teste. O app só a usa para a prévia (criação e modal de lançar):
-//   points_raw = por lançamento + pontos da atividade
-//              + floor(min / N) × pts por tempo
-//              + floor(distance_m × pts por km / 1000)   (inteiro, sem float)
-//              + floor(kcal / 100) × pts por 100 kcal
+// Fórmula única; o servidor (T04/T24) replica exatamente esta conta e os mesmos
+// casos de teste. O app só a usa para a prévia (criação e tela de lançar):
+//   points_raw = por lançamento (1 vez) + pontos de cada atividade
+//              + floor(min total / N) × pts por tempo
+//              + floor(Σ distance_m × pts por km / 1000)   (inteiro, sem float)
+//              + floor(Σ kcal / 100) × pts por 100 kcal
 // Parcela desligada = 0. `tempo` ignora km; `outro` e `habito` só pontuam por
 // lançamento, por atividade e por tempo (sem km e kcal).
 // O teto diário NÃO entra aqui: é aplicado no ranking (challengeRanking).
@@ -66,25 +66,52 @@ function inteiroNaoNegativo(v: number | null | undefined): number {
   return typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.floor(v) : 0;
 }
 
+export type AtividadePontuavel = {
+  activity_key: string;
+  kind: TipoAtividade;
+  distance_m: number | null;
+  calories: number | null;
+  /** Só para a prévia: nome da modalidade ("corrida") usado no texto. */
+  rotulo?: string;
+};
+
+/** Um lançamento com 1 ou mais atividades; o tempo que vale é o total. */
+export type CheckinPontuavel = { total_minutes: number; atividades: AtividadePontuavel[] };
+
 type Parcelas = { lancamento: number; atividade: number; tempo: number; km: number; kcal: number };
 
-function parcelas(regra: RegraPontuacao, l: Lancamento): Parcelas {
-  const min = inteiroNaoNegativo(l.duration_min);
+function parcelas(regra: RegraPontuacao, c: CheckinPontuavel): Parcelas {
+  const min = inteiroNaoNegativo(c.total_minutes);
   const passo = regra.time_step_min;
-  const usaKm = l.kind === 'dist';
-  const usaKcal = l.kind === 'dist' || l.kind === 'tempo';
+  let atividade = 0;
+  let metros = 0;
+  let kcal = 0;
+  for (const a of c.atividades) {
+    atividade += regra.activity_rules[a.activity_key] ?? 0;
+    if (a.kind === 'dist') metros += inteiroNaoNegativo(a.distance_m);
+    if (a.kind === 'dist' || a.kind === 'tempo') kcal += inteiroNaoNegativo(a.calories);
+  }
   return {
     lancamento: regra.points_per_entry,
-    atividade: regra.activity_rules[l.activity_key] ?? 0,
+    atividade,
     tempo: passo && passo > 0 ? Math.floor(min / passo) * regra.points_per_time : 0,
-    km: usaKm ? Math.floor((inteiroNaoNegativo(l.distance_m) * regra.points_per_km) / 1000) : 0,
-    kcal: usaKcal ? Math.floor(inteiroNaoNegativo(l.calories) / 100) * regra.points_per_100kcal : 0,
+    km: Math.floor((metros * regra.points_per_km) / 1000),
+    kcal: Math.floor(kcal / 100) * regra.points_per_100kcal,
   };
 }
 
-export function calcularPontos(regra: RegraPontuacao, l: Lancamento): number {
-  const p = parcelas(regra, l);
+/** Lançamento de uma atividade só, no formato de várias. */
+export function comoCheckin(l: Lancamento): CheckinPontuavel {
+  return { total_minutes: l.duration_min, atividades: [{ ...l, rotulo: l.rotuloAtividade }] };
+}
+
+export function calcularPontosCheckin(regra: RegraPontuacao, c: CheckinPontuavel): number {
+  const p = parcelas(regra, c);
   return p.lancamento + p.atividade + p.tempo + p.km + p.kcal;
+}
+
+export function calcularPontos(regra: RegraPontuacao, l: Lancamento): number {
+  return calcularPontosCheckin(regra, comoCheckin(l));
 }
 
 export type FormaPontuacao = 'lancamento' | 'atividade' | 'tempo' | 'km' | 'kcal';
@@ -104,16 +131,20 @@ export type ParcelaExplicada = { forma: FormaPontuacao; rotulo: string; pontos: 
 
 export const pts = (n: number) => `${n} ${n === 1 ? 'pt' : 'pts'}`;
 
-/** Parcelas > 0 e o total, para a prévia ("10 por lançamento + 15 da corrida = 25 pts"). */
-export function explicarPontos(
-  regra: RegraPontuacao,
-  l: Lancamento,
-): { parcelas: ParcelaExplicada[]; total: number; texto: string } {
-  const p = parcelas(regra, l);
-  const nome = l.rotuloAtividade ?? l.activity_key;
+export type PontosExplicados = { parcelas: ParcelaExplicada[]; total: number; texto: string };
+
+function rotuloDaAtividade(atividades: AtividadePontuavel[]): string {
+  if (atividades.length !== 1) return 'das atividades';
+  const [a] = atividades;
+  return a.kind === 'outro' ? 'por atividade (Outro)' : `da ${a.rotulo ?? a.activity_key}`;
+}
+
+/** Parcelas > 0 e o total, para a prévia ("10 por lançamento + 25 das atividades = 35 pts"). */
+export function explicarPontosCheckin(regra: RegraPontuacao, c: CheckinPontuavel): PontosExplicados {
+  const p = parcelas(regra, c);
   const lista: ParcelaExplicada[] = [
     { forma: 'lancamento', rotulo: 'por lançamento', pontos: p.lancamento },
-    { forma: 'atividade', rotulo: l.kind === 'outro' ? 'por atividade (Outro)' : `da ${nome}`, pontos: p.atividade },
+    { forma: 'atividade', rotulo: rotuloDaAtividade(c.atividades), pontos: p.atividade },
     { forma: 'tempo', rotulo: 'por tempo', pontos: p.tempo },
     { forma: 'km', rotulo: 'por distância', pontos: p.km },
     { forma: 'kcal', rotulo: 'por calorias', pontos: p.kcal },
@@ -122,6 +153,11 @@ export function explicarPontos(
   const total = ativas.reduce((s, x) => s + x.pontos, 0);
   const texto = ativas.length === 0 ? '0 pts' : `${ativas.map((x) => `${x.pontos} ${x.rotulo}`).join(' + ')} = ${pts(total)}`;
   return { parcelas: ativas, total, texto };
+}
+
+/** Versão de uma atividade só ("10 por lançamento + 15 da corrida = 25 pts"). */
+export function explicarPontos(regra: RegraPontuacao, l: Lancamento): PontosExplicados {
+  return explicarPontosCheckin(regra, comoCheckin(l));
 }
 
 export type FormPersonalizado = {

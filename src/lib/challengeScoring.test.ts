@@ -2,10 +2,14 @@ import { describe, expect, it } from 'vitest';
 import {
   MODOS_PRONTOS,
   calcularPontos,
+  calcularPontosCheckin,
   explicarPontos,
+  explicarPontosCheckin,
   formasLigadas,
   regraDoModo,
   validarPersonalizado,
+  type AtividadePontuavel,
+  type CheckinPontuavel,
   type FormPersonalizado,
   type Lancamento,
   type RegraPontuacao,
@@ -197,5 +201,90 @@ describe('explicarPontos (redação do Outro)', () => {
     const r = { ...PERSONALIZADO, points_per_entry: 0, points_per_time: 0, time_step_min: null, activity_rules: { outro: 5 } };
     const e = explicarPontos(r, lanc({ activity_key: 'outro', kind: 'outro', rotuloAtividade: 'outro' }));
     expect(e.texto).toBe('5 por atividade (Outro) = 5 pts');
+  });
+});
+
+const ativ = (p: Partial<AtividadePontuavel> = {}): AtividadePontuavel => ({
+  activity_key: 'corrida',
+  kind: 'dist',
+  distance_m: null,
+  calories: null,
+  ...p,
+});
+
+// Exemplo do dono: "Treino de hoje pago", Musculação 1 h + Esteira 30 min.
+const TREINO: CheckinPontuavel = {
+  total_minutes: 90,
+  atividades: [
+    ativ({ activity_key: 'musculacao', kind: 'tempo' }),
+    ativ({ activity_key: 'esteira' }),
+  ],
+};
+const DONO: RegraPontuacao = { ...PERSONALIZADO, activity_rules: { musculacao: 15, esteira: 10 } };
+
+describe('calcularPontosCheckin (várias atividades)', () => {
+  it('exemplo do dono: Presença 10, Minutos 90, Personalizado 44', () => {
+    expect(calcularPontosCheckin(regraDoModo('presenca'), TREINO)).toBe(10);
+    expect(calcularPontosCheckin(regraDoModo('minutos'), TREINO)).toBe(90);
+    expect(calcularPontosCheckin(DONO, TREINO)).toBe(44);
+  });
+  it('soma os km das corridas antes do floor', () => {
+    const c = { total_minutes: 30, atividades: [ativ({ distance_m: 2550 }), ativ({ distance_m: 2550 })] };
+    expect(calcularPontosCheckin(regraDoModo('distancia'), c)).toBe(51);
+  });
+  it('soma as kcal antes do floor', () => {
+    const c = { total_minutes: 30, atividades: [ativ({ calories: 150 }), ativ({ activity_key: 'musculacao', kind: 'tempo', calories: 150 })] };
+    expect(calcularPontosCheckin(regraDoModo('calorias'), c)).toBe(30);
+  });
+  it('Outro e hábito não somam km nem kcal', () => {
+    const r: RegraPontuacao = { ...regraDoModo('distancia'), points_per_100kcal: 10 };
+    const c = {
+      total_minutes: 30,
+      atividades: [
+        ativ({ activity_key: 'outro', kind: 'outro', distance_m: 5000, calories: 500 }),
+        ativ({ activity_key: 'agua', kind: 'habito', distance_m: 5000, calories: 500 }),
+      ],
+    };
+    expect(calcularPontosCheckin(r, c)).toBe(0);
+  });
+  it('mesma modalidade 2x soma 2x; sem regra vale 0', () => {
+    const r = { ...PERSONALIZADO, points_per_entry: 0, points_per_time: 0, time_step_min: null };
+    expect(calcularPontosCheckin(r, { total_minutes: 60, atividades: [ativ(), ativ()] })).toBe(30);
+    expect(calcularPontosCheckin(r, { total_minutes: 60, atividades: [ativ({ activity_key: 'yoga', kind: 'tempo' })] })).toBe(0);
+  });
+  it('com 1 atividade é igual à conta antiga nos 9 casos da spec', () => {
+    const comOutro = { ...PERSONALIZADO, activity_rules: { corrida: 15, outro: 5 } };
+    const musculacao = { activity_key: 'musculacao', kind: 'tempo' as const };
+    const outro = { activity_key: 'outro', kind: 'outro' as const };
+    const casos: [RegraPontuacao, Lancamento][] = [
+      [regraDoModo('presenca'), lanc({ duration_min: 40, distance_m: 5000, calories: 300 })],
+      [regraDoModo('minutos'), lanc({ ...musculacao, duration_min: 45 })],
+      [regraDoModo('calorias'), lanc({ duration_min: 30, calories: 350 })],
+      [regraDoModo('distancia'), lanc({ duration_min: 30, distance_m: 5500 })],
+      [regraDoModo('distancia'), lanc({ ...musculacao, duration_min: 60, distance_m: 3000 })],
+      [PERSONALIZADO, lanc({ duration_min: 40 })],
+      [comOutro, lanc({ ...outro, duration_min: 25 })],
+      [PERSONALIZADO, lanc({ activity_key: 'yoga', kind: 'tempo', duration_min: 30 })],
+      [regraDoModo('calorias'), lanc({ ...outro, duration_min: 60, calories: 500 })],
+    ];
+    for (const [r, l] of casos) {
+      expect(calcularPontosCheckin(r, { total_minutes: l.duration_min, atividades: [l] })).toBe(calcularPontos(r, l));
+    }
+  });
+});
+
+describe('explicarPontosCheckin', () => {
+  it('com 1 atividade, o texto é o de hoje', () => {
+    const e = explicarPontosCheckin(PERSONALIZADO, { total_minutes: 40, atividades: [ativ({ rotulo: 'corrida' })] });
+    expect(e.texto).toBe('10 por lançamento + 15 da corrida + 4 por tempo = 29 pts');
+  });
+  it('com várias, a parcela vira "das atividades"', () => {
+    const e = explicarPontosCheckin(DONO, TREINO);
+    expect(e.total).toBe(44);
+    expect(e.texto).toBe('10 por lançamento + 25 das atividades + 9 por tempo = 44 pts');
+  });
+  it('sem atividade nem pontos', () => {
+    const r = regraDoModo('distancia');
+    expect(explicarPontosCheckin(r, { total_minutes: 0, atividades: [] }).texto).toBe('0 pts');
   });
 });
