@@ -10,6 +10,7 @@ type PushPayload = {
   event?: string;
   request_id?: string;
   message_id?: string;
+  challenge_id?: string;
   type?: string;
 };
 
@@ -63,6 +64,18 @@ export function useNotificationRouter() {
         target = (
           payload.message_id ? `/suporte/${payload.message_id}` : '/suporte'
         ) as Href;
+      } else if (
+        payload.event === 'challenge_join_request'
+        && payload.challenge_id
+      ) {
+        // Organizador: abre a fila de pedidos do desafio.
+        target = `/desafio/${payload.challenge_id}/pedidos` as Href;
+      } else if (
+        payload.event === 'challenge_join_approved'
+        && payload.challenge_id
+      ) {
+        // Quem foi aprovado: abre o desafio.
+        target = `/desafio/${payload.challenge_id}` as Href;
       } else if (payload.event === 'inactivity_reminder') {
         // Lembrete de log — leva pro log rápido.
         target = '/log' as Href;

@@ -10,6 +10,7 @@ import {
   formatSplit,
   formatTempo,
   formatVelocidade,
+  MESES,
   valido,
 } from '@/lib/cardioFormat';
 import { formatCadencia, formatPassos } from '@/lib/cardioCadencia';
@@ -25,8 +26,6 @@ type Props = {
   onCompartilhar?: () => void;
   deleting?: boolean;
 };
-
-const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
 function dataHora(iso: string): string {
   const d = new Date(iso);

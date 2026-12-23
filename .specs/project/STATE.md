@@ -1672,13 +1672,13 @@ expo-task-manager, react-native-maps, expo-sqlite, react-native-view-shot, expo-
   revisão Google). Liberar para todos: `update app_config set cardio_liberado = true` (sem build/OTA) + anunciar.
 - Corrigido antes da loja: GPS ficava impossível de salvar quando um salto de pontos passava do teto da modalidade
   (RPC recusava); agora GPS só tem limite de sanidade de 50 m/s (migration 20261220130000).
-- Vídeo da declaração de FGS da Play: `~/Desktop/persona-cardio-play.mp4` (emulador Pixel 8, APK preview build 9).
+- Vídeo da declaração de FGS da Play: https://youtube.com/shorts/8Daqm6q8yck (não listado); o arquivo local foi apagado em 21/12.
 
 ### Envio às lojas (2026-12-20)
 - **Play:** 1.6.0 (versionCode 11) enviada em produção, rollout 100%, junto com Data safety (+ localização precisa;
   condicionamento físico já estava), declaração Health apps (Activity and fitness + Nutrition; texto do
   ACTIVITY_RECOGNITION = pedômetro do cárdio) e declaração de FGS (location, vídeo do YouTube). Managed publishing
-  desligado: **publica sozinha ao aprovar**. Backup do Data safety: `~/Desktop/data_safety_export.csv`.
+  desligado: **publica sozinha ao aprovar**. Backup do Data safety: `.specs/features/2026-12-20-desafios/assets/data-safety/data_safety_export.csv`.
 - **Apple:** 1.6.0 (build 7) enviada à revisão; Privacidade do app publicada com Localização precisa (funcionalidade,
   vinculada, sem rastreamento); notas para o revisor reescritas (inclui o "Em breve" da liberação gradual).
   Lançamento **manual**: depois de aprovada, o dev clica em lançar.
@@ -1734,3 +1734,32 @@ expo-task-manager, react-native-maps, expo-sqlite, react-native-view-shot, expo-
 - `commitar-onda.py` às vezes deixa de fora os `arquivos_fora_das_tarefas` (refactors do /simplify): conferir
   `git status` e commitar à mão.
 - `ios/` e `android/` são ignorados pelo git: dá para rodar prebuild + xcodebuild em paralelo com uma onda.
+
+## Desafios — Fase 1 (MVP sem fotos) implementada (2026-12-20)
+
+Spec `.specs/features/2026-12-20-desafios/` (spec.md, tasks.md, assets/poc.html), branch `feature/desafios`.
+Maestro: 4 ondas, 14 tarefas (T01–T14). Custo: onda 1 0,83 M / 10 agentes / 11 min; onda 2 0,77 M / 9 / 8 min;
+onda 3 0,95 M / 10 / 6 min; onda 4 0,83 M / 9 / 6 min (+ planejamento 0,65 M). Suíte 1268 testes.
+SQL validado num Supabase local (`npx supabase@latest`): migrations aplicam e os 22 testes SQL dão ALL PASS.
+
+### Em produção (2026-12-22)
+- Migrations `20261220140000_desafios_fase1`, `20261220150000_desafios_tentativas_codigo` e
+  `20261221120000_desafios_ajustes_teste` aplicadas (dry-run mostrou só elas). `desafios_liberado = false`.
+- `desafios_liberados`: dev, revisão Apple, revisão Google e a esposa do dev (`mah.rferreiira@hotmail.com`).
+- Edge `send-push-notification` publicada (pedido e aprovação de entrada).
+- Falta o app: merge na develop + OTA (preview no emulador antes da produção, ver memória do OTA).
+
+### Ordem de deploy (planejada)
+1. Migrations `20261220140000_desafios_fase1.sql` e `20261220150000_desafios_tentativas_codigo.sql` (`db push --dry-run`
+   mostrando só elas). Flag `app_config.desafios_liberado = false`; lista `desafios_liberados` com dev + revisões.
+2. Deploy da edge `send-push-notification` (eventos de pedido e aprovação).
+3. App: sai por OTA na 1.6.0 (sem módulo nativo novo) — só depois da Apple aprovar a 1.6.0.
+4. Painel: branch `feature/desafios-lista` (repo painel) → merge + deploy depois da migration (deploy da Vercel bloqueado
+   por `TEAM_ACCESS_REQUIRED` até o dev verificar o e-mail do autor na conta Vercel).
+
+### Pendências
+- Teste de tela no Simulador/emulador dos fluxos da Fase 1 (nenhuma tela foi vista ainda).
+- Botão do lançamento diz "Lançar N pts" (spec: "Lançar" + prévia "Você ganha N pts") — conferir no teste de tela.
+- Fora do escopo: `20261220120000_cardio_liberacao.sql` quebra `db reset` local (insere 3 ids que só existem em produção);
+  trocar por `select … join auth.users` como a dos Desafios.
+- Free que pede de novo o mesmo desafio recebe paywall (gate do plano vem antes), a prévia já mostra "Pedido já enviado".

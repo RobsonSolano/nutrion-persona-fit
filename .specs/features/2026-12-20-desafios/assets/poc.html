@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="theme-color" content="#07080B" />
+<title>Desafios · POC visual atualizada · Persona Fit</title>
+<style>
+/* ---------- Página ---------- */
+html,body{margin:0;background:#040507;color:#F4F5F7;font:15px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text",Roboto,"Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.pg-head{max-width:1560px;margin:0 auto;padding:28px 28px 8px}
+.pg-head h1{margin:0;font-size:26px;letter-spacing:-.01em}
+.pg-head h1 span{color:#39FF14}
+.pg-head p{margin:6px 0 0;color:#A1A6B2;font-size:14px;max-width:880px}
+.pg-nav{position:sticky;top:0;z-index:50;background:rgba(4,5,7,.88);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid #151921}
+.pg-nav div{max-width:1560px;margin:0 auto;padding:10px 28px;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}
+.pg-nav a{flex:none;text-decoration:none;color:#A1A6B2;font-size:13px;font-weight:600;border:1px solid #1F232B;background:#0B0D12;border-radius:999px;padding:7px 12px}
+.pg-nav a:hover,.pg-nav a:focus-visible{color:#39FF14;border-color:rgba(57,255,20,.5);outline:none}
+.pg-grid{max-width:1560px;margin:0 auto;padding:26px 28px 60px;display:flex;flex-wrap:wrap;gap:44px 30px;justify-content:center}
+.stage{width:360px;display:flex;flex-direction:column;gap:10px;scroll-margin-top:70px}
+.stage h2{margin:0;font-size:16px;display:flex;align-items:center;gap:8px}
+.stage h2 b{flex:none;width:24px;height:24px;border-radius:999px;background:#39FF14;color:#0A0B0E;font-size:12px;display:grid;place-items:center}
+.stage p{margin:0;color:#A1A6B2;font-size:12.5px;line-height:1.45;min-height:54px}
+
+/* ---------- Celular: design system do Persona Fit (tailwind.config.js / theme.ts) ---------- */
+.pf-phone{--bg:#07080B;--bgd:#040507;--bge:#0F1115;--sf:#12141A;--sfr:#1A1D25;--sfm:#0B0D12;--bd:#1F232B;--bds:#2B313C;--bdsub:#151921;--tx:#F4F5F7;--td:#A1A6B2;--tm:#6B7180;--ti:#0A0B0E;--ac:#39FF14;--acs:#7BFF5C;--acd:#1DB954;--vi:#8B5CF6;--vis:#A78BFA;--dg:#F43F5E;--wn:#F59E0B;--in:#38BDF8;
+  flex:none;width:360px;height:760px;border-radius:46px;border:10px solid #1A1D25;background:var(--bg);position:relative;overflow:hidden;color:var(--tx);font:15px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text",Roboto,"Segoe UI",system-ui,sans-serif;box-shadow:0 30px 60px rgba(0,0,0,.5)}
+.pf-phone *{box-sizing:border-box}
+.pf-phone button{font:inherit;color:inherit;cursor:default}
+.pf-scroll{position:absolute;inset:0;overflow-y:auto;padding:46px 0 104px;background:radial-gradient(120% 40% at 50% 0%,rgba(57,255,20,.16),rgba(29,185,84,.04) 55%,rgba(7,8,11,0) 75%),var(--bg);scrollbar-width:none}
+.pf-scroll::-webkit-scrollbar{display:none}
+.pf-scroll.notab{padding-bottom:28px}
+.pf-status{position:absolute;top:0;left:0;right:0;height:40px;display:flex;justify-content:space-between;align-items:center;padding:0 26px;font-size:13px;font-weight:600;z-index:5}
+.pf-px{padding:0 18px}
+.pf-row{display:flex;align-items:center;gap:12px}
+.pf-col{display:flex;flex-direction:column;gap:12px}
+.pf-f1{flex:1;min-width:0}
+.pf-h1{font-size:24px;font-weight:700;margin:0}
+.pf-h2{font-size:18px;font-weight:700;margin:0}
+.pf-dim{color:var(--td);font-size:12px}
+.pf-mut{color:var(--tm);font-size:12px}
+.pf-lbl{color:var(--td);font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.2em}
+.pf-ib{height:44px;width:44px;flex:none;border-radius:16px;background:rgba(57,255,20,.1);border:1px solid rgba(57,255,20,.3);display:grid;place-items:center;color:var(--ac)}
+.pf-ib.v{background:rgba(139,92,246,.1);border-color:rgba(139,92,246,.35);color:var(--vis)}
+.pf-ib.w{background:rgba(245,158,11,.1);border-color:rgba(245,158,11,.4);color:var(--wn)}
+.pf-ib.d{background:rgba(244,63,94,.1);border-color:rgba(244,63,94,.4);color:var(--dg)}
+.pf-ib.sm{height:36px;width:36px;border-radius:12px}
+.pf-card{border-radius:24px;border:1px solid var(--bd);background:var(--sf);padding:16px}
+.pf-card.glow{box-shadow:0 0 22px rgba(57,255,20,.22);background:linear-gradient(135deg,rgba(57,255,20,.10),rgba(57,255,20,0) 60%),var(--sf)}
+.pf-card.vglow{box-shadow:0 0 22px rgba(139,92,246,.22);background:linear-gradient(135deg,rgba(139,92,246,.16),rgba(139,92,246,0) 60%),var(--sf)}
+.pf-card.warn{border-color:rgba(245,158,11,.45);background:linear-gradient(135deg,rgba(245,158,11,.10),rgba(245,158,11,0) 70%),var(--sf)}
+.pf-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;border-radius:16px;border:1px solid var(--ac);background:var(--ac);color:var(--ti)!important;font-weight:600;font-size:15px;padding:13px 18px;box-shadow:0 6px 16px rgba(57,255,20,.45);white-space:nowrap}
+.pf-btn.sec{background:var(--sfr);border-color:var(--bds);color:var(--tx)!important;box-shadow:none}
+.pf-btn.gh{background:transparent;border-color:var(--bd);color:var(--td)!important;box-shadow:none}
+.pf-btn.dg{background:rgba(244,63,94,.12);border-color:rgba(244,63,94,.55);color:var(--dg)!important;box-shadow:none}
+.pf-btn.sm{padding:9px 14px;font-size:13px;width:auto}
+.pf-btn[disabled]{background:var(--sfm);border-color:var(--bd);color:var(--tm)!important;box-shadow:none}
+.pf-play{height:40px;width:40px;flex:none;border-radius:999px;background:rgba(57,255,20,.15);border:1px solid rgba(57,255,20,.4);display:grid;place-items:center;color:var(--ac)}
+.pf-pill{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:2px 8px;font-size:10px;font-weight:700;letter-spacing:.04em;border:1px solid;white-space:nowrap}
+.pf-pill.v{background:rgba(139,92,246,.18);border-color:rgba(139,92,246,.6);color:var(--vis)}
+.pf-pill.g{background:rgba(57,255,20,.1);border-color:rgba(57,255,20,.4);color:var(--ac)}
+.pf-pill.w{background:rgba(245,158,11,.12);border-color:rgba(245,158,11,.5);color:var(--wn)}
+.pf-pill.d{background:rgba(244,63,94,.12);border-color:rgba(244,63,94,.5);color:var(--dg)}
+.pf-pill.i{background:rgba(56,189,248,.12);border-color:rgba(56,189,248,.5);color:var(--in)}
+.pf-seg{display:flex;border-radius:16px;border:1px solid var(--bd);background:var(--sfm);padding:4px}
+.pf-seg button{flex:1;border:0;background:transparent;border-radius:12px;padding:10px 4px;font-size:13px;font-weight:600;color:var(--td)}
+.pf-seg button.on{background:var(--sfr);color:var(--ac);box-shadow:0 0 10px rgba(57,255,20,.18)}
+.pf-seg.sm button{padding:7px 2px;font-size:12px}
+.pf-per{display:flex;gap:6px}
+.pf-per button{flex:1;border:1px solid var(--bd);background:var(--sfm);border-radius:999px;padding:7px 0;font-size:12px;font-weight:700;color:var(--td)}
+.pf-per button.on{border-color:rgba(57,255,20,.6);background:rgba(57,255,20,.1);color:var(--ac)}
+.pf-av{height:34px;width:34px;flex:none;border-radius:999px;display:grid;place-items:center;font-size:12px;font-weight:700;color:var(--ti)}
+.pf-av.s18{height:18px;width:18px;font-size:8px}
+.pf-av.s32{height:32px;width:32px;font-size:11px}
+.pf-av.s56{height:56px;width:56px;font-size:18px}
+.pf-stack{display:flex}.pf-stack .pf-av{height:24px;width:24px;font-size:9px;border:2px solid var(--sf);margin-left:-7px}.pf-stack .pf-av:first-child{margin-left:0}
+.pf-stack.wrap{flex-wrap:wrap;gap:6px}.pf-stack.wrap .pf-av{height:32px;width:32px;font-size:11px;margin-left:0}
+.pf-rk{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:18px}
+.pf-rk.me{background:rgba(57,255,20,.07);border:1px solid rgba(57,255,20,.3)}
+.pf-pos{width:30px;text-align:center;font-weight:700;color:var(--tm);font-size:16px;flex:none}
+.pf-pos.p2{color:var(--tx)}.pf-pos.p3{color:var(--vis)}.pf-pos.me{color:var(--ac)}
+.pf-pts{font-weight:700;font-variant-numeric:tabular-nums}
+.pf-back{height:38px;width:38px;flex:none;border-radius:14px;border:1px solid var(--bd);background:var(--sf);display:grid;place-items:center;color:var(--tx)}
+.pf-fab{position:absolute;right:18px;bottom:94px;z-index:6;display:flex;align-items:center;gap:6px;border-radius:999px;border:0;background:var(--ac);color:var(--ti)!important;font-weight:700;padding:14px 20px;box-shadow:0 6px 18px rgba(57,255,20,.6)}
+.pf-tabs{position:absolute;left:0;right:0;bottom:0;height:78px;background:rgba(7,8,11,.96);border-top:1px solid var(--bd);display:flex;justify-content:space-around;padding-top:8px;z-index:7}
+.pf-tabs div{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;font-weight:600;letter-spacing:.5px;text-transform:uppercase;color:var(--tm);flex:1;min-width:0}
+.pf-tabs div.on{color:var(--ac)}
+.pf-tabic{position:relative;width:48px;height:32px;border-radius:16px;display:grid;place-items:center}
+.pf-tabs div.on .pf-tabic{background:rgba(57,255,20,.12)}
+.pf-badge{position:absolute;top:-3px;right:0;min-width:18px;height:18px;border-radius:9px;background:var(--ac);color:var(--ti);font-size:10px;font-weight:700;letter-spacing:0;display:grid;place-items:center;padding:0 4px}
+.pf-chips{display:flex;flex-wrap:wrap;gap:8px}
+.pf-chip{border-radius:999px;border:1px solid var(--bd);background:var(--sfm);padding:8px 12px;font-size:13px;font-weight:600;color:var(--td);display:inline-flex;align-items:center;gap:6px}
+.pf-chip.sm{padding:6px 10px;font-size:12px}
+.pf-num{min-width:40px;text-align:center;border-radius:10px;border:1px solid var(--bds);background:var(--sfm);padding:5px 6px;font-weight:700;font-size:14px;font-variant-numeric:tabular-nums;color:var(--tx)}
+.pf-chip.on{border-color:rgba(57,255,20,.6);background:rgba(57,255,20,.1);color:var(--ac)}
+.pf-in{width:100%;border-radius:16px;border:1px solid var(--bd);background:var(--sfm);color:var(--tx);font-size:15px;font-family:inherit;padding:12px 14px;min-height:46px}
+.pf-in.ph{color:var(--tm)}
+.pf-in.na{color:var(--tm);font-size:12px;display:flex;align-items:center}
+.pf-field{display:flex;flex-direction:column;gap:6px}
+.pf-field>span{color:var(--td);font-size:12px;font-weight:600}
+.pf-grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.pf-sheet-bg{position:absolute;inset:0;background:rgba(4,5,7,.74);z-index:8}
+.pf-sheet{position:absolute;left:0;right:0;bottom:0;max-height:90%;overflow-y:auto;background:var(--bge);border-top-left-radius:28px;border-top-right-radius:28px;border:1px solid var(--bds);padding:10px 18px 26px;z-index:9;scrollbar-width:none}
+.pf-sheet::-webkit-scrollbar{display:none}
+.pf-grab{width:40px;height:4px;border-radius:4px;background:var(--bds);margin:0 auto 12px}
+.pf-sw{position:relative;width:44px;height:26px;flex:none;border-radius:999px;border:1px solid var(--bds);background:var(--sfm)}
+.pf-sw::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:999px;background:var(--tm)}
+.pf-sw.on{background:rgba(57,255,20,.2);border-color:rgba(57,255,20,.6)}
+.pf-sw.on::after{left:21px;background:var(--ac)}
+.pf-sw.sm{width:36px;height:22px}.pf-sw.sm::after{width:14px;height:14px}.pf-sw.sm.on::after{left:17px}
+.pf-ck{width:24px;height:24px;flex:none;border-radius:8px;border:1.5px solid var(--bds);background:var(--sfm);display:grid;place-items:center;color:var(--ti)}
+.pf-ck.on{background:var(--ac);border-color:var(--ac)}
+.pf-rd{width:20px;height:20px;flex:none;border-radius:999px;border:1.5px solid var(--bds)}
+.pf-rd.on{border:6px solid var(--dg)}
+.pf-code{font:700 28px/1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.16em;color:var(--ac)}
+.pf-div{height:1px;background:var(--bd);margin:4px 0}
+.pf-cover{position:relative;overflow:hidden;width:100%;flex:none}
+.pf-cover-ic{position:absolute;right:-6%;bottom:-18%;color:rgba(255,255,255,.14)}
+.pf-cover-t{position:absolute;left:14px;bottom:10px;right:14px;font-size:21px;font-weight:800;text-shadow:0 2px 12px rgba(0,0,0,.6);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.c-neon{background:radial-gradient(80% 130% at 85% 15%,rgba(57,255,20,.55),rgba(57,255,20,0) 60%),repeating-linear-gradient(135deg,rgba(255,255,255,.05) 0 2px,transparent 2px 14px),#0B0D12}
+.c-violeta{background:radial-gradient(90% 130% at 15% 10%,rgba(139,92,246,.75),rgba(139,92,246,0) 65%),radial-gradient(60% 90% at 95% 100%,rgba(56,189,248,.4),transparent 70%),#0B0D12}
+.c-pista{background:repeating-linear-gradient(100deg,transparent 0 26px,rgba(255,255,255,.22) 26px 28px),linear-gradient(160deg,#8a3320,#3b1410)}
+.pf-capa-op{height:40px;width:56px;border-radius:12px;border:2px solid transparent;flex:none}
+.pf-capa-op.on{border-color:var(--ac)}
+.pf-strip{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px 14px}
+.pf-day{text-align:center;color:var(--tm);font-size:12px;font-weight:600;padding:6px 0 0}
+.pf-thumb{position:relative;height:56px;width:56px;flex:none;border-radius:16px;display:grid;place-items:center;overflow:hidden;color:var(--c);background:repeating-linear-gradient(135deg,rgba(255,255,255,.04) 0 2px,transparent 2px 9px),color-mix(in srgb,var(--c) 18%,#0B0D12);border:1px solid color-mix(in srgb,var(--c) 40%,transparent)}
+/* "fotos" fictícias */
+.ph-run{background:radial-gradient(60% 50% at 70% 30%,#ffd08a,transparent 70%),linear-gradient(170deg,#e9773a,#7b2e1a 55%,#1d2b1a)}
+.ph-gym{background:radial-gradient(50% 40% at 30% 30%,#9aa4b8,transparent 70%),linear-gradient(160deg,#3d4454,#14171e)}
+.ph-bike{background:radial-gradient(70% 50% at 50% 20%,#bfe6ff,transparent 70%),linear-gradient(175deg,#4e8fc2,#2f5d3a 60%,#1a2a17)}
+.pf-hidden{background:repeating-linear-gradient(135deg,rgba(255,255,255,.035) 0 2px,transparent 2px 8px),#0B0D12;border:1px dashed var(--bds);color:var(--tm)}
+.pf-photo{border:1.5px dashed var(--bds);border-radius:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:var(--td);font-size:11px;background:transparent}
+.pf-checking{position:absolute;left:4px;right:4px;bottom:5px;display:flex;align-items:center;justify-content:center;gap:4px;border-radius:999px;background:rgba(7,8,11,.78);font-size:9px;font-weight:600;color:var(--td);padding:3px 2px;white-space:nowrap}
+.pf-spin{display:inline-block;animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.pf-spin{animation:none}}
+.pf-gap{text-align:center;color:var(--tm);letter-spacing:.3em;font-size:12px;padding:0}
+.pf-more{color:var(--tm);display:grid;place-items:center;width:24px;height:24px;flex:none}
+.pf-bar{height:6px;border-radius:6px;background:var(--sfm);border:1px solid var(--bd);overflow:hidden}
+.pf-bar i{display:block;height:100%;background:var(--ac);border-radius:6px}
+.pf-steps{display:flex;gap:6px}
+.pf-steps i{flex:1;height:4px;border-radius:4px;background:var(--bds)}
+.pf-steps i.on{background:var(--ac)}
+.pf-blur{position:relative;height:150px;border-radius:18px;overflow:hidden}
+.pf-blur .img{position:absolute;inset:-12px;filter:blur(14px)}
+.pf-blur .tag{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:rgba(7,8,11,.35);font-size:12px;font-weight:700;color:var(--tx)}
+.pf-toast{position:absolute;left:18px;right:18px;top:48px;z-index:10;border-radius:16px;background:var(--sfr);border:1px solid rgba(57,255,20,.5);padding:11px 14px;font-size:13px;font-weight:600;color:var(--ac);box-shadow:0 0 18px rgba(57,255,20,.25);display:flex;align-items:center;gap:8px}
+.pf-li{display:flex;align-items:center;gap:10px;padding:10px 0;font-size:14px}
+.pf-li + .pf-li{border-top:1px solid var(--bd)}
+</style>
+</head>
+<body>
+
+<header class="pg-head">
+  <h1>Desafios · <span>POC visual atualizada</span></h1>
+  <p>Telas do app Persona Fit com as decisões do dono de 19 e 20/12. Dados fictícios, só visual (nada é clicável). Cores e barra de abas iguais às do app.</p>
+</header>
+
+<nav class="pg-nav" aria-label="Telas"><div>
+  <a href="#t1">1 · Aba Desafios</a>
+  <a href="#t2">2 · Criar: capa</a>
+  <a href="#t3">3 · Criar: pontos (Personalizado)</a>
+  <a href="#t4">4 · Criar: regras</a>
+  <a href="#t5">5 · Ranking</a>
+  <a href="#t6">6 · Atividades</a>
+  <a href="#t7">7a · Lançar (1 desafio)</a>
+  <a href="#t7b">7b · Lançar (vários)</a>
+  <a href="#t8">8 · Depois do treino (2+)</a>
+  <a href="#t9">9 · Convidar e pedidos</a>
+  <a href="#t10">10 · Entrar com código</a>
+  <a href="#t11">11 · Limite do plano</a>
+  <a href="#t12">12 · Denunciar</a>
+  <a href="#t13">13 · Moderação</a>
+</div></nav>
+
+<main class="pg-grid">
+
+<!-- ============ 1. LISTA (ABA) ============ -->
+<section class="stage" id="t1">
+  <h2><b>1</b>Aba Desafios</h2>
+  <p>Aba própria entre Treino e Perfil, ícone troféu. O selo soma pedidos e denúncias a revisar (3 + 1). Pessoa com Premium, em mais de um desafio.</p>
+  <div class="pf-phone">
+    <div class="pf-scroll">
+      <div class="pf-px pf-row" style="padding-top:8px;padding-bottom:10px;gap:10px">
+        <div class="pf-ib"><i data-i="trophy" data-s="22"></i></div>
+        <div class="pf-f1"><div class="pf-h1">Desafios</div><div class="pf-dim">2 em andamento · 4 pendências</div></div>
+      </div>
+      <div class="pf-px pf-row" style="gap:8px;padding-bottom:12px">
+        <button class="pf-btn gh sm" style="flex:1"><i data-i="key" data-s="14"></i>Código</button>
+        <button class="pf-btn sm" style="flex:1"><i data-i="plus" data-s="14" data-w="3"></i>Novo</button>
+      </div>
+      <div class="pf-px pf-col">
+        <div class="pf-lbl">Em andamento</div>
+        <div class="pf-card glow" style="padding:0;overflow:hidden">
+          <div class="pf-cover c-neon" style="height:70px"><span class="pf-cover-ic"><i data-i="trophy" data-s="60" data-w="1.2"></i></span></div>
+          <div style="padding:12px 16px 14px">
+            <div class="pf-row" style="gap:6px"><span class="pf-f1" style="font-weight:700;font-size:16px">IncubersFit</span><span class="pf-pill v">ORGANIZADOR</span></div>
+            <div class="pf-dim">1 a 31 dez · 12/40 pessoas · faltam 11 dias</div>
+            <div class="pf-row" style="margin-top:10px;align-items:flex-end">
+              <div class="pf-f1"><div style="font-size:20px;font-weight:800">4º <span style="font-size:13px;color:var(--td);font-weight:600">hoje</span></div><div class="pf-dim">50 pts hoje · líder Ana com 80</div></div>
+              <div class="pf-col" style="align-items:flex-end;gap:6px">
+                <div class="pf-stack"><span class="pf-av" style="background:#38BDF8">AS</span><span class="pf-av" style="background:#A78BFA">CM</span><span class="pf-av" style="background:#F59E0B">DR</span><span class="pf-av" style="background:#39FF14">EU</span><span class="pf-av" style="background:#7BFF5C">HD</span></div>
+                <div class="pf-row" style="gap:4px"><span class="pf-pill w">3 pedidos</span><span class="pf-pill d">1 denúncia</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="pf-card" style="padding:0;overflow:hidden">
+          <div class="pf-cover c-pista" style="height:52px"></div>
+          <div class="pf-row" style="padding:12px 16px"><div class="pf-f1"><div style="font-weight:700">Corrida de Verão</div><div class="pf-dim">8º hoje · 25/40 pessoas · até 31 jan</div></div><i data-i="chevR" data-s="16" data-c="#6B7180"></i></div>
+        </div>
+        <div class="pf-lbl" style="margin-top:4px">Aguardando aprovação</div>
+        <div class="pf-card pf-row" style="border-style:dashed;padding:12px 14px">
+          <div class="pf-ib sm"><i data-i="clock" data-s="16"></i></div>
+          <div class="pf-f1"><div style="font-weight:600">Squad da Firma</div><div class="pf-dim">Pedido enviado · o organizador decide</div></div>
+        </div>
+        <div class="pf-lbl" style="margin-top:4px">Encerrados</div>
+        <div class="pf-card pf-row" style="padding:12px 14px">
+          <div class="pf-ib v sm"><i data-i="award" data-s="16"></i></div>
+          <div class="pf-f1"><div style="font-weight:600">Novembro sem desculpa</div><div class="pf-dim">Você ficou em 3º · 14 pessoas</div></div><i data-i="chevR" data-s="16" data-c="#6B7180"></i>
+        </div>
+      </div>
+    </div>
+    <nav class="pf-tabs" data-on="desafios" data-badge="4"></nav>
+  </div>
+</section>
+
+<!-- ============ 2. CRIAR PASSO 1 ============ -->
+<section class="stage" id="t2">
+  <h2><b>2</b>Criar · passo 1 de 3</h2>
+  <p>Capa (3 prontas ou foto da galeria, que passa pelo filtro de IA), nome, descrição opcional e datas.</p>
+  <div class="pf-phone">
+    <div class="pf-scroll notab">
+      <div class="pf-px pf-row" style="padding-top:6px;padding-bottom:10px">
+        <button class="pf-back"><i data-i="chevL"></i></button>
+        <div class="pf-f1"><div class="pf-h2">Novo desafio</div><div class="pf-dim">Capa e datas</div></div>
+      </div>
+      <div class="pf-px pf-col">
+        <div class="pf-steps"><i class="on"></i><i></i><i></i></div>
+        <div class="pf-cover c-violeta" style="height:124px;border-radius:20px"><span class="pf-cover-ic"><i data-i="trophy" data-s="88" data-w="1.2"></i></span><span class="pf-cover-t">Squad do Verão</span></div>
+        <div class="pf-row" style="gap:8px">
+          <span class="pf-capa-op c-neon"></span><span class="pf-capa-op c-violeta on"></span><span class="pf-capa-op c-pista"></span>
+          <span class="pf-chip"><i data-i="image" data-s="14"></i>Foto</span>
+        </div>
+        <label class="pf-field"><span>Nome</span><div class="pf-in">Squad do Verão</div></label>
+        <label class="pf-field"><span>Descrição (opcional)</span><div class="pf-in ph" style="min-height:64px">Treinar todo dia até o Carnaval</div></label>
+        <div class="pf-row" style="gap:8px">
+          <label class="pf-field pf-f1"><span>Começa</span><div class="pf-in">05/01/2027</div></label>
+          <label class="pf-field pf-f1"><span>Termina</span><div class="pf-in">28/02/2027</div></label>
+        </div>
+        <button class="pf-btn" style="margin-top:4px">Continuar</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 3. CRIAR PASSO 2 ============ -->
+<section class="stage" id="t3">
+  <h2><b>3</b>Criar · passo 2 de 3 · Personalizado</h2>
+  <p>Presets prontos (Presença vem marcado) ou Personalizado: o organizador liga as formas de pontuar, define os pontos de cada uma e o máximo por dia. Elas se somam.</p>
+  <div class="pf-phone">
+    <div class="pf-scroll notab">
+      <div class="pf-px pf-row" style="padding-top:6px;padding-bottom:10px">
+        <button class="pf-back"><i data-i="chevL"></i></button>
+        <div class="pf-f1"><div class="pf-h2">Como pontua</div><div class="pf-dim">Squad do Verão</div></div>
+      </div>
+      <div class="pf-px pf-col" style="gap:10px">
+        <div class="pf-steps"><i class="on"></i><i class="on"></i><i></i></div>
+        <div class="pf-chips" style="gap:6px"><span class="pf-chip sm">Presença</span><span class="pf-chip sm">Minutos</span><span class="pf-chip sm">Calorias</span><span class="pf-chip sm">Distância</span><span class="pf-chip sm on"><i data-i="sliders" data-s="13"></i>Personalizado</span></div>
+        <div class="pf-card" style="padding:10px 14px">
+          <div class="pf-row"><span class="pf-ck on"><i data-i="check" data-s="14" data-w="3.5"></i></span><div class="pf-f1"><div style="font-weight:700;font-size:14px">Por lançamento</div><div class="pf-mut">Cada atividade lançada</div></div><span class="pf-num">10</span><span class="pf-mut">pts</span></div>
+        </div>
+        <div class="pf-card" style="padding:10px 14px">
+          <div class="pf-row"><span class="pf-ck on"><i data-i="check" data-s="14" data-w="3.5"></i></span><div class="pf-f1"><div style="font-weight:700;font-size:14px">Por atividade</div><div class="pf-mut">Cada modalidade com seu valor</div></div></div>
+          <div class="pf-div" style="margin:8px 0 4px"></div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;column-gap:14px"><div class="pf-row" style="gap:6px;padding:4px 0"><span class="pf-f1" style="font-size:13px">Corrida</span><span class="pf-num">10</span><span class="pf-mut">pts</span></div><div class="pf-row" style="gap:6px;padding:4px 0"><span class="pf-f1" style="font-size:13px">Caminhada</span><span class="pf-num">5</span><span class="pf-mut">pts</span></div><div class="pf-row" style="gap:6px;padding:4px 0"><span class="pf-f1" style="font-size:13px">Bike</span><span class="pf-num">8</span><span class="pf-mut">pts</span></div><div class="pf-row" style="gap:6px;padding:4px 0"><span class="pf-f1" style="font-size:13px">Musculação</span><span class="pf-num">10</span><span class="pf-mut">pts</span></div><div class="pf-row" style="gap:6px;padding:4px 0"><span class="pf-f1" style="font-size:13px">Natação</span><span class="pf-num">10</span><span class="pf-mut">pts</span></div><div class="pf-row" style="gap:6px;padding:4px 0"><span class="pf-f1" style="font-size:13px">Outro</span><span class="pf-num">5</span><span class="pf-mut">pts</span></div></div>
+        </div>
+        <div class="pf-card" style="padding:10px 14px">
+          <div class="pf-row"><span class="pf-ck on"><i data-i="check" data-s="14" data-w="3.5"></i></span><div class="pf-f1"><div style="font-weight:700;font-size:14px;white-space:nowrap">Por tempo</div></div><span class="pf-num">2</span><span class="pf-mut">pts a cada</span><span class="pf-num">10</span><span class="pf-mut">min</span></div>
+        </div>
+        <div class="pf-card" style="padding:10px 14px">
+          <div class="pf-row"><span class="pf-ib sm w" style="height:24px;width:24px;border-radius:8px"><i data-i="alert" data-s="13"></i></span><div class="pf-f1"><div style="font-weight:700;font-size:14px">Máximo por dia</div><div class="pf-mut">Por pessoa</div></div><span class="pf-num">50</span><span class="pf-mut">pts</span></div>
+        </div>
+        <div class="pf-card" style="background:var(--sfm);padding:10px 14px">
+          <div class="pf-mut">Exemplo: corrida de 40 min</div>
+          <div class="pf-row" style="margin-top:2px"><span class="pf-f1 pf-dim">10 lançamento + 10 corrida + 8 tempo</span><span class="pf-pts" style="font-size:20px;color:var(--ac)">28 pts</span></div>
+        </div>
+        <button class="pf-btn">Continuar</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 4. CRIAR PASSO 3 ============ -->
+<section class="stage" id="t4">
+  <h2><b>4</b>Criar · passo 3 de 3</h2>
+  <p>Ranking principal, "Outro" ligado (lançamento + tempo, sem km/kcal), janela, máximo por dia e foto obrigatória. Até 40 pessoas.</p>
+  <div class="pf-phone">
+    <div class="pf-scroll notab">
+      <div class="pf-px pf-row" style="padding-top:6px;padding-bottom:10px">
+        <button class="pf-back"><i data-i="chevL"></i></button>
+        <div class="pf-f1"><div class="pf-h2">Regras</div><div class="pf-dim">Squad do Verão</div></div>
+      </div>
+      <div class="pf-px pf-col">
+        <div class="pf-steps"><i class="on"></i><i class="on"></i><i class="on"></i></div>
+        <div class="pf-lbl">Ranking principal</div>
+        <div class="pf-seg"><button class="on">Diário</button><button>Semanal</button><button>Mensal</button></div>
+        <div class="pf-card" style="padding:6px 14px">
+          <div class="pf-row" style="padding:8px 0"><div class="pf-f1"><div style="font-size:14px;font-weight:600">Aceitar "Outro"</div><div class="pf-mut">Nome livre, pontua por lançamento e tempo, selo LIVRE</div></div><span class="pf-sw on"></span></div>
+          <div class="pf-div"></div>
+          <div class="pf-row" style="padding:8px 0"><div class="pf-f1"><div style="font-size:14px;font-weight:600">Lançar dias atrás</div><div class="pf-mut">Até quantos dias depois</div></div>
+            <div class="pf-row" style="gap:6px"><span class="pf-back" style="height:30px;width:30px;border-radius:10px">−</span><b style="width:14px;text-align:center">1</b><span class="pf-back" style="height:30px;width:30px;border-radius:10px">+</span></div></div>
+          <div class="pf-div"></div>
+          <div class="pf-row" style="padding:8px 0"><div class="pf-f1"><div style="font-size:14px;font-weight:600">Lançamentos por dia</div><div class="pf-mut">Máximo por pessoa</div></div>
+            <div class="pf-row" style="gap:6px"><span class="pf-back" style="height:30px;width:30px;border-radius:10px">−</span><b style="width:14px;text-align:center">3</b><span class="pf-back" style="height:30px;width:30px;border-radius:10px">+</span></div></div>
+          <div class="pf-div"></div>
+          <div class="pf-row" style="padding:8px 0"><div class="pf-f1"><div style="font-size:14px;font-weight:600">Foto obrigatória</div><div class="pf-mut">Mais confiável, dá mais trabalho</div></div><span class="pf-sw"></span></div>
+        </div>
+        <div class="pf-card pf-row" style="padding:12px 14px">
+          <div class="pf-ib sm"><i data-i="users" data-s="16"></i></div>
+          <div class="pf-f1 pf-dim">Até <b style="color:var(--tx)">40 pessoas</b> por desafio. Todo mundo entra com sua aprovação.</div>
+        </div>
+        <button class="pf-btn">Criar desafio</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 5. DETALHE · RANKING ============ -->
+<section class="stage" id="t5">
+  <h2><b>5</b>Desafio · Ranking</h2>
+  <p>Abas de período no topo, top 1 em destaque (na semana e no mês: quem somou mais pontos) e "Você" fixado depois do top 5.</p>
+  <div class="pf-phone">
+    <div class="pf-scroll">
+      <div class="pf-px pf-row" style="padding-top:6px;padding-bottom:10px;gap:10px">
+        <button class="pf-back"><i data-i="chevL"></i></button>
+        <div class="pf-f1"><div class="pf-h2">IncubersFit</div><div class="pf-dim">1 a 31 dez · 12/40 pessoas</div></div>
+        <button class="pf-btn gh sm" style="padding:8px 10px"><i data-i="users" data-s="14"></i>3</button>
+      </div>
+      <div class="pf-px pf-col">
+        <div class="pf-card" style="padding:0;overflow:hidden">
+          <div class="pf-cover c-neon" style="height:96px"><span class="pf-cover-ic"><i data-i="trophy" data-s="68" data-w="1.2"></i></span></div>
+          <div class="pf-strip">
+            <div class="pf-row" style="gap:8px"><span class="pf-av s32" style="background:#A78BFA">CM</span><div><div class="pf-pts">840</div><div class="pf-mut">Líder da semana</div></div></div>
+            <div class="pf-row" style="gap:8px"><span class="pf-av s32" style="background:#39FF14">EU</span><div><div class="pf-pts" style="color:var(--ac)">380 · 11º</div><div class="pf-mut">Você</div></div></div>
+          </div>
+        </div>
+        <div class="pf-seg"><button>Atividades</button><button class="on">Ranking</button><button>Regras</button></div>
+        <div class="pf-per"><button>Hoje</button><button class="on">Semana</button><button>Mês</button><button>Geral</button></div>
+        <div class="pf-dim" style="text-align:center;margin-top:-4px">14 a 20 de dezembro</div>
+        <div class="pf-card glow pf-row" style="padding:14px">
+          <div style="position:relative"><span class="pf-av s56" style="background:#A78BFA">CM</span>
+            <span style="position:absolute;right:-4px;bottom:-4px;height:24px;width:24px;border-radius:999px;background:var(--ac);color:var(--ti);display:grid;place-items:center;border:2px solid var(--sf)"><i data-i="trophy" data-s="12" data-w="2.5"></i></span></div>
+          <div class="pf-f1"><div class="pf-lbl" style="color:var(--ac);letter-spacing:.14em">Top 1 da semana</div><div style="font-weight:700;font-size:17px">Carla Mendes</div><div class="pf-dim">840 pts · 6 dias ativos</div></div>
+        </div>
+        <div class="pf-card" style="padding:6px">
+          <div class="pf-rk"><span class="pf-pos p2">2º</span><span class="pf-av" style="background:#38BDF8">AS</span><div class="pf-f1"><div style="font-weight:600;font-size:14px">Ana Souza</div></div><span class="pf-pts">790</span></div>
+          <div class="pf-rk"><span class="pf-pos p3">3º</span><span class="pf-av" style="background:#F59E0B">DR</span><div class="pf-f1"><div style="font-weight:600;font-size:14px">Diego Ramos</div></div><span class="pf-pts">720</span></div>
+          <div class="pf-rk"><span class="pf-pos">4º</span><span class="pf-av" style="background:#7BFF5C">HD</span><div class="pf-f1"><div style="font-weight:600;font-size:14px">Henrique Dias</div></div><span class="pf-pts">650</span></div>
+          <div class="pf-rk"><span class="pf-pos">5º</span><span class="pf-av" style="background:#F43F5E">BA</span><div class="pf-f1"><div style="font-weight:600;font-size:14px">Bruno Alves</div></div><span class="pf-pts">600</span></div>
+          <div class="pf-gap">···</div>
+          <div class="pf-rk me"><span class="pf-pos me">11º</span><span class="pf-av" style="background:#39FF14">EU</span><div class="pf-f1"><div style="font-weight:600;font-size:14px">Você</div></div><span class="pf-pts" style="color:var(--ac)">380</span></div>
+          <div class="pf-rk"><span class="pf-f1" style="font-size:14px;font-weight:600">Ver todos (12)</span><i data-i="chevR" data-s="16" data-c="#6B7180"></i></div>
+        </div>
+      </div>
+    </div>
+    <button class="pf-fab"><i data-i="plus" data-s="18" data-w="3"></i>Lançar</button>
+    <nav class="pf-tabs" data-on="desafios" data-badge="4"></nav>
+  </div>
+</section>
+
+<!-- ============ 6. DETALHE · ATIVIDADES ============ -->
+<section class="stage" id="t6">
+  <h2><b>6</b>Desafio · Atividades</h2>
+  <p>Lançamentos separados por dia, sem chat. Selos LIVRE (Outro) e GPS. Mostra a foto em revisão, a que você denunciou e o aviso do organizador.</p>
+  <div class="pf-phone">
+    <div class="pf-scroll">
+      <div class="pf-px pf-row" style="padding-top:6px;padding-bottom:10px;gap:10px">
+        <button class="pf-back"><i data-i="chevL"></i></button>
+        <div class="pf-f1"><div class="pf-h2">IncubersFit</div><div class="pf-dim">1 a 31 dez · 12/40 pessoas</div></div>
+        <button class="pf-btn gh sm" style="padding:8px 10px"><i data-i="users" data-s="14"></i>3</button>
+      </div>
+      <div class="pf-px pf-col" style="gap:10px">
+        <div class="pf-seg"><button class="on">Atividades</button><button>Ranking</button><button>Regras</button></div>
+        <div class="pf-card warn pf-row" style="padding:10px 12px">
+          <div class="pf-ib w sm"><i data-i="alert" data-s="16"></i></div>
+          <div class="pf-f1"><div style="font-weight:700;font-size:14px">1 foto em revisão</div><div class="pf-dim">2 denúncias · oculta</div></div>
+          <button class="pf-btn sm" style="padding:8px 12px">Revisar</button>
+        </div>
+        <div class="pf-day">Hoje · domingo, 20 dez</div>
+        <div class="pf-card pf-row" style="padding:10px 12px">
+          <div class="pf-thumb ph-run" style="border:0"></div>
+          <div class="pf-f1">
+            <div class="pf-row" style="gap:6px"><span style="font-weight:700;font-size:14px">Corrida</span><span class="pf-pill i">GPS</span></div>
+            <div class="pf-dim">6,2 km · 38 min · 410 kcal</div>
+            <div class="pf-row" style="gap:6px;margin-top:4px"><span class="pf-av s18" style="background:#38BDF8">AS</span><span style="font-size:12px">Ana Souza</span><span class="pf-mut" style="margin-left:auto">07:12</span></div>
+          </div>
+          <div class="pf-col" style="gap:8px;align-items:flex-end"><span class="pf-more"><i data-i="more" data-s="18" data-w="3"></i></span><span class="pf-pill g">+30</span></div>
+        </div>
+        <div class="pf-card pf-row" style="padding:10px 12px">
+          <div class="pf-thumb pf-hidden"><i data-i="eyeoff" data-s="18"></i></div>
+          <div class="pf-f1">
+            <div style="font-weight:700;font-size:14px">Musculação</div>
+            <div class="pf-dim" style="color:var(--wn)">Foto em revisão</div>
+            <div class="pf-row" style="gap:6px;margin-top:4px"><span class="pf-av s18" style="background:#7BFF5C">HD</span><span style="font-size:12px">Henrique Dias</span><span class="pf-mut" style="margin-left:auto">06:50</span></div>
+          </div>
+          <div class="pf-col" style="gap:8px;align-items:flex-end"><span class="pf-more"><i data-i="more" data-s="18" data-w="3"></i></span><span class="pf-pill g">+50</span></div>
+        </div>
+        <div class="pf-card pf-row" style="padding:10px 12px">
+          <div class="pf-thumb ph-gym" style="border:0"></div>
+          <div class="pf-f1">
+            <div style="font-weight:700;font-size:14px">Musculação</div>
+            <div class="pf-dim">52 min · 310 kcal · do treino</div>
+            <div class="pf-row" style="gap:6px;margin-top:4px"><span class="pf-av s18" style="background:#39FF14">EU</span><span style="font-size:12px">Você</span><span class="pf-mut" style="margin-left:auto">06:05</span></div>
+          </div>
+          <div class="pf-col" style="gap:8px;align-items:flex-end"><span class="pf-more"><i data-i="more" data-s="18" data-w="3"></i></span><span class="pf-pill g">+50</span></div>
+        </div>
+        <div class="pf-day">Ontem · sábado, 19 dez</div>
+        <div class="pf-card pf-row" style="padding:10px 12px">
+          <div class="pf-thumb" style="--c:#1DB954"><i data-i="flag" data-s="18"></i></div>
+          <div class="pf-f1">
+            <div class="pf-row" style="gap:6px"><span style="font-weight:700;font-size:14px">Stand up paddle</span><span class="pf-pill v">LIVRE</span></div>
+            <div class="pf-dim">45 min</div>
+            <div class="pf-row" style="gap:6px;margin-top:4px"><span class="pf-av s18" style="background:#1DB954">EN</span><span style="font-size:12px">Elisa Nunes</span><span class="pf-mut" style="margin-left:auto">17:10</span></div>
+          </div>
+          <div class="pf-col" style="gap:8px;align-items:flex-end"><span class="pf-more"><i data-i="more" data-s="18" data-w="3"></i></span><span class="pf-pill g">+40</span></div>
+        </div>
+        <div class="pf-card pf-row" style="padding:10px 12px">
+          <div class="pf-thumb pf-hidden"><i data-i="flag" data-s="18"></i></div>
+          <div class="pf-f1">
+            <div style="font-weight:700;font-size:14px">Yoga</div>
+            <div class="pf-dim">Você denunciou este conteúdo</div>
+            <div class="pf-row" style="gap:6px;margin-top:4px"><span class="pf-av s18" style="background:#F43F5E">BA</span><span style="font-size:12px">Bruno Alves</span><span class="pf-mut" style="margin-left:auto">07:00</span></div>
+          </div>
+          <div class="pf-col" style="gap:8px;align-items:flex-end"><span class="pf-more"><i data-i="more" data-s="18" data-w="3"></i></span><span class="pf-pill g">+40</span></div>
+        </div>
+        <div class="pf-day">Sexta, 18 dez</div>
+        <div class="pf-card pf-row" style="padding:10px 12px">
+          <div class="pf-thumb ph-bike" style="border:0"></div>
+          <div class="pf-f1">
+            <div class="pf-row" style="gap:6px"><span style="font-weight:700;font-size:14px">Ciclismo</span><span class="pf-pill i">GPS</span></div>
+            <div class="pf-dim">22 km · 60 min · 620 kcal</div>
+            <div class="pf-row" style="gap:6px;margin-top:4px"><span class="pf-av s18" style="background:#F59E0B">DR</span><span style="font-size:12px">Diego Ramos</span><span class="pf-mut" style="margin-left:auto">19:30</span></div>
+          </div>
+          <div class="pf-col" style="gap:8px;align-items:flex-end"><span class="pf-more"><i data-i="more" data-s="18" data-w="3"></i></span><span class="pf-pill g">+60</span></div>
+        </div>
+      </div>
+    </div>
+    <button class="pf-fab"><i data-i="plus" data-s="18" data-w="3"></i>Lançar</button>
+    <nav class="pf-tabs" data-on="desafios" data-badge="4"></nav>
+  </div>
+</section>
+
+<!-- ============ 7a. LANÇAR (1 DESAFIO) ============ -->
+<section class="stage" id="t7">
+  <h2><b>7a</b>Lançar · em 1 desafio só</h2>
+  <p>Quem está em 1 desafio lança direto nele: sem "Lançar em" e sem lista por desafio, só o total. A foto passa pelo filtro de IA ("Verificando foto…").</p>
+  <div class="pf-phone">
+    <div class="pf-scroll">
+      <div class="pf-px pf-row" style="padding-top:6px;padding-bottom:10px"><button class="pf-back"><i data-i="chevL"></i></button><div class="pf-f1"><div class="pf-h2">IncubersFit</div><div class="pf-dim">1 a 31 dez · 12/40 pessoas</div></div></div>
+      <div class="pf-px pf-col"><div class="pf-cover c-neon" style="height:96px;border-radius:20px"></div><div class="pf-seg"><button class="on">Atividades</button><button>Ranking</button><button>Regras</button></div><div class="pf-card" style="height:80px"></div><div class="pf-card" style="height:80px"></div></div>
+    </div>
+    <nav class="pf-tabs" data-on="desafios"></nav>
+    <div class="pf-sheet-bg"></div>
+    <div class="pf-sheet">
+      <div class="pf-grab"></div>
+      <div class="pf-row"><div class="pf-f1"><div class="pf-h2">Novo lançamento</div><div class="pf-dim">hoje, 18:20</div></div><button class="pf-back"><i data-i="x" data-s="16"></i></button></div>
+      <div class="pf-col" style="margin-top:12px;gap:10px">
+        <div class="pf-thumb ph-run" style="height:120px;width:100%;border:0;border-radius:18px">
+          <span class="pf-checking" style="left:auto;right:8px;bottom:8px;padding:4px 10px"><span class="pf-spin"><i data-i="loader" data-s="10" data-w="3"></i></span>Verificando foto…</span>
+        </div>
+        <div class="pf-card pf-row" style="padding:10px 14px">
+          <div class="pf-f1"><div class="pf-mut">Atividade</div><b>Corrida</b></div><span class="pf-dim">Trocar</span><i data-i="chevR" data-s="16" data-c="#6B7180"></i>
+        </div>
+        <div class="pf-grid3">
+          <label class="pf-field"><span>Tempo (min)</span><div class="pf-in">40</div></label>
+          <label class="pf-field"><span>Distância (km)</span><div class="pf-in">6,0</div></label>
+          <label class="pf-field"><span>Calorias</span><div class="pf-in">380</div></label>
+        </div>
+        <div class="pf-card pf-row" style="padding:12px 14px;background:var(--sfm)">
+          <div class="pf-f1 pf-dim">4 × 10 pts por tempo</div><span class="pf-pts" style="font-size:22px;color:var(--ac)">40 pts</span>
+        </div>
+        <button class="pf-btn">Lançar 40 pts</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 7b. LANÇAR (VÁRIOS DESAFIOS) ============ -->
+<section class="stage" id="t7b">
+  <h2><b>7b</b>Lançar · Premium em 2+ desafios</h2>
+  <p>Só com mais de 1 desafio aparece "Lançar em": um lançamento vale nos marcados, cada um com sua regra. "Outro" conta lançamento + tempo, sem km e kcal.</p>
+  <div class="pf-phone">
+    <div class="pf-scroll">
+      <div class="pf-px pf-row" style="padding-top:6px;padding-bottom:10px"><button class="pf-back"><i data-i="chevL"></i></button><div class="pf-f1"><div class="pf-h2">IncubersFit</div><div class="pf-dim">1 a 31 dez · 12/40 pessoas</div></div></div>
+      <div class="pf-px pf-col"><div class="pf-cover c-neon" style="height:96px;border-radius:20px"></div><div class="pf-seg"><button class="on">Atividades</button><button>Ranking</button><button>Regras</button></div><div class="pf-card" style="height:80px"></div><div class="pf-card" style="height:80px"></div></div>
+    </div>
+    <nav class="pf-tabs" data-on="desafios" data-badge="4"></nav>
+    <div class="pf-sheet-bg"></div>
+    <div class="pf-sheet">
+      <div class="pf-grab"></div>
+      <div class="pf-row"><div class="pf-f1"><div class="pf-h2">Novo lançamento</div><div class="pf-dim">hoje, 18:20</div></div><button class="pf-back"><i data-i="x" data-s="16"></i></button></div>
+      <div class="pf-col" style="margin-top:12px;gap:10px">
+        <div class="pf-row" style="align-items:stretch">
+          <div class="pf-thumb ph-bike" style="height:auto;min-height:96px;width:100px;border:0;border-radius:18px">
+            <span class="pf-checking"><span class="pf-spin"><i data-i="loader" data-s="10" data-w="3"></i></span>Verificando foto…</span>
+          </div>
+          <div class="pf-f1 pf-col" style="gap:6px">
+            <div class="pf-mut">Lançar em</div>
+            <span class="pf-chip on"><i data-i="check" data-s="13" data-w="3"></i>IncubersFit</span>
+            <span class="pf-chip on"><i data-i="check" data-s="13" data-w="3"></i>Corrida de Verão</span>
+          </div>
+        </div>
+        <div class="pf-card pf-row" style="padding:10px 14px">
+          <div class="pf-f1"><div class="pf-mut">Atividade</div><div class="pf-row" style="gap:6px"><b>Outro</b><span class="pf-pill v">LIVRE</span></div></div><span class="pf-dim">Trocar</span><i data-i="chevR" data-s="16" data-c="#6B7180"></i>
+        </div>
+        <label class="pf-field"><span>Qual atividade você fez?</span><div class="pf-in">Stand up paddle</div></label>
+        <div class="pf-grid3">
+          <label class="pf-field"><span>Tempo (min)</span><div class="pf-in">45</div></label>
+          <div class="pf-field"><span>Distância</span><div class="pf-in na">não conta</div></div>
+          <div class="pf-field"><span>Calorias</span><div class="pf-in na">não conta</div></div>
+        </div>
+        <div class="pf-card" style="padding:10px 14px;background:var(--sfm)">
+          <div class="pf-row"><div class="pf-f1"><div style="font-size:13px;font-weight:600">IncubersFit</div><div class="pf-mut">0 lançamento + 40 tempo</div></div><span class="pf-pts" style="font-size:18px;color:var(--ac)">40 pts</span></div>
+          <div class="pf-div" style="margin:8px 0"></div>
+          <div class="pf-row"><div class="pf-f1"><div style="font-size:13px;font-weight:600">Corrida de Verão</div><div class="pf-mut">Pontua por km; Outro não tem km</div></div><span class="pf-pts" style="font-size:18px;color:var(--tm)">0 pts</span></div>
+        </div>
+        <button class="pf-btn">Lançar</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 8. FOLHA DEPOIS DO TREINO ============ -->
+<section class="stage" id="t8">
+  <h2><b>8</b>Depois do treino · só com 2+ desafios</h2>
+  <p>Só para quem está em mais de 1 desafio. Com 1 desafio, o treino ou cárdio entra sozinho, sem perguntar (aviso "Lançado no IncubersFit"). "Sempre lançar" pula a pergunta naquele desafio.</p>
+  <div class="pf-phone">
+    <div class="pf-scroll notab">
+      <div class="pf-px pf-col" style="align-items:center;text-align:center;padding-top:40px;gap:10px">
+        <div class="pf-ib" style="height:76px;width:76px;border-radius:999px"><i data-i="check" data-s="34" data-w="3"></i></div>
+        <div class="pf-h1">Treino concluído</div>
+        <div class="pf-dim" style="font-size:14px">Peito e tríceps A · 52 min · 7 exercícios</div>
+      </div>
+    </div>
+    <div class="pf-sheet-bg"></div>
+    <div class="pf-sheet">
+      <div class="pf-grab"></div>
+      <div class="pf-row" style="gap:10px"><div class="pf-ib sm"><i data-i="trophy" data-s="18"></i></div><div class="pf-f1"><div class="pf-h2">Lançar nos desafios?</div><div class="pf-dim">Musculação · 52 min · 310 kcal</div></div></div>
+      <div class="pf-col" style="margin-top:14px;gap:10px">
+        <div class="pf-card glow" style="padding:12px 14px">
+          <div class="pf-row"><span class="pf-ck on"><i data-i="check" data-s="14" data-w="3.5"></i></span><div class="pf-f1"><div style="font-weight:700">IncubersFit</div><div class="pf-mut">Minutos · vale 50 pts</div></div><span class="pf-pill g">+50</span></div>
+          <div class="pf-div" style="margin:10px 0 8px"></div>
+          <div class="pf-row" style="gap:10px"><i data-i="zap" data-s="15" data-c="#39FF14"></i><span class="pf-f1" style="font-size:13px;font-weight:600">Sempre lançar aqui</span><span class="pf-sw sm on"></span></div>
+        </div>
+        <div class="pf-card" style="padding:12px 14px">
+          <div class="pf-row"><span class="pf-ck"></span><div class="pf-f1"><div style="font-weight:700">Corrida de Verão</div><div class="pf-mut">Distância · sem km, vale 0</div></div><span class="pf-pill" style="border-color:var(--bd);color:var(--tm)">+0</span></div>
+          <div class="pf-div" style="margin:10px 0 8px"></div>
+          <div class="pf-row" style="gap:10px"><i data-i="zap" data-s="15" data-c="#6B7180"></i><span class="pf-f1" style="font-size:13px;font-weight:600;color:var(--td)">Sempre lançar aqui</span><span class="pf-sw sm"></span></div>
+        </div>
+        <div class="pf-mut" style="text-align:center">Dá para desligar o "Sempre" nos ajustes do desafio.</div>
+        <button class="pf-btn">Lançar em 1 desafio</button>
+        <button class="pf-btn gh">Agora não</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 9. CONVIDAR E PEDIDOS ============ -->
+<section class="stage" id="t9">
+  <h2><b>9</b>Convidar e pedidos</h2>
+  <p>Só o organizador vê. Código e link, botões curtos "Convidar" e "Novo". Pedidos para aprovar e vagas: 12/40.</p>
+  <div class="pf-phone">
+    <div class="pf-scroll">
+      <div class="pf-px pf-row" style="padding-top:6px;padding-bottom:10px">
+        <button class="pf-back"><i data-i="chevL"></i></button>
+        <div class="pf-f1"><div class="pf-h2">Convidar</div><div class="pf-dim">IncubersFit</div></div>
+      </div>
+      <div class="pf-px pf-col">
+        <div class="pf-card glow">
+          <div class="pf-lbl">Código do convite</div>
+          <div class="pf-code" style="margin:12px 0 8px">K7QM 4XRA</div>
+          <div class="pf-dim">Quem usar o código ou o link pede para entrar e você aprova aqui.</div>
+          <div class="pf-row" style="margin-top:12px;gap:8px">
+            <button class="pf-btn sm" style="flex:1"><i data-i="share" data-s="14"></i>Convidar</button>
+            <button class="pf-btn gh sm"><i data-i="refresh" data-s="14"></i>Novo</button>
+          </div>
+        </div>
+        <div class="pf-row"><div class="pf-lbl pf-f1">Pedidos</div><span class="pf-pill w">3</span></div>
+        <div class="pf-card pf-row" style="padding:10px 12px">
+          <span class="pf-av" style="background:#38BDF8">RL</span><div class="pf-f1"><div style="font-weight:600">Rafael Lima</div><div class="pf-mut">pediu há 2 h</div></div>
+          <button class="pf-back" style="color:var(--dg)"><i data-i="x" data-s="16"></i></button><button class="pf-play"><i data-i="check" data-s="18" data-w="3"></i></button>
+        </div>
+        <div class="pf-card pf-row" style="padding:10px 12px">
+          <span class="pf-av" style="background:#F59E0B">JP</span><div class="pf-f1"><div style="font-weight:600">Juliana Prado</div><div class="pf-mut">pediu há 5 h</div></div>
+          <button class="pf-back" style="color:var(--dg)"><i data-i="x" data-s="16"></i></button><button class="pf-play"><i data-i="check" data-s="18" data-w="3"></i></button>
+        </div>
+        <div class="pf-card pf-row" style="padding:10px 12px">
+          <span class="pf-av" style="background:#A78BFA">MT</span><div class="pf-f1"><div style="font-weight:600">Marcos Teixeira</div><div class="pf-mut">pediu ontem</div></div>
+          <button class="pf-back" style="color:var(--dg)"><i data-i="x" data-s="16"></i></button><button class="pf-play"><i data-i="check" data-s="18" data-w="3"></i></button>
+        </div>
+        <div class="pf-row" style="margin-top:4px"><div class="pf-lbl pf-f1">Participantes</div><span class="pf-pts" style="font-size:14px">12/40</span></div>
+        <div class="pf-card pf-col" style="gap:10px">
+          <div class="pf-bar"><i style="width:30%"></i></div>
+          <div class="pf-stack wrap"><span class="pf-av" style="background:#39FF14">EU</span><span class="pf-av" style="background:#38BDF8">AS</span><span class="pf-av" style="background:#A78BFA">CM</span><span class="pf-av" style="background:#F59E0B">DR</span><span class="pf-av" style="background:#F43F5E">BA</span><span class="pf-av" style="background:#7BFF5C">HD</span><span class="pf-av" style="background:#1DB954">EN</span><span class="pf-av" style="background:#8B5CF6">IC</span><span class="pf-av" style="background:#38BDF8">JP</span><span class="pf-av" style="background:#F59E0B">FC</span><span class="pf-av" style="background:#A78BFA">LF</span><span class="pf-av" style="background:#7BFF5C">GR</span></div>
+          <div class="pf-mut">Restam 28 vagas. Com 40, novos pedidos são recusados.</div>
+        </div>
+      </div>
+    </div>
+    <nav class="pf-tabs" data-on="desafios" data-badge="4"></nav>
+  </div>
+</section>
+
+<!-- ============ 10. ENTRAR COM CÓDIGO ============ -->
+<section class="stage" id="t10">
+  <h2><b>10</b>Entrar com código</h2>
+  <p>Código digitado ou vindo do link. Mostra a prévia e envia o pedido. Até o organizador aprovar, não vê ranking nem atividades.</p>
+  <div class="pf-phone">
+    <div class="pf-scroll notab">
+      <div class="pf-px pf-row" style="padding-top:6px;padding-bottom:10px">
+        <button class="pf-back"><i data-i="chevL"></i></button>
+        <div class="pf-f1"><div class="pf-h2">Entrar</div><div class="pf-dim">Código ou link do convite</div></div>
+      </div>
+      <div class="pf-px pf-col" style="padding-top:8px">
+        <label class="pf-field"><span>Código</span>
+          <div class="pf-in" style="text-align:center;font:700 24px/1.2 ui-monospace,Menlo,monospace;letter-spacing:.2em">P3WD 8HTN</div></label>
+        <div class="pf-card" style="padding:0;overflow:hidden">
+          <div class="pf-cover c-pista" style="height:96px"><span class="pf-cover-t">Squad da Firma</span></div>
+          <div style="padding:12px 16px" class="pf-col">
+            <div class="pf-row" style="gap:8px"><span class="pf-av s32" style="background:#F59E0B">MA</span><div class="pf-f1"><div class="pf-mut">Organizado por</div><div style="font-weight:600">Marina Alves</div></div></div>
+            <div class="pf-row" style="gap:16px">
+              <div><div class="pf-mut">Período</div><div style="font-weight:600;font-size:14px">5 jan a 28 fev</div></div>
+              <div><div class="pf-mut">Pessoas</div><div style="font-weight:600;font-size:14px">18/40</div></div>
+              <div><div class="pf-mut">Pontua por</div><div style="font-weight:600;font-size:14px">Presença</div></div>
+            </div>
+          </div>
+        </div>
+        <button class="pf-btn">Pedir para entrar</button>
+        <div class="pf-card pf-row" style="padding:12px 14px">
+          <div class="pf-ib sm"><i data-i="lock" data-s="16"></i></div>
+          <div class="pf-f1 pf-dim">Marina vê seu nome e foto e decide. Você recebe um aviso quando for aprovado.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 11. LIMITE DO PLANO ============ -->
+<section class="stage" id="t11">
+  <h2><b>11</b>Limite do plano</h2>
+  <p>No grátis, 1 desafio por vez (ativo, pendente ou que organiza; encerrados não contam). Ao tocar "Novo" ou pedir entrada em outro, aparece o convite ao Premium.</p>
+  <div class="pf-phone">
+    <div class="pf-scroll">
+      <div class="pf-px pf-row" style="padding-top:8px;padding-bottom:10px;gap:10px">
+        <div class="pf-ib"><i data-i="trophy" data-s="22"></i></div>
+        <div class="pf-f1"><div class="pf-h1">Desafios</div><div class="pf-dim">1 em andamento</div></div>
+      </div>
+      <div class="pf-px pf-row" style="gap:8px;padding-bottom:12px">
+        <button class="pf-btn gh sm" style="flex:1"><i data-i="key" data-s="14"></i>Código</button>
+        <button class="pf-btn sm" style="flex:1"><i data-i="plus" data-s="14" data-w="3"></i>Novo</button>
+      </div>
+      <div class="pf-px pf-col"><div class="pf-lbl">Em andamento</div><div class="pf-card" style="padding:0;overflow:hidden"><div class="pf-cover c-neon" style="height:70px"></div><div style="padding:12px 16px"><b>IncubersFit</b><div class="pf-dim">1 a 31 dez · 12/40 pessoas</div></div></div></div>
+    </div>
+    <nav class="pf-tabs" data-on="desafios"></nav>
+    <div class="pf-sheet-bg"></div>
+    <div class="pf-sheet">
+      <div class="pf-grab"></div>
+      <div class="pf-col" style="align-items:center;text-align:center;gap:10px;padding-top:4px">
+        <div class="pf-ib v" style="height:60px;width:60px;border-radius:999px"><i data-i="crown" data-s="26"></i></div>
+        <div class="pf-h2" style="font-size:20px;line-height:1.25">Participe de vários desafios com o Premium</div>
+        <div class="pf-dim" style="font-size:14px;line-height:1.5">No plano grátis é 1 desafio por vez. Você já está no <b style="color:var(--tx)">IncubersFit</b>.</div>
+      </div>
+      <div class="pf-card vglow" style="margin-top:14px;padding:6px 14px">
+        <div class="pf-li"><i data-i="check" data-s="16" data-w="3" data-c="#A78BFA"></i><span class="pf-f1">Crie e entre em quantos quiser</span></div>
+        <div class="pf-li"><i data-i="check" data-s="16" data-w="3" data-c="#A78BFA"></i><span class="pf-f1">Um lançamento vale em todos</span></div>
+        <div class="pf-li"><i data-i="check" data-s="16" data-w="3" data-c="#A78BFA"></i><span class="pf-f1">E tudo mais do Premium</span></div>
+      </div>
+      <div class="pf-mut" style="text-align:center;margin:12px 0">Desafios encerrados não contam. Você nunca perde um desafio por mudar de plano.</div>
+      <div class="pf-col" style="gap:8px">
+        <button class="pf-btn">Ver Premium</button>
+        <button class="pf-btn gh">Agora não</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 12. DENUNCIAR ============ -->
+<section class="stage" id="t12">
+  <h2><b>12</b>Denunciar foto</h2>
+  <p>No "…" de um lançamento. Motivo obrigatório. A foto some na hora para quem denunciou; com 2 pessoas, fica oculta para todos ("Foto em revisão").</p>
+  <div class="pf-phone">
+    <div class="pf-scroll">
+      <div class="pf-px pf-row" style="padding-top:6px;padding-bottom:10px"><button class="pf-back"><i data-i="chevL"></i></button><div class="pf-f1"><div class="pf-h2">IncubersFit</div><div class="pf-dim">1 a 31 dez · 12/40 pessoas</div></div></div>
+      <div class="pf-px pf-col" style="gap:10px"><div class="pf-seg"><button class="on">Atividades</button><button>Ranking</button><button>Regras</button></div>
+        <div class="pf-card pf-row" style="padding:10px 12px"><div class="pf-thumb ph-run" style="border:0"></div><div class="pf-f1"><b style="font-size:14px">Corrida</b><div class="pf-dim">6,2 km · 38 min</div></div><span class="pf-pill g">+30</span></div>
+        <div class="pf-card" style="height:80px"></div></div>
+    </div>
+    <nav class="pf-tabs" data-on="desafios" data-badge="4"></nav>
+    <div class="pf-sheet-bg"></div>
+    <div class="pf-sheet">
+      <div class="pf-grab"></div>
+      <div class="pf-row" style="gap:10px"><div class="pf-ib d sm"><i data-i="flag" data-s="16"></i></div><div class="pf-f1"><div class="pf-h2">Denunciar foto</div><div class="pf-dim">Ana Souza · Corrida · hoje 07:12</div></div></div>
+      <div class="pf-mut" style="margin:14px 0 2px">Qual o problema?</div>
+      <div>
+        <div class="pf-li"><span class="pf-rd"></span><span class="pf-f1">Nudez ou conteúdo sexual</span></div>
+        <div class="pf-li"><span class="pf-rd"></span><span class="pf-f1">Violência</span></div>
+        <div class="pf-li"><span class="pf-rd"></span><span class="pf-f1">Ódio ou assédio</span></div>
+        <div class="pf-li"><span class="pf-rd"></span><span class="pf-f1">Spam ou propaganda</span></div>
+        <div class="pf-li"><span class="pf-rd on"></span><span class="pf-f1" style="font-weight:600">Foto que não é da atividade</span></div>
+        <div class="pf-li"><span class="pf-rd"></span><span class="pf-f1">Outro</span></div>
+      </div>
+      <div class="pf-card pf-row" style="padding:10px 12px;margin-top:8px;background:var(--sfm)">
+        <i data-i="eyeoff" data-s="16" data-c="#A1A6B2"></i><span class="pf-f1 pf-dim">A foto some para você na hora. O organizador é avisado se mais alguém denunciar.</span>
+      </div>
+      <div class="pf-col" style="gap:8px;margin-top:12px">
+        <button class="pf-btn dg">Denunciar</button>
+        <button class="pf-btn gh"><i data-i="ban" data-s="15"></i>Bloquear Ana Souza</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 13. MODERAÇÃO DO ORGANIZADOR ============ -->
+<section class="stage" id="t13">
+  <h2><b>13</b>Moderação do organizador</h2>
+  <p>Vem do aviso "1 foto em revisão". Os pontos continuam valendo. Ações: manter, remover a foto, remover o participante ou banir do desafio.</p>
+  <div class="pf-phone">
+    <div class="pf-scroll">
+      <div class="pf-px pf-row" style="padding-top:6px;padding-bottom:10px">
+        <button class="pf-back"><i data-i="chevL"></i></button>
+        <div class="pf-f1"><div class="pf-h2">Denúncias</div><div class="pf-dim">IncubersFit · 1 para revisar</div></div>
+      </div>
+      <div class="pf-px pf-col">
+        <div class="pf-card" style="padding:12px">
+          <div class="pf-row" style="gap:10px;margin-bottom:10px">
+            <span class="pf-av" style="background:#7BFF5C">HD</span>
+            <div class="pf-f1"><div style="font-weight:700">Henrique Dias</div><div class="pf-mut">Musculação · 50 min · hoje 06:50</div></div>
+            <span class="pf-pill g">+50</span>
+          </div>
+          <div class="pf-blur"><div class="img ph-gym"></div><div class="tag"><i data-i="eyeoff" data-s="22"></i>Oculta para todos<span class="pf-mut" style="font-weight:600">Toque para ver</span></div></div>
+          <div class="pf-row" style="margin-top:10px;gap:6px"><span class="pf-pill d">2 denúncias</span><span class="pf-mut">ontem e hoje</span></div>
+          <div class="pf-col" style="gap:4px;margin-top:8px">
+            <div class="pf-dim">• Nudez ou conteúdo sexual</div>
+            <div class="pf-dim">• Foto que não é da atividade</div>
+          </div>
+          <div class="pf-mut" style="margin-top:8px">Os 50 pts continuam contando no ranking.</div>
+        </div>
+        <div class="pf-row" style="gap:8px">
+          <button class="pf-btn sec" style="flex:1"><i data-i="check" data-s="15" data-w="3"></i>Manter</button>
+          <button class="pf-btn dg" style="flex:1"><i data-i="trash" data-s="15"></i>Remover foto</button>
+        </div>
+        <div class="pf-card" style="padding:4px 14px">
+          <div class="pf-li"><i data-i="userx" data-s="18" data-c="#A1A6B2"></i><div class="pf-f1"><div style="font-weight:600">Remover participante</div><div class="pf-mut">Pode pedir para voltar</div></div><i data-i="chevR" data-s="16" data-c="#6B7180"></i></div>
+          <div class="pf-li"><i data-i="ban" data-s="18" data-c="#F43F5E"></i><div class="pf-f1"><div style="font-weight:600;color:var(--dg)">Banir do desafio</div><div class="pf-mut">Não volta, nem com código novo</div></div><i data-i="chevR" data-s="16" data-c="#6B7180"></i></div>
+        </div>
+        <div class="pf-mut" style="text-align:center">Denúncias da capa ou contra você vão para a equipe do Persona Fit.</div>
+      </div>
+    </div>
+    <nav class="pf-tabs" data-on="desafios" data-badge="4"></nav>
+  </div>
+</section>
+
+</main>
+
+<script>
+/* Ícones: traços do Lucide (mesma biblioteca do app) */
+const P = {
+  plus:"M5 12h14M12 5v14", chevR:"m9 18 6-6-6-6", chevL:"m15 18-6-6 6-6",
+  trophy:"M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M4 22h16M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22M18 2H6v7a6 6 0 0 0 12 0V2Z",
+  users:"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75",
+  key:"M2.6 17.4A2 2 0 0 0 2 18.8V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.2a2 2 0 0 0 1.4-.6l.8-.8a6.5 6.5 0 1 0-4-4zM16.5 7.5h.01",
+  check:"M20 6 9 17l-5-5", x:"M18 6 6 18M6 6l12 12",
+  share:"M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8M16 6l-4-4-4 4M12 2v13",
+  flame:"M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z",
+  clock:"M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM12 6v6l4 2",
+  dumbbell:"M14.4 14.4 9.6 9.6M18.66 21.49a2 2 0 1 1-2.83-2.83l-1.77 1.77a2 2 0 1 1-2.83-2.83l6.36-6.36a2 2 0 1 1 2.83 2.83l-1.77 1.77a2 2 0 1 1 2.83 2.83zM21.5 21.5l-1.4-1.4M3.9 3.9 2.5 2.5M6.4 12.77a2 2 0 1 1-2.83-2.83l1.77-1.77a2 2 0 1 1-2.83-2.83l2.83-2.83a2 2 0 1 1 2.83 2.83l1.77-1.77a2 2 0 1 1 2.83 2.83z",
+  home:"M3 10l9-7 9 7v10a2 2 0 0 1-2 2h-4v-7H9v7H5a2 2 0 0 1-2-2z", chat:"M7.9 20A9 9 0 1 0 4 16.1L2 22Z",
+  user:"M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8z",
+  refresh:"M3 12a9 9 0 0 1 15-6.7L21 8M21 3v5h-5M21 12a9 9 0 0 1-15 6.7L3 16M3 21v-5h5",
+  award:"M12 2a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM15.48 12.89 17 22l-5-3-5 3 1.52-9.11",
+  pin:"M20 10c0 5-5.54 10.19-7.4 11.8a1 1 0 0 1-1.2 0C9.54 20.19 4 15 4 10a8 8 0 0 1 16 0M12 7a3 3 0 1 0 0 6 3 3 0 0 0 0-6z",
+  image:"M3 5h18v14H3zM8.5 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM21 15l-5-5L5 19",
+  flag:"M4 22V4M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1",
+  more:"M12 12h.01M19 12h.01M5 12h.01",
+  eyeoff:"M9.88 9.88a3 3 0 1 0 4.24 4.24M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68M6.61 6.61A13.53 13.53 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61M2 2l20 20",
+  ban:"M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM4.9 4.9l14.2 14.2",
+  userx:"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM17 8l5 5M22 8l-5 5",
+  alert:"M12 9v4M12 17h.01M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z",
+  trash:"M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2",
+  crown:"M11.56 3.27a.5.5 0 0 1 .88 0l2.95 5.6a1 1 0 0 0 1.52.29l4.27-3.66a.5.5 0 0 1 .8.52l-2.83 10.25a1 1 0 0 1-.96.73H5.81a1 1 0 0 1-.96-.73L2.02 6.02a.5.5 0 0 1 .8-.52l4.27 3.66a1 1 0 0 0 1.52-.29zM5 21h14",
+  zap:"M13 2 3 14h9l-1 8 10-12h-9l1-8z",
+  loader:"M21 12a9 9 0 1 1-6.22-8.56",
+  lock:"M5 11h14v11H5zM7 11V7a5 5 0 0 1 10 0v4",
+  sliders:"M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6",
+};
+const svg = (n, s = 18, w = 2, c = "currentColor") =>
+  `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;display:block"><path d="${P[n] || ""}"/></svg>`;
+
+/* Barra de abas igual a app/(tabs)/_layout.tsx, com Desafios (Trophy) entre Treino e Perfil */
+const ABAS = [["home","home","Home"],["chat","chat","Chat"],["treino","dumbbell","Treino"],["desafios","trophy","Desafios"],["perfil","user","Perfil"]];
+document.querySelectorAll(".pf-tabs").forEach((nav) => {
+  const on = nav.dataset.on, badge = nav.dataset.badge;
+  nav.setAttribute("aria-label", "Abas do app");
+  nav.innerHTML = ABAS.map(([k, ic, l]) => `<div class="${k === on ? "on" : ""}"><span class="pf-tabic">${svg(ic, 22, k === on ? 2.5 : 2)}${k === "desafios" && badge ? `<span class="pf-badge">${badge}</span>` : ""}</span>${l}</div>`).join("");
+});
+/* Barra de status */
+document.querySelectorAll(".pf-phone").forEach((p) => {
+  p.insertAdjacentHTML("afterbegin", '<div class="pf-status"><span>9:41</span><span>5G · 87%</span></div>');
+});
+/* Ícones inline */
+document.querySelectorAll("i[data-i]").forEach((el) => {
+  el.outerHTML = svg(el.dataset.i, +(el.dataset.s || 18), +(el.dataset.w || 2), el.dataset.c || "currentColor");
+});
+</script>
+</body>
+</html>

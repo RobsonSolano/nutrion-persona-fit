@@ -22,6 +22,7 @@ import {
   pushAiUsageRow,
   pushTextModels,
 } from './pushAiUsage.ts';
+import { TIPOS_PUSH_DESAFIOS } from './pushDesafios.ts';
 
 const GROQ_API_KEY = Deno.env.get('GROQ_API_KEY');
 // Mesma cadeia do resto do projeto (groqRetry): secret GROQ_MODEL ou
@@ -62,6 +63,10 @@ const COOLDOWN_HOURS_BY_TYPE: Record<PushType, number> = {
   enrollment_declined: 0, // evento único, sempre enviar
   student_left_coach: 0, // evento único, sempre enviar
 };
+
+// Pushes transacionais dos Desafios não contam no teto nem no intervalo
+// mínimo dos pushes de IA.
+const EXCLUIDOS_DO_TETO = `(${TIPOS_PUSH_DESAFIOS.join(',')})`;
 
 const GLOBAL_DAILY_MAX = 3; // máx 3 pushes/dia
 const GLOBAL_MIN_GAP_MIN = 30; // 30 min entre 2 pushes consecutivos
@@ -309,6 +314,7 @@ async function countSentInLastHours(
     .select('id', { count: 'exact', head: true })
     .eq('user_id', userId)
     .eq('status', 'sent')
+    .not('type', 'in', EXCLUIDOS_DO_TETO)
     .gte('sent_at', since);
   if (error) {
     console.error('[pushAi] countSentInLastHours error', error);
@@ -327,6 +333,7 @@ async function minutesSinceLastSent(
     .select('sent_at')
     .eq('user_id', userId)
     .eq('status', 'sent')
+    .not('type', 'in', EXCLUIDOS_DO_TETO)
     .order('sent_at', { ascending: false })
     .limit(1)
     .maybeSingle();
