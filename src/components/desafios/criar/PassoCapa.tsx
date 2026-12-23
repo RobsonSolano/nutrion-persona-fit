@@ -1,8 +1,8 @@
 import { Pressable, Text, View } from 'react-native';
 import { ChevronLeft, ChevronRight } from 'lucide-react-native';
 import CapaDesafio from '@/components/desafios/CapaDesafio';
+import SeletorCapa, { SeloVerificandoFoto } from '@/components/desafios/SeletorCapa';
 import { Input } from '@/components/ui';
-import { CAPAS, rotuloCapa, type CapaPreset } from '@/lib/desafioCapas';
 import { DESCRICAO_MAX, INICIO_MAX_DIAS, NOME_MAX, type ErrosPasso1, type FormDesafio } from '@/lib/challengeForm';
 import { somarDias } from '@/lib/diaLocal';
 import { rotuloData } from '@/lib/cardioFormat';
@@ -16,6 +16,13 @@ type Props = {
   erros?: ErrosPasso1;
   /** 'AAAA-MM-DD' de hoje (o pai calcula uma vez). */
   hoje: string;
+  /** Foto escolhida para a capa (sem ela, vale a capa pronta). */
+  fotoUri?: string | null;
+  /** Foto sendo preparada ou verificada. */
+  fotoOcupada?: boolean;
+  verificandoFoto?: boolean;
+  onEscolherFoto: () => void;
+  onRemoverFoto: () => void;
 };
 
 /** Seletor de dia `< 05 jan 2027 >` em JS (sem date picker), limitado a [min, max]. */
@@ -88,35 +95,53 @@ function SeletorDia({
 }
 
 /** Passo 1: capa, nome, descrição e datas. Controlado: valor + onChange. */
-export default function PassoCapa({ valor, onChange, erros = {}, hoje }: Props) {
+export default function PassoCapa({
+  valor,
+  onChange,
+  erros = {},
+  hoje,
+  fotoUri,
+  fotoOcupada,
+  verificandoFoto,
+  onEscolherFoto,
+  onRemoverFoto,
+}: Props) {
   return (
     <View style={{ gap: 16 }}>
-      <CapaDesafio preset={valor.capa} nome={valor.nome.trim() || 'Nome do desafio'} altura={124} raio={20} />
-
-      <View className="flex-row" style={{ gap: 10 }}>
-        {CAPAS.map((c: CapaPreset) => {
-          const ativa = c === valor.capa;
-          return (
-            <Pressable
-              key={c}
-              testID={`desafio-capa-${c}`}
-              accessibilityRole="button"
-              accessibilityLabel={rotuloCapa(c)}
-              accessibilityState={{ selected: ativa }}
-              onPress={() => onChange({ capa: c })}
-              className="flex-1 active:opacity-80"
-              style={{
-                borderRadius: 14,
-                borderWidth: 2,
-                borderColor: ativa ? colors.accent : 'transparent',
-                padding: 2,
-              }}
-            >
-              <CapaDesafio preset={c} altura={44} raio={11} mostrarIcone={false} />
-            </Pressable>
-          );
-        })}
+      <View>
+        <CapaDesafio
+          preset={valor.capa}
+          nome={valor.nome.trim() || 'Nome do desafio'}
+          altura={124}
+          raio={20}
+          fotoUri={fotoUri}
+        />
+        {verificandoFoto && <SeloVerificandoFoto testID="desafio-capa-verificando" />}
       </View>
+
+      <SeletorCapa
+        prefixo="desafio"
+        preset={valor.capa}
+        fotoSelecionada={!!fotoUri}
+        onPreset={(capa) => {
+          onRemoverFoto();
+          onChange({ capa });
+        }}
+        onFoto={onEscolherFoto}
+        ocupado={fotoOcupada}
+      />
+
+      {!!fotoUri && (
+        <Pressable
+          testID="desafio-capa-remover-foto"
+          accessibilityRole="button"
+          hitSlop={8}
+          onPress={onRemoverFoto}
+          className="self-end active:opacity-60"
+        >
+          <Text className="text-accent text-xs font-semibold">Remover foto</Text>
+        </Pressable>
+      )}
 
       <Input
         label="Nome"

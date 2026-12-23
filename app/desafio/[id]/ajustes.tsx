@@ -14,11 +14,14 @@ import { Button, Card, ConfirmModal, Input, Screen } from '@/components/ui';
 import type { ConfirmAction } from '@/components/ui';
 import { useAlert } from '@/components/GlobalAlertProvider';
 import CapaDesafio from '@/components/desafios/CapaDesafio';
+import CapaDesafioRemota from '@/components/desafios/CapaDesafioRemota';
+import SeletorCapa, { SeloVerificandoFoto } from '@/components/desafios/SeletorCapa';
 import PassoAjustes from '@/components/desafios/criar/PassoAjustes';
 import PassoPontuacao from '@/components/desafios/criar/PassoPontuacao';
 import ListaMembros, { ListaBanidos } from '@/components/desafios/ajustes/ListaMembros';
 import { useAjustesDesafio } from '@/hooks/useAjustesDesafio';
 import { useCatalogoAtividades } from '@/hooks/useCatalogoAtividades';
+import { useFotoCapa, useInvalidarCapa } from '@/hooks/useFotoCapa';
 import { useGuardaDesafios } from '@/hooks/useGuardaDesafios';
 import {
   DESCRICAO_MAX,
@@ -31,7 +34,7 @@ import {
 } from '@/lib/challengeForm';
 import { rotuloData } from '@/lib/cardioFormat';
 import { voltarOuIr } from '@/lib/voltarOuIr';
-import { CAPAS, rotuloCapa, type CapaPreset } from '@/lib/desafioCapas';
+import { acaoCapaAoSalvar, capaEhFoto, temMudancaDeCapa } from '@/lib/desafioCapaEdicao';
 import {
   formDeDetalhe,
   montarPayloadEdicao,
@@ -42,6 +45,7 @@ import { ehDesafioNaoEncontrado } from '@/lib/desafiosErro';
 import { somarDias } from '@/lib/diaLocal';
 import { friendlyMessage } from '@/lib/friendlyError';
 import { captureError } from '@/lib/sentry';
+import { enviarCapa, removerFotoCapa } from '@/services/desafioCapa';
 import { colors } from '@/lib/theme';
 import type { MembroBanido, MembroDesafio } from '@/types/desafios';
 
@@ -136,6 +140,11 @@ export default function AjustesDesafioScreen() {
   // Depois de salvar, o formulário volta a espelhar o servidor.
   const ressincronizar = useRef(false);
   const saiu = useRef(false);
+  const capa = useFotoCapa();
+  const invalidarCapa = useInvalidarCapa();
+  // Tocou numa capa pronta desde o último salvar (tira a foto ao salvar).
+  const [presetEscolhido, setPresetEscolhido] = useState(false);
+  const [salvandoForm, setSalvandoForm] = useState(false);
 
   useEffect(() => {
     if (!original) return;
@@ -182,18 +191,40 @@ export default function AjustesDesafioScreen() {
       return { scoring_preset: editado.modo };
     }
   }, [original, editado, estado]);
-  const alterado = Object.keys(payload).length > 0;
+  const edicaoCapa = {
+    tinhaFoto: !!d?.cover_path,
+    fotoNova: !!capa.fotoUri,
+    presetEscolhido,
+    encerrado,
+  };
+  const alterado = Object.keys(payload).length > 0 || temMudancaDeCapa(edicaoCapa);
 
   const mudar = (patch: Partial<FormDesafio>) => setEditado((f) => (f ? { ...f, ...patch } : f));
 
   async function salvar() {
-    if (!original || !editado || processando) return;
+    if (!original || !editado || processando || capa.ocupada) return;
     setTentou(true);
     if (!formValido) return;
     setProcessando(true);
+    setSalvandoForm(true);
     try {
-      ressincronizar.current = true;
-      await a.salvar(montarPayloadEdicao(original, editado, estado));
+      const mudancas = montarPayloadEdicao(original, editado, estado);
+      if (Object.keys(mudancas).length > 0) {
+        ressincronizar.current = true;
+        await a.salvar(mudancas);
+      }
+      const acao = acaoCapaAoSalvar(edicaoCapa);
+      if (acao !== 'nada') {
+        try {
+          if (acao === 'enviar' && capa.fotoUri) await enviarCapa(id, capa.fotoUri);
+          else await removerFotoCapa(id);
+        } finally {
+          // Mesmo com erro: o arquivo pode ter sido trocado antes da falha.
+          await invalidarCapa(id);
+        }
+      }
+      capa.limpar();
+      setPresetEscolhido(false);
       setTentou(false);
       alert.showAlert({ title: 'Salvo', message: 'Alterações salvas.', type: 'success' });
     } catch (e) {
@@ -202,6 +233,7 @@ export default function AjustesDesafioScreen() {
       alert.showError(e);
     } finally {
       setProcessando(false);
+      setSalvandoForm(false);
     }
   }
 
@@ -324,31 +356,39 @@ export default function AjustesDesafioScreen() {
                 </Text>
               ) : (
                 <>
-                  <CapaDesafio preset={editado.capa} nome={editado.nome.trim() || d.name} altura={110} raio={20} />
-                  <View className="flex-row" style={{ gap: 10 }}>
-                    {CAPAS.map((c: CapaPreset) => {
-                      const ativa = c === editado.capa;
-                      return (
-                        <Pressable
-                          key={c}
-                          testID={`ajustes-capa-${c}`}
-                          accessibilityRole="button"
-                          accessibilityLabel={rotuloCapa(c)}
-                          accessibilityState={{ selected: ativa }}
-                          onPress={() => mudar({ capa: c })}
-                          className="flex-1 active:opacity-80"
-                          style={{
-                            borderRadius: 14,
-                            borderWidth: 2,
-                            borderColor: ativa ? colors.accent : 'transparent',
-                            padding: 2,
-                          }}
-                        >
-                          <CapaDesafio preset={c} altura={44} raio={11} mostrarIcone={false} />
-                        </Pressable>
-                      );
-                    })}
+                  <View>
+                    {capa.fotoUri ? (
+                      <CapaDesafio
+                        preset={editado.capa}
+                        nome={editado.nome.trim() || d.name}
+                        altura={110}
+                        raio={20}
+                        fotoUri={capa.fotoUri}
+                      />
+                    ) : (
+                      <CapaDesafioRemota
+                        preset={editado.capa}
+                        nome={editado.nome.trim() || d.name}
+                        altura={110}
+                        raio={20}
+                        coverPath={capaEhFoto(edicaoCapa) ? d.cover_path : null}
+                      />
+                    )}
+                    {capa.verificando && <SeloVerificandoFoto testID="ajustes-capa-verificando" />}
                   </View>
+                  <SeletorCapa
+                    prefixo="ajustes"
+                    preset={editado.capa}
+                    fotoSelecionada={capaEhFoto(edicaoCapa)}
+                    onPreset={(c) => {
+                      capa.limpar();
+                      setPresetEscolhido(true);
+                      mudar({ capa: c });
+                    }}
+                    onFoto={() => void capa.escolher()}
+                    ocupado={capa.ocupada}
+                    desabilitado={processando}
+                  />
                   <Input
                     label="Nome"
                     value={editado.nome}
@@ -405,8 +445,8 @@ export default function AjustesDesafioScreen() {
               <Button
                 label="Salvar"
                 fullWidth
-                disabled={!alterado}
-                loading={processando && a.salvando}
+                disabled={!alterado || capa.ocupada}
+                loading={salvandoForm}
                 testID="ajustes-salvar"
                 onPress={salvar}
               />

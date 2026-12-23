@@ -14,6 +14,8 @@ import { useTermosDesafios } from '@/hooks/useTermosDesafios';
 import { useCatalogoAtividades } from '@/hooks/useCatalogoAtividades';
 import { useMeusDesafios } from '@/hooks/useMeusDesafios';
 import { useCriarDesafio } from '@/hooks/useCriarDesafio';
+import { useFotoCapa, useInvalidarCapa } from '@/hooks/useFotoCapa';
+import { enviarCapa } from '@/services/desafioCapa';
 import { useEntitlement } from '@/hooks/useEntitlement';
 import {
   estadoInicialDesafio,
@@ -29,6 +31,7 @@ import {
 import { precisaPremiumParaNovo } from '@/lib/desafioLimite';
 import { diaLocalIso } from '@/lib/diaLocal';
 import { handleNeedsUpgrade } from '@/lib/paywall';
+import { captureError } from '@/lib/sentry';
 import { colors } from '@/lib/theme';
 
 type Passo = 1 | 2 | 3;
@@ -50,12 +53,15 @@ export default function NovoDesafioScreen() {
   const [tentou, setTentou] = useState<Record<Passo, boolean>>({ 1: false, 2: false, 3: false });
   const [termosAbertos, setTermosAbertos] = useState(false);
   const enviando = useRef(false);
+  const [salvando, setSalvando] = useState(false);
 
   const termos = useTermosDesafios();
   const catalogo = useCatalogoAtividades();
   const meus = useMeusDesafios();
   const entitlement = useEntitlement();
   const criar = useCriarDesafio();
+  const capa = useFotoCapa();
+  const invalidarCapa = useInvalidarCapa();
 
   const avisoLimite = precisaPremiumParaNovo({
     tier: entitlement.data?.tier,
@@ -92,6 +98,8 @@ export default function NovoDesafioScreen() {
   }
 
   function voltar() {
+    // Criando e enviando a capa: o desafio já pode existir, não dá para voltar.
+    if (enviando.current) return;
     if (passo === 1) router.back();
     else setPasso((p) => (p - 1) as Passo);
   }
@@ -99,18 +107,33 @@ export default function NovoDesafioScreen() {
   async function enviar() {
     if (enviando.current) return;
     enviando.current = true;
+    setSalvando(true);
     try {
       const resultado = await criar.mutateAsync(montarPayloadDesafio(form));
+      if (capa.fotoUri) {
+        try {
+          await enviarCapa(resultado.id, capa.fotoUri);
+        } catch (e) {
+          captureError(e, { tela: 'desafio-novo-capa' });
+          alert.showAlert({
+            title: 'Capa',
+            message: 'Não deu para enviar a foto da capa. Você pode trocar nos Ajustes.',
+          });
+        }
+        void invalidarCapa(resultado.id);
+      }
       router.replace(`/desafio/${resultado.id}/convite` as Href);
     } catch (err) {
       // PT402 challenge_multi abre o paywall; qualquer outro erro vira alerta.
       if (!handleNeedsUpgrade(err)) alert.showError(err);
     } finally {
       enviando.current = false;
+      setSalvando(false);
     }
   }
 
   async function aoCriar() {
+    if (capa.ocupada) return;
     // Última conferência: se algum passo anterior ficou inválido, volta para ele.
     for (const p of [1, 2, 3] as Passo[]) {
       if (!passoValido(p)) {
@@ -186,7 +209,17 @@ export default function NovoDesafioScreen() {
                   description="No plano grátis você pode estar em 1 desafio por vez. Toque para ver os planos."
                 />
               )}
-              <PassoCapa valor={form} onChange={mudar} erros={tentou[1] ? erros1 : {}} hoje={hoje} />
+              <PassoCapa
+                valor={form}
+                onChange={mudar}
+                erros={tentou[1] ? erros1 : {}}
+                hoje={hoje}
+                fotoUri={capa.fotoUri}
+                fotoOcupada={capa.ocupada}
+                verificandoFoto={capa.verificando}
+                onEscolherFoto={() => void capa.escolher()}
+                onRemoverFoto={capa.limpar}
+              />
             </>
           )}
           {passo === 2 && (
@@ -213,7 +246,8 @@ export default function NovoDesafioScreen() {
             <Button
               label={ultimo ? 'Criar' : 'Continuar'}
               onPress={ultimo ? aoCriar : continuar}
-              loading={criar.isPending}
+              loading={salvando}
+              disabled={capa.ocupada}
               testID={ultimo ? 'desafio-novo-criar' : 'desafio-novo-continuar'}
             />
           </View>
