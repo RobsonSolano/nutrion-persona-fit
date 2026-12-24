@@ -24,6 +24,13 @@ export function dataHoraNoFuso(iso: string, fuso: string): string {
   return r ? `${dois(r.getUTCDate())}/${dois(r.getUTCMonth() + 1)} às ${hhmm(r)}` : '';
 }
 
+const PRAZO_EDITAR_MS = 24 * 60 * 60 * 1000;
+
+/** Quanto falta do prazo de Editar/Remover (24 h do cadastro); negativo = venceu. */
+export function msAteFimDoPrazo(createdAt: string, agora: number): number {
+  return Date.parse(createdAt) + PRAZO_EDITAR_MS - agora;
+}
+
 /** "22:00 · 1 h 30": início e tempo total; ISO inválido → só o total. */
 export function inicioETotalDetalhe(
   d: Pick<DetalheLancamento, 'started_at' | 'total_minutes' | 'timezone'>,

@@ -394,7 +394,7 @@ export default function LancarDesafioScreen() {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       alert.showAlert({
         title: 'Lançamento atualizado',
-        message: `Agora vale ${r.points_raw} pts.`,
+        message: `Agora vale ${r.points_counted} pts.`,
         type: 'success',
       });
       if (montada.current) router.back();

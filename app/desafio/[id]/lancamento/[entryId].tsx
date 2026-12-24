@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, AppState, Image, Pressable, ScrollView, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { Avatar, Card, Screen } from '@/components/ui';
@@ -16,6 +16,7 @@ import { SELO_DATA_FOTO } from '@/lib/desafioDataFoto';
 import {
   inicioETotalDetalhe,
   linhaAtividadeDetalhe,
+  msAteFimDoPrazo,
   textoComposicaoPontos,
 } from '@/lib/desafioDetalheLancamento';
 import { ehDesafioNaoEncontrado } from '@/lib/desafiosErro';
@@ -56,7 +57,29 @@ function Foto({ uri, path }: { uri: string; path: string | null }) {
   );
 }
 
+/** False quando as 24 h vencem com a tela aberta. O `pode_editar` do servidor segue valendo. */
+function useDentroDoPrazo(createdAt: string): boolean {
+  const [, reavaliar] = useState(0);
+  const resta = msAteFimDoPrazo(createdAt, Date.now());
+
+  useEffect(() => {
+    const falta = msAteFimDoPrazo(createdAt, Date.now());
+    const timer = falta >= 0 ? setTimeout(() => reavaliar((n) => n + 1), falta + 1) : undefined;
+    // Em segundo plano o timer pode atrasar.
+    const sub = AppState.addEventListener('change', (estado) => {
+      if (estado === 'active') reavaliar((n) => n + 1);
+    });
+    return () => {
+      clearTimeout(timer);
+      sub.remove();
+    };
+  }, [createdAt]);
+
+  return resta >= 0;
+}
+
 function Conteudo({ d, onRemovido }: { d: DetalheLancamento; onRemovido: () => void }) {
+  const dentroDoPrazo = useDentroDoPrazo(d.created_at);
   const autor = d.is_mine ? 'Você' : d.full_name ?? 'Participante';
 
   return (
@@ -124,7 +147,7 @@ function Conteudo({ d, onRemovido }: { d: DetalheLancamento; onRemovido: () => v
 
       <SobreAFoto detalhe={d} />
 
-      {d.pode_editar && (
+      {d.pode_editar && dentroDoPrazo && (
         <AcoesDoLancamento
           challengeId={d.challenge_id}
           entryId={d.entry_id}

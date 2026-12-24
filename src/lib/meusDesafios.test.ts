@@ -74,6 +74,11 @@ describe('subtituloCard', () => {
     expect(subtituloCard(r)).toBe('1 a 31 dez · 12 pessoas · Campeão');
   });
 
+  it('uma pessoa só fica no singular', () => {
+    const r = resumo({ estado: 'encerrado', my_rank: null, members_count: 1 });
+    expect(subtituloCard(r)).toBe('1 a 31 dez · 1 pessoa');
+  });
+
   it('encerrado sem posição mostra só N pessoas', () => {
     expect(subtituloCard(resumo({ estado: 'encerrado', my_rank: null }))).toBe('1 a 31 dez · 12 pessoas');
   });

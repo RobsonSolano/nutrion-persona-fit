@@ -5,6 +5,7 @@ import {
   inicioETotalDetalhe,
   linhaAtividadeDetalhe,
   linhasSobreAFoto,
+  msAteFimDoPrazo,
   textoComposicaoPontos,
 } from './desafioDetalheLancamento';
 import type { AtividadeDetalheLancamento, PontosDoLancamento } from '@/types/desafios';
@@ -130,5 +131,22 @@ describe('inicioETotalDetalhe', () => {
 
   it('mostra só o total quando a data é inválida', () => {
     expect(inicioETotalDetalhe({ started_at: 'x', total_minutes: 90, timezone: SP })).toBe('1 h 30');
+  });
+});
+
+describe('msAteFimDoPrazo', () => {
+  const criado = '2026-12-22T12:00:00Z';
+  const fim = Date.parse('2026-12-23T12:00:00Z');
+
+  it('devolve o que falta das 24 h', () => {
+    expect(msAteFimDoPrazo(criado, fim - 60_000)).toBe(60_000);
+  });
+
+  it('no limite exato ainda vale (0), como no servidor', () => {
+    expect(msAteFimDoPrazo(criado, fim)).toBe(0);
+  });
+
+  it('vencido → negativo', () => {
+    expect(msAteFimDoPrazo(criado, fim + 1)).toBe(-1);
   });
 });
