@@ -4,7 +4,9 @@ import {
   diaLocalDoDesafio,
   estadoDesafio,
   hojeDoDesafio,
+  instanteNoFuso,
   limitesPeriodo,
+  relogioNoFuso,
   ROTULO_PERIODO,
   rotuloDiaFeed,
   rotuloPeriodoDesafio,
@@ -96,5 +98,25 @@ describe('agruparPorDia', () => {
   });
   it('vazio', () => {
     expect(agruparPorDia([], '2026-12-20')).toEqual([]);
+  });
+});
+
+describe('instanteNoFuso', () => {
+  it('hora local do desafio vira instante', () => {
+    expect(instanteNoFuso('2026-12-22', 21, 58, 0, 'America/Sao_Paulo').toISOString()).toBe(
+      '2026-12-23T00:58:00.000Z',
+    );
+  });
+  it('fuso desconhecido cai em São Paulo', () => {
+    expect(instanteNoFuso('2026-12-31', 23, 0, 30, 'Marte/Olympus').toISOString()).toBe(
+      '2027-01-01T02:00:30.000Z',
+    );
+  });
+});
+
+describe('relogioNoFuso', () => {
+  it('os campos UTC trazem o relógio local do desafio', () => {
+    const r = relogioNoFuso(new Date('2027-01-01T01:05:00Z'), 'America/Sao_Paulo');
+    expect([r.getUTCDate(), r.getUTCMonth(), r.getUTCHours(), r.getUTCMinutes()]).toEqual([31, 11, 22, 5]);
   });
 });

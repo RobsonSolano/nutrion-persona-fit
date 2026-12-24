@@ -376,6 +376,7 @@ cada 10 min = 10 + 25 + 9 = **44**. O teto diário corta depois, sobre o total d
 - `points_raw` calculado só no servidor; lançamento e atividades gravados na mesma transação (ou tudo, ou nada).
 
 ### DS-66 — Atividades do desafio mostram o lançamento
+> Layout substituído pela lista compacta do DS-70 (Fase 1.6); os dados do item continuam os mesmos.
 - Cada item do feed (agrupado por dia, como hoje) mostra **foto**, **título**, autor, hora de início, tempo total, pontos e a
   lista das atividades (nome, duração, km e kcal quando houver, selo LIVRE no Outro). Tocar na foto abre em tela cheia.
 - A foto é lida por URL assinada; lançamento antigo sem foto aparece só com os textos.
@@ -398,6 +399,96 @@ cada 10 min = 10 + 25 + 9 = **44**. O teto diário corta depois, sobre o total d
   migration faz `add_challenge_entry` recusar com `app_desatualizado` (o app antigo mostra o erro genérico) e remove as
   colunas obsoletas. Antes de ligar a chave geral (DS-01), a transição tem de ter acabado.
 - Verificável: com a migration aplicada, o build atual (sem o OTA novo) lança, vê o feed e o ranking sem erro.
+
+## Fase 1.6 — Lista compacta, detalhe do lançamento e data da foto (decidido 2026-12-23)
+
+Pedido do dono depois de usar o lançamento novo em produção. A Fase 1, a capa por foto e a Fase 1.5 estão no ar
+(migrations até `20261222150000`, que não podem ser editadas). Tudo daqui vai numa **migration nova** depois dela e sai
+por OTA na 1.6.0 (sem módulo nativo novo).
+
+**Por que a data da foto:** evitar que alguém vá à academia 1 dia, tire fotos para a semana toda e vá subindo nos outros
+dias. O sistema **não bloqueia nem tira pontos**: só avisa quem lança e mostra ao grupo (o organizador fiscaliza e
+conversa com a pessoa).
+
+**Fatos conferidos no código (2026-12-23):**
+- `expo-image-picker` 17.0.11 aceita `exif: true` em `launchCameraAsync` e `launchImageLibraryAsync` (iOS e Android) e
+  devolve `asset.exif` e `asset.fileName`. Nada nativo novo.
+- O EXIF se perde na conversão para WebP (DS-20): a data tem de ser lida **na escolha da foto**, antes de comprimir.
+- `delete_challenge_entry` deixa apagar até **24 h depois de `created_at`** (`lancamento_prazo_apagar`).
+- `_challenge_media_pode_apagar_lancamento` (20261222150000) só impede apagar o arquivo cujo **nome é o id do lançamento**
+  e que está em `photo_path`. Com troca de foto (arquivo com outro nome), isso deixaria o autor apagar e reenviar a foto
+  publicada sem passar pelo filtro: a migration nova tem de checar só `photo_path = p_name` em qualquer lançamento.
+
+### Modelo de dados (Fase 1.6)
+- `challenge_entries` ganha: `photo_taken_at timestamptz` (data/hora da foto pelo EXIF; nula quando não há),
+  `photo_original_name text` (≤ 255, `fileName` do picker; nulo quando não há) e `updated_at timestamptz` (última edição;
+  nulo se nunca editado).
+- `photo_taken_at` é montado no app a partir de `DateTimeOriginal` (ou `DateTime`, se faltar) + `OffsetTimeOriginal`
+  quando existir; sem offset, a hora é lida no fuso do desafio (`America/Sao_Paulo`). Texto de EXIF inválido = nulo.
+- "Data diferente" é **calculado** (não gravado): `photo_taken_at` não nulo e
+  `(photo_taken_at at time zone c.timezone)::date <> local_day`. Uma função pura igual no app (`src/lib/`) e no SQL.
+- Foto trocada na edição vai para `{challenge_id}/{user_id}/{uuid novo}.webp` (o formato atual do caminho aceita qualquer
+  uuid); o arquivo antigo, sem nenhum lançamento apontando para ele, o app apaga depois da RPC (o que sobrar sai no DS-29).
+
+### RPCs (Fase 1.6, migration nova)
+- `add_challenge_checkin(p)` passa a aceitar `photo_taken_at` e `photo_original_name` **opcionais** (o OTA anterior não os
+  manda e continua funcionando).
+- Nova `challenge_entry_detail(p_entry_id)`: só membro ativo do desafio do lançamento (senão `desafio_nao_encontrado`);
+  devolve autor, título, dia, início, total, foto (`photo_path` se `visible`), `photo_taken_at`, `photo_original_name`,
+  `created_at`, `updated_at`, `data_foto_diferente`, `is_mine`, `pode_editar`, as atividades e a **composição dos pontos**
+  (por lançamento, cada atividade, tempo, km, kcal, total `points_raw`).
+- Nova `update_challenge_checkin(p_entry_id, p)`: mesmo payload e mesmas validações do `add_challenge_checkin`, só para o
+  autor, recalcula `points_raw` no servidor e devolve `points_counted` do dia (novo).
+- `challenge_feed_v2` e `challenge_feed` (app antigo) **não mudam**; a lista compacta usa o `challenge_feed_v2` como está.
+- `delete_challenge_entry` não muda.
+
+### DS-70 — Lista de Atividades compacta
+- Cada lançamento vira **uma linha**: miniatura **quadrada** da foto à esquerda (~64 px, cantos arredondados, recorte
+  centralizado) e, à direita, avatar pequeno + nome, **título**, resumo das atividades (ex.: "Musculação 1 h · Esteira
+  30 min"), hora de início e pontos à direita. Continua agrupada por dia ("Hoje", "Ontem", "Quarta, 16 dez").
+- Lançamento sem foto (antigo ou com a foto apagada no fim do desafio): a miniatura mostra o ícone da primeira atividade.
+- Verificável: com 5 lançamentos, todos cabem numa tela de iPhone padrão sem rolar o cabeçalho para fora (antes, 1 a 2).
+- Substitui o layout do DS-66 (foto grande em cima, dados embaixo).
+
+### DS-71 — Tela de detalhe do lançamento
+- QUANDO qualquer membro ativo toca num lançamento (dele ou de outro), ENTÃO abre a tela de detalhe com: foto grande
+  (tocar abre em tela cheia com zoom), título, autor, dia, início, tempo total, as atividades (nome, início, duração, km e
+  kcal quando houver, selo LIVRE) e a composição dos pontos (ex.: "Por lançamento 10 · Musculação 15 · Esteira 10 ·
+  Tempo 9 = 44").
+- Seção **"Sobre a foto"**: "Tirada em 22/12 às 21:58" (ou **"Foto sem data"**), "Arquivo: IMG_4821.HEIC" (some quando o
+  picker não informa) e "Lançado no app em 22/12 às 22:41" (`created_at`); "Editado em …" quando houver `updated_at`.
+- Quem não é membro ativo (pendente, removido, de fora) recebe "não encontrado" do servidor.
+
+### DS-72 — Editar e remover o próprio lançamento
+- No detalhe do **próprio** lançamento: **Editar** e **Remover**. No de outra pessoa: só visualização (sem os botões).
+- Os dois só aparecem (e o servidor só aceita) **até 24 h depois de cadastrado** e com o desafio **em andamento** — o mesmo
+  prazo que já vale para apagar. Fora disso: `lancamento_prazo_editar` / `lancamento_prazo_apagar`.
+- **Editar** abre o mesmo formulário do lançamento já preenchido: título, dia, horários, tempo total, atividades
+  (adicionar, editar, remover) e **Trocar foto** (a nova passa de novo pela compressão, pelo filtro de nudez e pelo aviso de
+  data, DS-73).
+- O servidor revalida tudo (janela retroativa contada a partir de agora, entrada da pessoa, período, plausibilidade,
+  máximo de lançamentos do **novo** dia sem contar o próprio) e recalcula `points_raw`. Se o dia mudar, o teto diário vale
+  para os dois dias (o ranking é calculado na hora, então o dia antigo perde e o novo ganha na próxima leitura). Grava
+  `updated_at`; `created_at` não muda.
+- **Remover** = DS-67 (confirmação, apaga lançamento, atividades e foto).
+- Verificável: editar a duração de um lançamento de Minutos muda os pontos no detalhe e no ranking; mover de hoje para
+  ontem tira os pontos de hoje e põe em ontem, respeitando o teto de cada dia.
+
+### DS-73 — Aviso de data da foto
+- Ao escolher a foto (câmera ou galeria), o app lê o EXIF (`exif: true`) **antes** da conversão para WebP e guarda
+  `photo_taken_at` e `photo_original_name` para enviar com o lançamento.
+- QUANDO a foto tem data e o **dia da foto** (no fuso do desafio) é diferente do **dia do lançamento**, ENTÃO o formulário
+  mostra, sem bloquear: **"A data da foto e o lançamento não batem. Você pode prosseguir, mas poderá não receber
+  pontuação."** O aviso reavalia quando a pessoa muda o dia do lançamento ou troca a foto.
+- Lançar hoje o treino de **ontem** com foto de **ontem** = sem aviso. Foto **sem data** no EXIF = sem aviso. Foto de hoje
+  num lançamento de ontem = aviso.
+- No detalhe (DS-71), quando não bate, aparece o selo discreto **"Data da foto diferente"** para todos os membros.
+- Nada automático: não bloqueia, não tira pontos e não avisa o organizador por push.
+
+### DS-74 — Compatibilidade
+- Com a migration nova aplicada, o app sem o OTA da Fase 1.6 (OTA da 1.5 e o 1.6.0 antigo) continua lançando, vendo o feed
+  e o ranking sem erro; seus lançamentos ficam com `photo_taken_at` nulo ("Foto sem data", sem selo).
+- A troca da policy de apagar foto (checar só `photo_path`) não muda nada para quem não edita.
 
 ## Fase 2 — Fotos e moderação (pré-requisito para liberar a todos)
 
@@ -531,6 +622,7 @@ cada 10 min = 10 + 25 + 9 = **44**. O teto diário corta depois, sobre o total d
 |---|---|---|---|
 | 1 | Núcleo: flag, aba, criar (modos prontos e Personalizado), convite, pedidos, lançar manual, atividades por dia, ranking, plano, painel (lista) | DS-01 a DS-19 (19) | Grupo real usa de ponta a ponta com capas prontas, só a lista de liberados |
 | 1.5 | Lançamento com foto obrigatória, título e várias atividades; migração dos dados; contrato antigo mantido na transição | DS-60 a DS-68 (9) | Lançar o exemplo do dono e ver foto, atividades e pontos; app sem o OTA novo continua lançando |
+| 1.6 | Lista compacta (miniatura quadrada), detalhe do lançamento com dados da foto, editar/remover o próprio, aviso de data da foto | DS-70 a DS-74 (5) | Lançar com foto de ontem e de hoje, abrir o detalhe com outra conta, editar e ver o ranking mudar |
 | 2 | Fotos (capa) e moderação completa + fila no painel | DS-20 a DS-29 (10; o lado do lançamento do DS-20/DS-22 já entra na 1.5) | Libera a chave geral; denúncia/ocultação testáveis com 3 contas |
 | 3 | Treino e cárdio preenchem o lançamento (falta só a foto); vários desafios por lançamento (com mais de 1) | DS-30, DS-31 (2) | Concluir treino/cárdio e ver o ponto no ranking |
 | 4 | Fechamento, vitórias, pushes de fim, relatório | DS-40 a DS-42 (3) | Rodar o job com data simulada e gerar a imagem |
@@ -551,6 +643,15 @@ cada 10 min = 10 + 25 + 9 = **44**. O teto diário corta depois, sobre o total d
   plano continua ativo e lançando mas não entra em novo, `desafios_bloqueados` impede criar/entrar, `auto_post` lança sem
   perguntar e não duplica a sessão, Personalizado sem nenhuma forma ligada ou sem máximo por dia é recusado, servidor e
   prévia do app dão os mesmos pontos.
+- Fase 1.6: vitest da regra de data (`dataFotoDiferente`): foto de ontem em lançamento de ontem = sem aviso; foto de
+  hoje em lançamento de ontem = aviso; sem data = sem aviso; foto 23:50 de Brasília com offset `-03:00` e sem offset no
+  mesmo dia; EXIF com offset de outro fuso convertido para o fuso do desafio; texto de EXIF inválido = sem data. Vitest da
+  leitura do EXIF (`DateTimeOriginal` → `DateTime` → nulo). SQL: `update_challenge_checkin` só pelo autor (outro membro e
+  não membro recebem não encontrado), depois de 24 h ou com desafio encerrado recusa, recalcula `points_raw`, mover de dia
+  muda o ranking dos dois dias com teto, máximo do novo dia não conta o próprio; `challenge_entry_detail` para membro ativo
+  sim, pendente/removido/de fora não, `data_foto_diferente` igual à função do app; policy do storage não deixa apagar foto
+  publicada com nome diferente do id; `add_challenge_checkin` sem os campos novos continua aceito. Tela: Simulador com foto
+  da galeria de outro dia (aviso aparece e some ao mudar o dia), detalhe com 2 contas (só o autor vê Editar/Remover).
 - Fase 1.5: vitest de `challengeScoring` com várias atividades (exemplo do dono: Presença 10, Minutos 90, Personalizado
   44; km/kcal somados; Outro sem km/kcal; mesma modalidade 2× soma 2×) e da regra de início/total (mais cedo, soma,
   edição manual para de recalcular). SQL: migração dos dados de teste (1 atividade por lançamento, `points_raw` igual ao
@@ -605,3 +706,13 @@ cada 10 min = 10 + 25 + 9 = **44**. O teto diário corta depois, sobre o total d
   para pontos por tempo.
 - **km opcional** nas atividades de distância (corrida, caminhada, bike…); calorias opcional em todas.
 - Pendente: como fica o "lançar automático" do treino/cárdio concluído (DS-30) com a foto obrigatória — proposta no DS-30.
+
+## Decisões tomadas (dono, 2026-12-23) — lista, detalhe e data da foto
+- **Lista compacta estilo GymRats:** miniatura quadrada pequena à esquerda, dados à direita, agrupada por dia (DS-70).
+- **Detalhe do lançamento para qualquer membro:** foto grande, dados, atividades com pontos e "Sobre a foto" (data/hora
+  da foto pelo EXIF, nome do arquivo enviado, data/hora do cadastro no app) — é como o organizador fiscaliza (DS-71).
+- **Próprio lançamento:** editar (inclusive trocar a foto) e remover, no mesmo prazo de apagar (24 h) e com o desafio em
+  andamento; dos outros, só ver (DS-72).
+- **Aviso de data da foto:** quando o dia da foto não bate com o dia do lançamento, avisa ("A data da foto e o lançamento
+  não batem. Você pode prosseguir, mas poderá não receber pontuação."); não bloqueia nem tira pontos; o detalhe mostra o
+  selo "Data da foto diferente" (DS-73).

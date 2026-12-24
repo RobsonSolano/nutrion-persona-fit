@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   apagarLancamento,
+  editarLancamento,
   enviarLancamento,
   lancarAtividade,
   listarFavoritosAtividades,
@@ -85,6 +86,24 @@ export function useLancarCheckin() {
         ),
         invalidarMeusDesafios(qc, userId),
         qc.invalidateQueries({ queryKey: queryKeys.desafioFavoritos(userId) }),
+      ]);
+    },
+  });
+}
+
+/** Edita o próprio lançamento (até 24 h). */
+export function useEditarCheckin(challengeId: string) {
+  const qc = useQueryClient();
+  const { user } = useAuth();
+  const invalidar = useInvalidarLancamentos(challengeId);
+  return useMutation({
+    mutationFn: editarLancamento,
+    // Também no erro: sem resposta, a edição pode ter sido gravada.
+    onSettled: async (_r, _e, { entryId }) => {
+      await Promise.all([
+        invalidar(),
+        qc.invalidateQueries({ queryKey: queryKeys.desafioFavoritos(user?.id ?? 'none') }),
+        qc.invalidateQueries({ queryKey: queryKeys.desafioLancamento(entryId) }),
       ]);
     },
   });

@@ -42,7 +42,7 @@ export function subtituloCard(resumo: DesafioResumo, opcoes: { semPosicao?: bool
   if (resumo.my_status === 'pending') return 'Pedido enviado · o organizador decide';
   const pessoas =
     resumo.estado === 'encerrado'
-      ? `${resumo.members_count} pessoas`
+      ? `${resumo.members_count} ${resumo.members_count === 1 ? 'pessoa' : 'pessoas'}`
       : `${resumo.members_count}/${MAX_MEMBROS_DESAFIO} pessoas`;
   const rank = resumo.my_rank;
 

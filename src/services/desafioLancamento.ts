@@ -4,9 +4,15 @@ import {
   copiarFotoLancamento,
   enviarFotoLancamento,
 } from './desafioFotoLancamento';
+import { executarEdicao, type PedidoEdicao } from '@/lib/desafioEdicao';
 import { executarEnvio, type PedidoEnvio, type ResultadoEnvio } from '@/lib/desafioEnvio';
 import { captureError } from '@/lib/sentry';
-import type { PayloadCheckin, PayloadLancamento, ResultadoLancamento } from '@/types/desafios';
+import type {
+  PayloadCheckin,
+  PayloadEdicaoCheckin,
+  PayloadLancamento,
+  ResultadoLancamento,
+} from '@/types/desafios';
 
 /** Confere a resposta das RPCs de lançar. */
 function lerResultado(data: unknown): ResultadoLancamento {
@@ -53,6 +59,34 @@ export function enviarLancamento(p: PedidoEnvio): Promise<ResultadoEnvio> {
       apagarFoto: apagarFotoLancamento,
       lancar: lancarCheckin,
       capturar: (e, challengeId) => captureError(e, { tela: 'desafio-lancar-envio', challengeId }),
+    },
+  });
+}
+
+/**
+ * `update_challenge_checkin`: só o autor, até 24 h e com o desafio em andamento.
+ * O servidor valida tudo de novo e recalcula os pontos.
+ */
+export async function editarCheckin(
+  entryId: string,
+  payload: PayloadEdicaoCheckin,
+): Promise<ResultadoLancamento> {
+  const { data, error } = await supabase.rpc('update_challenge_checkin', {
+    p_entry_id: entryId,
+    p: payload,
+  });
+  if (error) throw error;
+  return lerResultado(data);
+}
+
+/** Foto nova no storage (se trocou), a edição e a limpeza da foto antiga. */
+export function editarLancamento(p: PedidoEdicao): Promise<ResultadoLancamento> {
+  return executarEdicao({
+    ...p,
+    deps: {
+      enviarFoto: enviarFotoLancamento,
+      apagarFoto: apagarFotoLancamento,
+      editar: editarCheckin,
     },
   });
 }

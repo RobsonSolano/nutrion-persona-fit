@@ -7,7 +7,6 @@ import {
   filtrarCatalogo,
   montarPayloadLancamento,
   parseCalorias,
-  podeApagar,
   regraDoDesafio,
   validarLancamento,
 } from './challengeLancamento';
@@ -277,23 +276,6 @@ describe('parseCalorias', () => {
     expect(parseCalorias(' 350 ')).toBe(350);
     expect(parseCalorias('3,5')).toBeNaN();
     expect(parseCalorias('abc')).toBeNaN();
-  });
-});
-
-describe('podeApagar', () => {
-  const agora = new Date('2026-12-20T12:00:00.000Z');
-  it('autor com menos de 24 h', () => {
-    expect(podeApagar({ autorId: 'u1', meuId: 'u1', createdAtIso: '2026-12-20T11:00:00.000Z', agora })).toBe(true);
-    expect(podeApagar({ autorId: 'u1', meuId: 'u1', createdAtIso: '2026-12-19T12:00:01.000Z', agora })).toBe(true);
-  });
-  it('24 h ou mais: não', () => {
-    expect(podeApagar({ autorId: 'u1', meuId: 'u1', createdAtIso: '2026-12-19T12:00:00.000Z', agora })).toBe(false);
-    expect(podeApagar({ autorId: 'u1', meuId: 'u1', createdAtIso: '2026-12-10T12:00:00.000Z', agora })).toBe(false);
-  });
-  it('outra pessoa ou data inválida: não', () => {
-    expect(podeApagar({ autorId: 'u2', meuId: 'u1', createdAtIso: '2026-12-20T11:00:00.000Z', agora })).toBe(false);
-    expect(podeApagar({ autorId: 'u1', meuId: '', createdAtIso: '2026-12-20T11:00:00.000Z', agora })).toBe(false);
-    expect(podeApagar({ autorId: 'u1', meuId: 'u1', createdAtIso: 'lixo', agora })).toBe(false);
   });
 });
 

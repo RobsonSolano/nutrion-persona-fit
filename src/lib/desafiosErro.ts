@@ -35,6 +35,7 @@ const MENSAGENS: Record<string, MensagemDesafio> = {
   lancamento_velocidade_impossivel: { title: 'Confira os números', message: 'Esse ritmo não parece real. Confira a distância e o tempo.' },
   lancamento_calorias_invalidas: { title: 'Calorias', message: 'Confira as calorias informadas.' },
   lancamento_prazo_apagar: { title: 'Prazo', message: 'O prazo para apagar este lançamento já passou.' },
+  lancamento_prazo_editar: { title: 'Prazo', message: 'O prazo para editar este lançamento já passou.' },
   lancamento_sem_foto: { title: 'Foto', message: 'O lançamento precisa de uma foto. Tente enviar de novo.' },
   lancamento_sem_titulo: { title: 'Título', message: 'Dê um título ao lançamento.' },
   lancamento_atividades_quantidade: { title: 'Atividades', message: 'O lançamento precisa ter de 1 a 5 atividades.' },

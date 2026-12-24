@@ -46,7 +46,7 @@ export function ehArquivoDuplicado(err: unknown): boolean {
 }
 
 /** Erro com código veio do banco (nada foi gravado); sem código, não se sabe. */
-function recusadoPeloServidor(err: unknown): boolean {
+export function recusadoPeloServidor(err: unknown): boolean {
   if (typeof err !== 'object' || err === null) return false;
   const { code } = err as { code?: unknown };
   return typeof code === 'string' && code !== '';
@@ -63,7 +63,7 @@ export function erroDoTotal(totalMin: number | null): string | undefined {
   return totalMin > TOTAL_MAX_MIN ? MSG_CHECKIN.total : undefined;
 }
 
-async function colocarArquivo(acao: () => Promise<void>): Promise<void> {
+export async function colocarArquivo(acao: () => Promise<void>): Promise<void> {
   try {
     await acao();
   } catch (e) {

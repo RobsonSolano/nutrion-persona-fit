@@ -13,6 +13,7 @@ import {
   TITULO_MAX,
   validarLancamento,
 } from './challengeLancamento';
+import type { MetaFoto } from './desafioDataFoto';
 import type { CheckinPontuavel, TipoAtividade } from './challengeScoring';
 import type { AtividadeCatalogo, AtividadeCheckinPayload, PayloadCheckin } from '@/types/desafios';
 
@@ -69,6 +70,11 @@ export function formatarDuracao(min: number): string {
 /** 1320 → "22:00". */
 export function horaDeMinutos(min: number): string {
   return `${dois(Math.floor(min / 60))}:${dois(min % 60)}`;
+}
+
+/** Minutos desde 00:00 do instante, no fuso do aparelho (0 a 1439). */
+export function minutosDoDia(data: Date): number {
+  return data.getHours() * 60 + data.getMinutes();
 }
 
 /** "22:00" → 1320; texto que não é hora → null. */
@@ -216,21 +222,18 @@ export function validarCheckin(p: {
 
 // ---------------------------------------------------------------- payload
 
-/** JSON de `add_challenge_checkin`. Chamar só depois de `validarCheckin`. */
-export function montarPayloadCheckin(f: {
-  challengeId: string;
-  entryId: string;
-  checkinId: string;
+/** O que o lançamento novo e a edição enviam igual (tudo menos os ids). */
+export function montarCamposCheckin(f: {
   titulo: string;
   dia: string;
   inicioMin: number;
   totalMin: number;
   atividades: AtividadeRascunho[];
-}): PayloadCheckin {
+  /** Data e nome lidos na escolha da foto (DS-73). */
+  foto?: MetaFoto;
+}): Omit<PayloadCheckin, 'challenge_id' | 'entry_id' | 'checkin_id'> {
+  const { takenAt, nomeOriginal } = f.foto ?? {};
   return {
-    challenge_id: f.challengeId,
-    entry_id: f.entryId,
-    checkin_id: f.checkinId,
     title: f.titulo.trim(),
     started_at: instante(f.dia, f.inicioMin).toISOString(),
     total_minutes: f.totalMin,
@@ -248,6 +251,24 @@ export function montarPayloadCheckin(f: {
       if (!outro && a.calorias != null && a.calorias > 0) item.calories = Math.round(a.calorias);
       return item;
     }),
+    ...(takenAt ? { photo_taken_at: takenAt } : {}),
+    ...(nomeOriginal ? { photo_original_name: nomeOriginal } : {}),
+  };
+}
+
+/** JSON de `add_challenge_checkin`. Chamar só depois de `validarCheckin`. */
+export function montarPayloadCheckin(
+  f: Parameters<typeof montarCamposCheckin>[0] & {
+    challengeId: string;
+    entryId: string;
+    checkinId: string;
+  },
+): PayloadCheckin {
+  return {
+    challenge_id: f.challengeId,
+    entry_id: f.entryId,
+    checkin_id: f.checkinId,
+    ...montarCamposCheckin(f),
   };
 }
 

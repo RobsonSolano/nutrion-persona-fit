@@ -41,6 +41,7 @@ const CONTRATO = [
   'lancamento_atividades_quantidade',
   'lancamento_total_invalido',
   'lancamento_atividade_outro_dia',
+  'lancamento_prazo_editar',
 ];
 
 describe('mensagemDesafio', () => {
@@ -104,6 +105,7 @@ describe('códigos do lançamento com foto', () => {
     expect(mensagemDesafio('lancamento_atividades_quantidade')).toEqual({ title: 'Atividades', message: 'O lançamento precisa ter de 1 a 5 atividades.' });
     expect(mensagemDesafio('lancamento_total_invalido')).toEqual({ title: 'Tempo total', message: 'O tempo total deve ser de 1 min a 10 h.' });
     expect(mensagemDesafio('lancamento_atividade_outro_dia')).toEqual({ title: 'Atividades', message: 'Todas as atividades precisam ser no mesmo dia do lançamento.' });
+    expect(mensagemDesafio('lancamento_prazo_editar')).toEqual({ title: 'Prazo', message: 'O prazo para editar este lançamento já passou.' });
   });
 });
 

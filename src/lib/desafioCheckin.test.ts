@@ -232,6 +232,35 @@ describe('montarPayloadCheckin', () => {
       ],
     });
   });
+
+  const base = { ...ids, titulo: 'Treino', inicioMin: 1320, totalMin: 60, atividades: [ativ()] };
+  const semFoto = montarPayloadCheckin(base);
+  const takenAt = '2026-12-21T12:00:00.000Z';
+
+  it('leva a data e o nome da foto', () => {
+    expect(montarPayloadCheckin({ ...base, foto: { takenAt, nomeOriginal: 'IMG_1.HEIC' } })).toEqual({
+      ...semFoto,
+      photo_taken_at: takenAt,
+      photo_original_name: 'IMG_1.HEIC',
+    });
+  });
+
+  it('só manda o dado da foto que existe', () => {
+    expect(montarPayloadCheckin({ ...base, foto: { takenAt, nomeOriginal: null } })).toStrictEqual({
+      ...semFoto,
+      photo_taken_at: takenAt,
+    });
+    expect(montarPayloadCheckin({ ...base, foto: { takenAt: null, nomeOriginal: 'a.jpg' } })).toStrictEqual({
+      ...semFoto,
+      photo_original_name: 'a.jpg',
+    });
+  });
+
+  it('sem dado de foto, o payload é o de sempre', () => {
+    expect(montarPayloadCheckin({ ...base, foto: { takenAt: null, nomeOriginal: null } })).toStrictEqual(semFoto);
+    expect(Object.keys(semFoto)).not.toContain('photo_taken_at');
+    expect(Object.keys(semFoto)).not.toContain('photo_original_name');
+  });
 });
 
 describe('paraPontuacao', () => {
