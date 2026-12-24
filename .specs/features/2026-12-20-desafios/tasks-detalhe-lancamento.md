@@ -333,6 +333,8 @@
 - DS-63: "QUANDO a pessoa edita um desses campos à mão, ENTÃO ele deixa de ser recalculado (um 'Recalcular' volta ao automático)."
 - Contrato deste arquivo: "Payload de `update_challenge_checkin`", "Storage", "Código de erro novo" e "App" (itens da T33, T36, T37 e T38).
 **Ler antes:**
+
+**Ajuste da onda 2 (T36) — faz parte desta tarefa:** na tela de detalhe do lançamento, o início no cabeçalho usa `resumoLancamento` (fuso do aparelho) enquanto as atividades e "Sobre a foto" usam o fuso do desafio. Usar o fuso do desafio também no cabeçalho (o mesmo `relogioNoFuso` de `src/lib/challengePeriods.ts`). Reaproveitar `avisoDataFoto` de `lancar.tsx` (T37) no modo edição.
 - `app/desafio/[id]/lancar.tsx` (inteiro, já com o aviso da T37: estados do formulário, `cabecalho`/`aplicarAtividades`/`recalcular`, `diasPermitidos`, `EditorAtividade`, `salvar()`, bloco "Lançar em", `ConfirmModal` de descarte).
 - `src/lib/desafioEnvio.ts` e `src/lib/desafioEnvio.test.ts` (`executarEnvio` com `DepsEnvio`: o padrão a imitar em `executarEdicao` — arquivo duplicado aceito, `recusadoPeloServidor` apaga o arquivo novo, sem resposta guarda para nova tentativa).
 - `src/services/desafioLancamento.ts` (`lerResultado`, `lancarCheckin`, `enviarLancamento`: como ligar as deps reais) e `src/services/desafioFotoLancamento.ts` (`enviarFotoLancamento`, `apagarFotoLancamento` que nunca lança).
