@@ -184,6 +184,10 @@ export type PayloadCheckin = {
   started_at: string;
   total_minutes: number;
   activities: AtividadeCheckinPayload[];
+  /** Data do EXIF da foto (ISO); ausente quando não há. */
+  photo_taken_at?: string;
+  /** Nome do arquivo informado pelo picker; ausente quando não há. */
+  photo_original_name?: string;
 };
 
 /** Item de `challenge_feed_v2().activities`. */
@@ -216,6 +220,58 @@ export type LancamentoFeedV2 = {
   activities: AtividadeDoLancamento[];
   /** URL assinada, preenchida no app. */
   photo_url?: string | null;
+};
+
+/** Atividade do detalhe, com os pontos da regra da modalidade. */
+export type AtividadeDetalheLancamento = AtividadeDoLancamento & { points: number };
+
+/** Parcelas dos pontos de um lançamento; `total` é o `points_raw` gravado. */
+export type PontosDoLancamento = {
+  lancamento: number;
+  atividades: number;
+  tempo: number;
+  km: number;
+  kcal: number;
+  total: number;
+};
+
+/** Retorno de `challenge_entry_detail`. */
+export type DetalheLancamento = {
+  entry_id: string;
+  challenge_id: string;
+  timezone: string;
+  user_id: string;
+  full_name: string | null;
+  avatar_url: string | null;
+  title: string;
+  local_day: DataISO;
+  started_at: string;
+  total_minutes: number;
+  points_raw: number;
+  /** Null quando o lançamento não tem foto visível. */
+  photo_path: string | null;
+  photo_taken_at: string | null;
+  photo_original_name: string | null;
+  created_at: string;
+  /** Null se nunca editado. */
+  updated_at: string | null;
+  data_foto_diferente: boolean;
+  is_mine: boolean;
+  /** Vale para Editar e Remover. */
+  pode_editar: boolean;
+  activities: AtividadeDetalheLancamento[];
+  pontos: PontosDoLancamento;
+  /** URL assinada, preenchida no app. */
+  photo_url?: string | null;
+};
+
+/** Parâmetro `p` de `update_challenge_checkin`. */
+export type PayloadEdicaoCheckin = Pick<
+  PayloadCheckin,
+  'title' | 'started_at' | 'total_minutes' | 'activities' | 'photo_taken_at' | 'photo_original_name'
+> & {
+  /** Só quando trocou a foto; os metadados da foto só vão junto com ele. */
+  photo_file_id?: string;
 };
 
 /** `points_counted` = o que o lançamento somou no placar do dia após o teto diário. */

@@ -48,10 +48,29 @@ function somar(iso: string, delta: number): string {
   return paraIso(utcDe(iso) + delta * MS_DIA);
 }
 
+const deslocamentoMs = (fuso: string) =>
+  (DESLOCAMENTO_MIN[fuso] ?? DESLOCAMENTO_PADRAO_MIN) * MS_MINUTO;
+
+/** Relógio de parede do fuso do desafio, lido pelos getters `getUTC*` do retorno. */
+export function relogioNoFuso(instante: Date, fuso: string): Date {
+  return new Date(instante.getTime() + deslocamentoMs(fuso));
+}
+
+/** Hora local do fuso do desafio (dia 'AAAA-MM-DD') → instante. */
+export function instanteNoFuso(
+  diaIso: string,
+  hora: number,
+  minuto: number,
+  segundo: number,
+  fuso: string,
+): Date {
+  const { a, m, d } = partes(diaIso);
+  return new Date(Date.UTC(a, m - 1, d, hora, minuto, segundo) - deslocamentoMs(fuso));
+}
+
 /** Dia 'AAAA-MM-DD' de um instante no fuso do desafio. */
 export function diaLocalDoDesafio(instante: Date, fuso: string): string {
-  const desloc = DESLOCAMENTO_MIN[fuso] ?? DESLOCAMENTO_PADRAO_MIN;
-  return paraIso(instante.getTime() + desloc * MS_MINUTO);
+  return paraIso(relogioNoFuso(instante, fuso).getTime());
 }
 
 export function hojeDoDesafio(fuso: string, agora: Date = new Date()): string {
