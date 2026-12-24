@@ -124,7 +124,7 @@
 ---
 
 ### T32 — Banco: dados da foto, `challenge_entry_detail` e policy de apagar foto publicada
-**Onda:** 1 · **Visual:** não · **Depende de:** — · **Status:** pendente
+**Onda:** 1 · **Visual:** não · **Depende de:** — · **Status:** finalizado
 **O quê:** Migration nova que guarda a data e o nome original da foto no lançamento (opcionais no `add_challenge_checkin`), cria a RPC de detalhe do lançamento (só para membro ativo, com composição dos pontos, "data da foto diferente" e se dá para editar) e corrige a policy de apagar a foto do lançamento para checar só se algum lançamento aponta para o arquivo. Com teste SQL.
 **Arquivos:** `supabase/migrations/20261223120000_desafios_detalhe_lancamento.sql`, `supabase/tests/desafios_detalhe_lancamento.test.sql`
 **Da spec:**
@@ -158,7 +158,7 @@
 - Não mudar `challenge_feed_v2`, `challenge_feed`, `delete_challenge_entry` nem `add_challenge_entry`.
 
 ### T33 — App: regras puras da data da foto, do EXIF e do detalhe (tipos e erros)
-**Onda:** 1 · **Visual:** não · **Depende de:** — · **Status:** pendente
+**Onda:** 1 · **Visual:** não · **Depende de:** — · **Status:** finalizado
 **O quê:** Funções puras, com TDD, que (1) leem a data da foto do EXIF do picker e o nome do arquivo, (2) dizem se a data da foto bate com o dia do lançamento no fuso do desafio, (3) montam os textos de "Sobre a foto", da composição dos pontos e da linha de cada atividade no detalhe. Mais os tipos novos e a mensagem do erro `lancamento_prazo_editar`.
 **Arquivos:** `src/lib/desafioDataFoto.ts`, `src/lib/desafioDataFoto.test.ts`, `src/lib/desafioDetalheLancamento.ts`, `src/lib/desafioDetalheLancamento.test.ts`, `src/lib/challengePeriods.ts`, `src/lib/challengePeriods.test.ts`, `src/types/desafios.ts`, `src/lib/desafiosErro.ts`, `src/lib/desafiosErro.test.ts`
 **Da spec:**
@@ -193,7 +193,7 @@
 - Não exporte nada que devolva ou guarde o objeto `exif` inteiro (tem GPS).
 
 ### T34 — App: lista de Atividades compacta
-**Onda:** 1 · **Visual:** não · **Depende de:** — · **Status:** pendente
+**Onda:** 1 · **Visual:** não · **Depende de:** — · **Status:** finalizado
 **O quê:** Cada lançamento da aba Atividades vira uma linha compacta tocável: miniatura quadrada da foto à esquerda (ou o ícone da primeira atividade quando não há foto) e, à direita, avatar pequeno + nome, título, resumo das atividades, hora de início e pontos. Continua agrupada por dia. Tocar abre o detalhe do lançamento (rota da T36). O botão "Apagar" sai da lista (vai para o detalhe como "Remover", na T36).
 **Arquivos:** `src/components/desafios/detalhe/ItemAtividade.tsx`, `src/components/desafios/detalhe/AbaAtividades.tsx`, `src/components/desafios/IconeAtividade.tsx`, `src/lib/desafioFeed.ts`, `src/lib/desafioFeed.test.ts`
 **Da spec:**
