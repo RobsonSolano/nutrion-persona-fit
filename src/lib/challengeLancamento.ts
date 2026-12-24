@@ -13,8 +13,6 @@ export const CALORIAS_MAX_POR_HORA = 1200;
 export const DISTANCIA_MAX_M = 1_000_000;
 export const TITULO_MAX = 60;
 export const NOME_OUTRO_MAX = 40;
-/** Apagar o próprio lançamento: até 24 h depois de criado. */
-export const PRAZO_APAGAR_MS = 24 * 60 * 60 * 1000;
 
 export const MSG_LANCAMENTO = {
   duracao: `Informe a duração em minutos, de ${DURACAO_MIN} a ${DURACAO_MAX}.`,
@@ -199,16 +197,6 @@ export function favoritosDoCatalogo(chaves: string[], catalogo: AtividadeCatalog
     const a = porChave.get(k);
     return a ? [a] : [];
   });
-}
-
-// --------------------------------------------------------------- apagar
-
-/** Só o autor, e só até 24 h depois de criado (o servidor confere de novo). */
-export function podeApagar(p: { autorId: string; meuId: string; createdAtIso: string; agora: Date }): boolean {
-  if (!p.meuId || p.autorId !== p.meuId) return false;
-  const criado = new Date(p.createdAtIso).getTime();
-  if (!Number.isFinite(criado)) return false;
-  return p.agora.getTime() - criado < PRAZO_APAGAR_MS;
 }
 
 // -------------------------------------------------------------- prévia

@@ -1,0 +1,185 @@
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Image, Pressable, ScrollView, Text, View } from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useQueryClient } from '@tanstack/react-query';
+import { Avatar, Card, Screen } from '@/components/ui';
+import { useAlert } from '@/components/GlobalAlertProvider';
+import CardioTelaHeader from '@/components/cardio/CardioTelaHeader';
+import FotoTelaCheia from '@/components/desafios/detalhe/FotoTelaCheia';
+import AcoesDoLancamento from '@/components/desafios/lancamento/AcoesDoLancamento';
+import SobreAFoto from '@/components/desafios/lancamento/SobreAFoto';
+import SeloLivre from '@/components/desafios/SeloLivre';
+import { useDetalheLancamento } from '@/hooks/useDetalheLancamento';
+import { useGuardaDesafios } from '@/hooks/useGuardaDesafios';
+import { hojeDoDesafio, rotuloDiaFeed } from '@/lib/challengePeriods';
+import { SELO_DATA_FOTO } from '@/lib/desafioDataFoto';
+import { linhaAtividadeDetalhe, textoComposicaoPontos } from '@/lib/desafioDetalheLancamento';
+import { resumoLancamento } from '@/lib/desafioFeed';
+import { ehDesafioNaoEncontrado } from '@/lib/desafiosErro';
+import { queryKeys } from '@/lib/queryKeys';
+import { colors } from '@/lib/theme';
+import { esquecerUrlAssinada } from '@/services/desafioMidia';
+import type { DetalheLancamento } from '@/types/desafios';
+
+/** Foto grande, tocável; se não carregar, some sem deixar placeholder. */
+function Foto({ uri, path }: { uri: string; path: string | null }) {
+  // Guarda qual URI falhou: uma URL assinada nova tenta de novo.
+  const [uriComFalha, setUriComFalha] = useState<string | null>(null);
+  const [aberta, setAberta] = useState(false);
+  if (uri === uriComFalha) return null;
+
+  return (
+    <>
+      <Pressable
+        onPress={() => setAberta(true)}
+        testID="lancamento-foto"
+        accessibilityRole="imagebutton"
+        accessibilityLabel="Ver foto em tela cheia"
+        className="w-full overflow-hidden rounded-3xl border border-border active:opacity-80"
+        style={{ aspectRatio: 4 / 3 }}
+      >
+        <Image
+          source={{ uri }}
+          resizeMode="cover"
+          style={{ width: '100%', height: '100%' }}
+          onError={() => {
+            if (path) esquecerUrlAssinada(path);
+            setUriComFalha(uri);
+          }}
+        />
+      </Pressable>
+      {aberta && <FotoTelaCheia uri={uri} onFechar={() => setAberta(false)} />}
+    </>
+  );
+}
+
+function Conteudo({ d, onRemovido }: { d: DetalheLancamento; onRemovido: () => void }) {
+  const autor = d.is_mine ? 'Você' : d.full_name ?? 'Participante';
+
+  return (
+    <View className="gap-3">
+      {!!d.photo_url && <Foto uri={d.photo_url} path={d.photo_path} />}
+
+      {d.data_foto_diferente && (
+        <View
+          testID="lancamento-selo-data-foto"
+          className="self-start rounded-full border px-2.5 py-1"
+          style={{ borderColor: 'rgba(245,158,11,0.4)', backgroundColor: 'rgba(245,158,11,0.08)' }}
+        >
+          <Text className="text-[11px] font-bold" style={{ color: colors.warn }}>
+            {SELO_DATA_FOTO}
+          </Text>
+        </View>
+      )}
+
+      <View className="gap-2">
+        <Text className="text-text font-bold text-xl">{d.title}</Text>
+        <View className="flex-row items-center gap-2">
+          <Avatar
+            url={d.avatar_url}
+            name={d.full_name}
+            size={32}
+            accent={d.is_mine ? 'green' : 'violet'}
+          />
+          <View className="flex-1">
+            <Text className="text-text text-sm font-semibold" numberOfLines={1}>
+              {autor}
+            </Text>
+            <Text className="text-text-muted text-xs">
+              {rotuloDiaFeed(d.local_day, hojeDoDesafio(d.timezone))} · {resumoLancamento(d)}
+            </Text>
+          </View>
+        </View>
+      </View>
+
+      <Card padding="md">
+        <View className="gap-2">
+          <Text className="text-text font-semibold text-sm">Atividades</Text>
+          {d.activities.map((a) => (
+            <View
+              key={a.position}
+              testID={`lancamento-atividade-${a.position}`}
+              className="flex-row items-center gap-1.5"
+            >
+              <Text className="text-text-dim text-xs flex-shrink">
+                {linhaAtividadeDetalhe(a, d.timezone)}
+              </Text>
+              {a.is_outro && <SeloLivre />}
+            </View>
+          ))}
+        </View>
+      </Card>
+
+      <Card padding="md">
+        <View testID="lancamento-pontos" className="gap-1">
+          <Text className="text-text font-semibold text-sm">Pontos</Text>
+          <Text className="text-xs font-semibold" style={{ color: colors.accent }}>
+            {textoComposicaoPontos(d)}
+          </Text>
+        </View>
+      </Card>
+
+      <SobreAFoto detalhe={d} />
+
+      {d.pode_editar && (
+        <AcoesDoLancamento
+          challengeId={d.challenge_id}
+          entryId={d.entry_id}
+          photoPath={d.photo_path}
+          onRemovido={onRemovido}
+        />
+      )}
+    </View>
+  );
+}
+
+export default function LancamentoDetalheScreen() {
+  useGuardaDesafios();
+  const router = useRouter();
+  const alert = useAlert();
+  const queryClient = useQueryClient();
+  const { entryId: param } = useLocalSearchParams<{ entryId: string }>();
+  const entryId = Array.isArray(param) ? param[0] : param;
+
+  const detalhe = useDetalheLancamento(entryId);
+  const d = detalhe.data;
+
+  // Sai da tela uma vez só: depois de remover, uma nova busca não pode voltar de novo.
+  const saindo = useRef(false);
+
+  // Sem dados, qualquer erro volta; com a tela já aberta, só se o lançamento sumiu.
+  const falhou =
+    detalhe.isError && (!d || ehDesafioNaoEncontrado(detalhe.error)) ? detalhe.error : null;
+  useEffect(() => {
+    if (!falhou || saindo.current) return;
+    saindo.current = true;
+    alert.showError(falhou);
+    router.back();
+  }, [falhou, alert, router]);
+
+  function aoRemover() {
+    saindo.current = true;
+    if (entryId) queryClient.removeQueries({ queryKey: queryKeys.desafioLancamento(entryId) });
+    router.back();
+  }
+
+  return (
+    <Screen variant="hero" edges={['top', 'bottom']}>
+      <CardioTelaHeader titulo="Lançamento" voltarTestID="lancamento-voltar" />
+
+      <ScrollView
+        contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16, paddingBottom: 40 }}
+        showsVerticalScrollIndicator={false}
+        testID="lancamento-detalhe"
+      >
+        {d ? (
+          <Conteudo d={d} onRemovido={aoRemover} />
+        ) : (
+          <View className="py-10 items-center" testID="lancamento-carregando">
+            <ActivityIndicator color={colors.accent} />
+          </View>
+        )}
+      </ScrollView>
+    </Screen>
+  );
+}
