@@ -3,16 +3,20 @@ import * as ImagePicker from 'expo-image-picker';
 import { useAlert } from '@/components/GlobalAlertProvider';
 import { FotoPesadaError, verificarFoto } from '@/services/desafioCapa';
 import { prepararFotoLancamento } from '@/services/desafioFotoLancamento';
+import { metaDaFoto, type MetaFoto } from '@/lib/desafioDataFoto';
 import { deveBloquearFoto } from '@/lib/desafioMidia';
 import { ImageTooLargeError } from '@/lib/imageCompress';
 import { captureError } from '@/lib/sentry';
 
 export type OrigemFoto = 'camera' | 'galeria';
 
-/** Foto do lançamento (câmera ou galeria), já reduzida e aprovada pelo filtro. */
+/**
+ * Foto do lançamento (câmera ou galeria), já reduzida e aprovada pelo filtro,
+ * com a data e o nome do original.
+ */
 export function useFotoLancamento() {
   const alert = useAlert();
-  const [foto, setFoto] = useState<{ uri: string } | null>(null);
+  const [foto, setFoto] = useState<{ uri: string; meta: MetaFoto } | null>(null);
   const [preparando, setPreparando] = useState(false);
   const [verificando, setVerificando] = useState(false);
   // `limpar` troca a rodada: o resultado de uma escolha abandonada é ignorado.
@@ -32,8 +36,8 @@ export function useFotoLancamento() {
     setFoto(null);
   }, [cancelar]);
 
-  /** `true` só quando uma foto nova foi aceita. */
-  async function escolher(origem: OrigemFoto): Promise<boolean> {
+  /** `true` só quando uma foto nova foi aceita. `fuso` = fuso do desafio. */
+  async function escolher(origem: OrigemFoto, fuso: string): Promise<boolean> {
     if (ocupado.current) return false;
     ocupado.current = true;
     const minha = ++rodada.current;
@@ -57,9 +61,11 @@ export function useFotoLancamento() {
       setPreparando(true);
       const abrir =
         origem === 'camera' ? ImagePicker.launchCameraAsync : ImagePicker.launchImageLibraryAsync;
-      const escolha = await abrir({ mediaTypes: ['images'], exif: false, allowsEditing: false });
+      const escolha = await abrir({ mediaTypes: ['images'], exif: true, allowsEditing: false });
       const asset = escolha.canceled ? undefined : escolha.assets?.[0];
       if (!asset || !atual()) return false;
+      // Antes da conversão para WebP, que apaga o EXIF. O EXIF (tem GPS) não é guardado.
+      const meta = metaDaFoto({ exif: asset.exif, fileName: asset.fileName }, fuso);
       const pronta = await prepararFotoLancamento(asset.uri, asset.width, asset.height);
       if (!atual()) return false;
       setPreparando(false);
@@ -70,7 +76,7 @@ export function useFotoLancamento() {
         alert.showAlert({ title: 'Foto não publicada', message: 'Essa foto não pode ser publicada' });
         return false;
       }
-      setFoto({ uri: pronta.uri });
+      setFoto({ uri: pronta.uri, meta });
       return true;
     } catch (err) {
       if (!atual()) return false;

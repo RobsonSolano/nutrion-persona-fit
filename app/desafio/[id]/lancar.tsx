@@ -9,7 +9,14 @@ import {
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { Check, ChevronLeft, ChevronRight, Plus, X } from 'lucide-react-native';
+import {
+  AlertTriangle,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Plus,
+  X,
+} from 'lucide-react-native';
 import { Button, Card, ConfirmModal, Input, Screen } from '@/components/ui';
 import { useAlert } from '@/components/GlobalAlertProvider';
 import EditorAtividade from '@/components/desafios/lancar/EditorAtividade';
@@ -62,6 +69,7 @@ import {
   type AtividadeRascunho,
   type CamposTocados,
 } from '@/lib/desafioCheckin';
+import { MSG_AVISO_DATA_FOTO, dataFotoDiferente } from '@/lib/desafioDataFoto';
 import { entryIdDoAlvo, erroDoTotal, type EstadoEnvio } from '@/lib/desafioEnvio';
 import { notaOutro } from '@/lib/desafioResumoPontuacao';
 import { hojeDoDesafio } from '@/lib/challengePeriods';
@@ -90,13 +98,13 @@ export default function LancarDesafioScreen() {
   const favoritosQ = useFavoritosAtividades();
   const lancar = useLancarCheckin();
   const { user } = useAuth();
-  const foto = useFotoLancamento();
   const meus = useMeusDesafios();
   const enviando = useRef(false);
   const montada = useRef(true);
   const envio = useRef<EstadoEnvio | null>(null);
 
   const d = detalhe.data;
+  const foto = useFotoLancamento();
 
   const [trocandoFoto, setTrocandoFoto] = useState(false);
   const [atividades, setAtividades] = useState<AtividadeRascunho[]>([]);
@@ -182,6 +190,9 @@ export default function LancarDesafioScreen() {
   const erros = errosVisiveis({ ...pendencias, total: erroDoTotal(totalMin) }, tocados, tentou);
 
   const emAndamento = d?.estado === 'andamento';
+  // Só avisa (DS-73): não bloqueia o lançamento.
+  const avisoDataFoto =
+    !!d && !!dia && !!foto.foto && dataFotoDiferente(foto.foto.meta.takenAt, dia, d.timezone);
 
   // "Lançar em": outros desafios em andamento onde sou membro ativo (Premium tem 2+).
   const candidatos = useMemo(() => desafiosParaLancar(meus.data ?? []), [meus.data]);
@@ -272,7 +283,9 @@ export default function LancarDesafioScreen() {
   }
 
   async function escolherFoto(origem: OrigemFoto) {
-    if (await foto.escolher(origem)) setTrocandoFoto(false);
+    // A escolha da foto só aparece com o desafio carregado.
+    if (!d) return;
+    if (await foto.escolher(origem, d.timezone)) setTrocandoFoto(false);
   }
 
   function cancelarFoto() {
@@ -282,8 +295,8 @@ export default function LancarDesafioScreen() {
   }
 
   async function salvar() {
-    const fotoUri = foto.foto?.uri;
-    if (enviando.current || !d || !dia || !fotoUri || !user) return;
+    const escolhida = foto.foto;
+    if (enviando.current || !d || !dia || !escolhida || !user) return;
     setTentou(true);
     setErro(null);
 
@@ -315,7 +328,7 @@ export default function LancarDesafioScreen() {
     try {
       const r = await lancar.mutateAsync({
         userId: user.id,
-        fotoUri,
+        fotoUri: escolhida.uri,
         estado,
         itens: alvos.map((x) => ({
           id: x.id,
@@ -329,6 +342,7 @@ export default function LancarDesafioScreen() {
             inicioMin,
             totalMin,
             atividades,
+            foto: escolhida.meta,
           }),
         })),
       });
@@ -476,6 +490,17 @@ export default function LancarDesafioScreen() {
                     />
                   </View>
                 </View>
+
+                {avisoDataFoto && (
+                  <View
+                    className="flex-row items-start gap-3 rounded-2xl border border-warn bg-surface px-4 py-3"
+                    accessibilityRole="alert"
+                    testID="lancar-aviso-data-foto"
+                  >
+                    <AlertTriangle size={18} color={colors.warn} />
+                    <Text className="flex-1 text-warn text-sm">{MSG_AVISO_DATA_FOTO}</Text>
+                  </View>
+                )}
 
                 <View>
                   <View className="flex-row items-center justify-between mb-2">

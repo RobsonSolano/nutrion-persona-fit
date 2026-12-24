@@ -13,6 +13,7 @@ import {
   TITULO_MAX,
   validarLancamento,
 } from './challengeLancamento';
+import type { MetaFoto } from './desafioDataFoto';
 import type { CheckinPontuavel, TipoAtividade } from './challengeScoring';
 import type { AtividadeCatalogo, AtividadeCheckinPayload, PayloadCheckin } from '@/types/desafios';
 
@@ -226,7 +227,10 @@ export function montarPayloadCheckin(f: {
   inicioMin: number;
   totalMin: number;
   atividades: AtividadeRascunho[];
+  /** Data e nome lidos na escolha da foto (DS-73). */
+  foto?: MetaFoto;
 }): PayloadCheckin {
+  const { takenAt, nomeOriginal } = f.foto ?? {};
   return {
     challenge_id: f.challengeId,
     entry_id: f.entryId,
@@ -248,6 +252,8 @@ export function montarPayloadCheckin(f: {
       if (!outro && a.calorias != null && a.calorias > 0) item.calories = Math.round(a.calorias);
       return item;
     }),
+    ...(takenAt ? { photo_taken_at: takenAt } : {}),
+    ...(nomeOriginal ? { photo_original_name: nomeOriginal } : {}),
   };
 }
 
