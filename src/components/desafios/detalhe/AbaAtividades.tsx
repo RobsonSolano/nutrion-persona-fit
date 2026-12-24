@@ -59,9 +59,9 @@ export default function AbaAtividades({ challengeId, meuUserId, hojeIso, registr
   }
 
   return (
-    <View className="gap-2.5" testID="desafio-atividades">
+    <View className="gap-2" testID="desafio-atividades">
       {grupos.map((g) => (
-        <View key={g.dia} className="gap-2.5">
+        <View key={g.dia} className="gap-1.5">
           <Text className="text-text-muted text-[11px] font-bold uppercase tracking-widest mt-2">
             {g.rotulo}
           </Text>

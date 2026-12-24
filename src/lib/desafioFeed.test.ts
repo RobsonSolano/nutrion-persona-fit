@@ -4,7 +4,10 @@ import {
   caminhosDasFotos,
   comUrlsDeFoto,
   cursorDoFeed,
+  horaDeInicio,
+  iconeDaAtividade,
   linhaAtividade,
+  resumoAtividades,
   resumoLancamento,
   separarUrlsEmCache,
 } from './desafioFeed';
@@ -60,6 +63,64 @@ describe('linhaAtividade', () => {
     expect(linhaAtividade(atividade({ label: 'Stand up paddle', duration_min: 75 }))).toBe(
       'Stand up paddle · 1 h 15',
     );
+  });
+});
+
+describe('resumoAtividades', () => {
+  it('junta nome e duração de cada atividade', () => {
+    expect(
+      resumoAtividades([
+        atividade({ position: 0, label: 'Musculação', duration_min: 60 }),
+        atividade({ position: 1, label: 'Esteira', duration_min: 30 }),
+      ]),
+    ).toBe('Musculação 1 h · Esteira 30 min');
+  });
+
+  it('usa o nome dado no Outro', () => {
+    expect(
+      resumoAtividades([
+        atividade({ activity_key: 'outro', label: 'Stand up paddle', is_outro: true, duration_min: 75 }),
+      ]),
+    ).toBe('Stand up paddle 1 h 15');
+  });
+
+  it('devolve vazio sem atividades', () => {
+    expect(resumoAtividades([])).toBe('');
+  });
+});
+
+describe('iconeDaAtividade', () => {
+  it.each([
+    ['Dumbbell', ['musculacao']],
+    ['Footprints', ['corrida', 'caminhada', 'esteira']],
+    ['Mountain', ['trilha']],
+    ['Bike', ['ciclismo', 'mountain_bike', 'bike_ergometrica']],
+    ['Waves', ['natacao']],
+    ['Sailboat', ['remo']],
+    ['Flame', ['funcional', 'crossfit', 'hiit', 'escada', 'eliptico']],
+    ['PersonStanding', ['yoga', 'pilates', 'alongamento']],
+    ['Swords', ['boxe', 'muay_thai', 'jiu_jitsu', 'judo']],
+    ['Volleyball', ['futebol', 'volei', 'basquete', 'tenis', 'beach_tennis']],
+    ['Music', ['danca']],
+    ['Activity', ['outro']],
+  ])('%s', (icone, chaves) => {
+    for (const chave of chaves) expect(iconeDaAtividade(chave), chave).toBe(icone);
+  });
+
+  it('usa o padrão para chave desconhecida ou ausente', () => {
+    expect(iconeDaAtividade('xadrez')).toBe('Activity');
+    expect(iconeDaAtividade('toString')).toBe('Activity');
+    expect(iconeDaAtividade(undefined)).toBe('Activity');
+  });
+});
+
+describe('horaDeInicio', () => {
+  it('mostra a hora local de início', () => {
+    expect(horaDeInicio(lancamento().started_at)).toBe('22:00');
+  });
+
+  it('devolve vazio quando a data é inválida', () => {
+    expect(horaDeInicio('x')).toBe('');
   });
 });
 
