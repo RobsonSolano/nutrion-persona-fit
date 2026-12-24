@@ -13,8 +13,11 @@ import { useDetalheLancamento } from '@/hooks/useDetalheLancamento';
 import { useGuardaDesafios } from '@/hooks/useGuardaDesafios';
 import { hojeDoDesafio, rotuloDiaFeed } from '@/lib/challengePeriods';
 import { SELO_DATA_FOTO } from '@/lib/desafioDataFoto';
-import { linhaAtividadeDetalhe, textoComposicaoPontos } from '@/lib/desafioDetalheLancamento';
-import { resumoLancamento } from '@/lib/desafioFeed';
+import {
+  inicioETotalDetalhe,
+  linhaAtividadeDetalhe,
+  textoComposicaoPontos,
+} from '@/lib/desafioDetalheLancamento';
 import { ehDesafioNaoEncontrado } from '@/lib/desafiosErro';
 import { queryKeys } from '@/lib/queryKeys';
 import { colors } from '@/lib/theme';
@@ -86,7 +89,7 @@ function Conteudo({ d, onRemovido }: { d: DetalheLancamento; onRemovido: () => v
               {autor}
             </Text>
             <Text className="text-text-muted text-xs">
-              {rotuloDiaFeed(d.local_day, hojeDoDesafio(d.timezone))} · {resumoLancamento(d)}
+              {rotuloDiaFeed(d.local_day, hojeDoDesafio(d.timezone))} · {inicioETotalDetalhe(d)}
             </Text>
           </View>
         </View>
