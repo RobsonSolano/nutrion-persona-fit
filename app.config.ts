@@ -179,7 +179,7 @@ const config: ExpoConfig = {
       // Trocar A CADA OTA (vai no manifest e aparece no modal de atualização).
       // Sem novidade real, deixar as três listas vazias: o modal usa o texto genérico.
       novidades: [],
-      melhorias: ['⚡ Melhorias de performance e aprimoramento da nossa IA.'],
+      melhorias: [],
       ajustes: [],
     },
   },

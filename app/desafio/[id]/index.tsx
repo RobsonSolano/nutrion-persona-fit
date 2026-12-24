@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Inbox, Plus, Settings, UserPlus } from 'lucide-react-native';
+import { ArrowLeft, Inbox, Pencil, Plus, Settings, UserPlus } from 'lucide-react-native';
 import { Button, Card, Screen, SegmentedControl } from '@/components/ui';
 import { useAlert } from '@/components/GlobalAlertProvider';
 import CapaDesafioRemota from '@/components/desafios/CapaDesafioRemota';
@@ -188,13 +188,28 @@ export default function DesafioDetalheScreen() {
         ) : (
           <View className="gap-3">
             <View className="rounded-3xl border border-border bg-surface overflow-hidden">
-              <CapaDesafioRemota
-                coverPath={d.cover_path}
-                preset={d.cover_preset}
-                nome={d.name}
-                altura={110}
-                raio={0}
-              />
+              <View>
+                <CapaDesafioRemota
+                  coverPath={d.cover_path}
+                  preset={d.cover_preset}
+                  nome={d.name}
+                  altura={110}
+                  raio={0}
+                />
+                {ehDono && d.estado !== 'encerrado' && (
+                  <Pressable
+                    testID="desafio-editar-lapis"
+                    onPress={() => router.push(rotaDe('ajustes'))}
+                    accessibilityRole="button"
+                    accessibilityLabel="Editar desafio"
+                    hitSlop={8}
+                    className="absolute top-2.5 right-2.5 w-9 h-9 rounded-full items-center justify-center"
+                    style={{ backgroundColor: 'rgba(0,0,0,0.55)' }}
+                  >
+                    <Pencil size={16} color="#FFFFFF" />
+                  </Pressable>
+                )}
+              </View>
               <FaixaLiderVoce desafio={d} meuUserId={meuUserId} />
             </View>
 
