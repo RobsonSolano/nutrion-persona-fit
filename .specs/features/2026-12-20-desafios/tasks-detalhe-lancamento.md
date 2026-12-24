@@ -323,7 +323,7 @@
 - A T38 vai usar o mesmo aviso no modo edição; deixe o cálculo do aviso numa variável simples da tela (ex.: `const avisoDataFoto = …`), fácil de reaproveitar.
 
 ### T38 — App: editar o próprio lançamento (Lançar em modo edição, trocar foto)
-**Onda:** 3 · **Visual:** não · **Depende de:** T33, T35, T36, T37 · **Status:** pendente
+**Onda:** 3 · **Visual:** não · **Depende de:** T33, T35, T36, T37 · **Status:** finalizado
 **O quê:** A tela Lançar ganha o modo edição (`/desafio/<id>/lancar?editar=<entryId>`): carrega o detalhe, preenche título, dia, início, tempo total, atividades e a foto atual; permite adicionar/editar/remover atividades e "Trocar foto" (nova compressão, filtro e aviso de data); ao salvar, sobe a foto nova (se trocou) com uuid novo, chama `update_challenge_checkin` e apaga a foto antiga. Sem "Lançar em".
 **Arquivos:** `app/desafio/[id]/lancar.tsx`, `src/lib/desafioEdicao.ts`, `src/lib/desafioEdicao.test.ts`, `src/services/desafioLancamento.ts`, `src/hooks/useLancarDesafio.ts`, `src/hooks/useFotoLancamento.ts`
 **Da spec:**
@@ -357,7 +357,7 @@
 - `delete_challenge_entry` não é chamado aqui (o Remover está no detalhe, T36).
 
 ### T39 — Banco: compatibilidade com o app sem o OTA da 1.6 e regressão das RPCs antigas
-**Onda:** 3 · **Visual:** não · **Depende de:** T32, T35 · **Status:** pendente
+**Onda:** 3 · **Visual:** não · **Depende de:** T32, T35 · **Status:** finalizado
 **O quê:** Teste SQL que, com as duas migrations novas aplicadas, repete o que o app sem o OTA da 1.6 faz (OTA da 1.5 e o 1.6.0 antigo): lançar, ver os dois feeds, ranking, apagar e apagar a foto — tudo sem erro e sem mudança de colunas —, e confere que a policy nova não muda nada para quem não edita. Se achar defeito, corrige nas duas migrations novas (ainda não aplicadas).
 **Arquivos:** `supabase/tests/desafios_detalhe_compat.test.sql`, `supabase/migrations/20261223120000_desafios_detalhe_lancamento.sql`, `supabase/migrations/20261223130000_desafios_editar_lancamento.sql`
 **Da spec:**
