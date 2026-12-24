@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   dataHoraNoFuso,
   horaNoFuso,
+  inicioETotalDetalhe,
   linhaAtividadeDetalhe,
   linhasSobreAFoto,
   textoComposicaoPontos,
@@ -117,5 +118,17 @@ describe('linhaAtividadeDetalhe', () => {
   });
   it('início inválido fica de fora', () => {
     expect(linhaAtividadeDetalhe(atividade({ started_at: '' }), SP)).toBe('Musculação · 1 h');
+  });
+});
+
+describe('inicioETotalDetalhe', () => {
+  it('mostra a hora no fuso do desafio e o tempo total', () => {
+    expect(
+      inicioETotalDetalhe({ started_at: '2026-12-23T01:00:00Z', total_minutes: 90, timezone: SP }),
+    ).toBe('22:00 · 1 h 30');
+  });
+
+  it('mostra só o total quando a data é inválida', () => {
+    expect(inicioETotalDetalhe({ started_at: 'x', total_minutes: 90, timezone: SP })).toBe('1 h 30');
   });
 });

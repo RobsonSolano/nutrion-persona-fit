@@ -8,7 +8,6 @@ import {
   iconeDaAtividade,
   linhaAtividade,
   resumoAtividades,
-  resumoLancamento,
   separarUrlsEmCache,
 } from './desafioFeed';
 import type { AtividadeDoLancamento, LancamentoFeedV2 } from '@/types/desafios';
@@ -121,16 +120,6 @@ describe('horaDeInicio', () => {
 
   it('devolve vazio quando a data é inválida', () => {
     expect(horaDeInicio('x')).toBe('');
-  });
-});
-
-describe('resumoLancamento', () => {
-  it('mostra a hora local de início e o tempo total', () => {
-    expect(resumoLancamento(lancamento())).toBe('22:00 · 1 h 30');
-  });
-
-  it('mostra só o total quando a data é inválida', () => {
-    expect(resumoLancamento(lancamento({ started_at: 'x' }))).toBe('1 h 30');
   });
 });
 

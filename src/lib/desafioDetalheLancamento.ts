@@ -1,6 +1,7 @@
 // Textos do detalhe do lançamento (DS-71). Regra pura, sempre no fuso do desafio.
 import { dois } from './cardioFormat';
 import { relogioNoFuso } from './challengePeriods';
+import { formatarDuracao } from './desafioCheckin';
 import { linhaAtividade } from './desafioFeed';
 import type { AtividadeDoLancamento, DetalheLancamento } from '@/types/desafios';
 
@@ -21,6 +22,15 @@ export function horaNoFuso(iso: string, fuso: string): string {
 export function dataHoraNoFuso(iso: string, fuso: string): string {
   const r = relogio(iso, fuso);
   return r ? `${dois(r.getUTCDate())}/${dois(r.getUTCMonth() + 1)} às ${hhmm(r)}` : '';
+}
+
+/** "22:00 · 1 h 30": início e tempo total; ISO inválido → só o total. */
+export function inicioETotalDetalhe(
+  d: Pick<DetalheLancamento, 'started_at' | 'total_minutes' | 'timezone'>,
+): string {
+  return [horaNoFuso(d.started_at, d.timezone), formatarDuracao(d.total_minutes)]
+    .filter(Boolean)
+    .join(' · ');
 }
 
 /** Linhas da seção "Sobre a foto", na ordem de exibição. */

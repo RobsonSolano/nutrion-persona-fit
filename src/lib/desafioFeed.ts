@@ -80,15 +80,6 @@ export function horaDeInicio(startedAt: string): string {
   return Number.isNaN(inicio.getTime()) ? '' : formatHora(inicio);
 }
 
-/** "22:00 · 1 h 30": hora local de início e tempo total. */
-export function resumoLancamento(
-  item: Pick<LancamentoFeedV2, 'started_at' | 'total_minutes'>,
-): string {
-  const total = formatarDuracao(item.total_minutes);
-  const hora = horaDeInicio(item.started_at);
-  return hora ? `${hora} · ${total}` : total;
-}
-
 /** Próximo cursor; `undefined` quando a página veio incompleta (acabou). */
 export function cursorDoFeed(ultimaPagina: LancamentoFeedV2[]): CursorFeed | undefined {
   if (ultimaPagina.length < TAMANHO_PAGINA_FEED) return undefined;
