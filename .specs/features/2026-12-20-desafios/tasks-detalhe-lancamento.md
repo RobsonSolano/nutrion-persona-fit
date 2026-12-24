@@ -234,6 +234,8 @@
 - Testes esperados (SQL): "`update_challenge_checkin` só pelo autor (outro membro e não membro recebem não encontrado), depois de 24 h ou com desafio encerrado recusa, recalcula `points_raw`, mover de dia muda o ranking dos dois dias com teto, máximo do novo dia não conta o próprio".
 - Contrato deste arquivo: "Payload de `update_challenge_checkin`" (ordem das checagens, o que grava, `points_counted`), "Storage" e "Código de erro novo".
 **Ler antes:**
+
+**Ajuste da onda 1 (T32) — faz parte desta tarefa:** em `add_challenge_checkin`, o update dos metadados da foto só vale quando `created_at = now()` (reenvio não preenche metadados de lançamento antigo); manter essa regra se mexer na função. Migration NOVA depois de 20261223120000 (não editar a da T32).
 - `supabase/migrations/20261222140000_desafios_lancamento_v2.sql` linhas 111–360 (`_challenge_gravar_lancamento`: cada validação, códigos e a ordem; a trava `pg_advisory_xact_lock(hashtextextended(p_uid::text || ':' || v_cid::text, 0))`; o cálculo de `v_conta`) e 77–105 (`_challenge_checkin_points`).
 - `supabase/migrations/20261223120000_desafios_detalhe_lancamento.sql` (T32: `_challenge_lancamento_editavel`, `_challenge_ler_foto_meta`, como o `add_challenge_checkin` grava os metadados).
 - `supabase/migrations/20261222150000_desafios_lancamento_v2_compat.sql` linhas 21–68 (`add_challenge_entry` usa `_challenge_gravar_lancamento(…, false)`: se você refatorar, ele precisa continuar igual) e 199–265 (`_challenge_ranking`, teto por dia).
@@ -268,6 +270,8 @@
 - Testes esperados (tela): "detalhe com 2 contas (só o autor vê Editar/Remover)."
 - Contrato deste arquivo: "Retorno de `challenge_entry_detail`" e "App" (itens da T33 e da T36, rotas).
 **Ler antes:**
+
+**Ajustes da onda 1 (T34) — fazem parte desta tarefa:** a lista já navega para `/desafio/[id]/lancamento/[entryId]`; esta tarefa cria a rota. Usar `useApagarLancamento`, `FotoTelaCheia` e o `SeloLivre` (que saiu da lista) no detalhe; o botão Remover usa `pode_editar` do `challenge_entry_detail` — depois remover `podeApagar` de `src/lib/challengeLancamento.ts` (e teste) se ficar sem uso, e `linhaAtividade`/`resumoLancamento` de `src/lib/desafioFeed.ts` se nada mais usar.
 - `app/desafio/[id]/index.tsx` (estrutura de tela: `Screen variant="hero"`, cabeçalho com voltar, `useGuardaDesafios()`, `rotaDe(...) as Href`, tratamento de `ehDesafioNaoEncontrado`).
 - `src/components/desafios/detalhe/ItemAtividade.tsx` (antes da T34 mexer: `AcaoApagar` com `useApagarLancamento` + `ConfirmModal` — o padrão do Remover; `FotoDoLancamento` com `esquecerUrlAssinada` no `onError`) e `src/components/desafios/detalhe/FotoTelaCheia.tsx` (o modal a ganhar zoom).
 - `src/services/desafioDetalhe.ts` (`listarFeedV2`: chamada de RPC + `urlsAssinadas` que não derruba a tela) e `src/services/desafioMidia.ts` (`urlsAssinadas`, `esquecerUrlAssinada`).
