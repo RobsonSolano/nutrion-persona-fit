@@ -176,10 +176,10 @@ const config: ExpoConfig = {
     // A migration 20261218120000 e a edge generate-workout já estão em
     // produção (publicadas e testadas em 19/12) — pode publicar o OTA.
     releaseNotes: {
-      novidades: [
-        '✨ Gerar novo treino com IA: na aba Treinos, peça uma semana completa pelo seu objetivo ou um treino focado (peito, pernas, glúteo, corrida, em casa e mais).',
-      ],
-      melhorias: ['🗑️ Agora dá para excluir um treino segurando o dedo sobre ele na lista.'],
+      // Trocar A CADA OTA (vai no manifest e aparece no modal de atualização).
+      // Sem novidade real, deixar as três listas vazias: o modal usa o texto genérico.
+      novidades: [],
+      melhorias: ['⚡ Melhorias de performance e aprimoramento da nossa IA.'],
       ajustes: [],
     },
   },
