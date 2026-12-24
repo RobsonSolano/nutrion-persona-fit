@@ -29,7 +29,12 @@ import { useDesafio } from '@/hooks/useDesafioDetalhe';
 import { useFotoLancamento, type OrigemFoto } from '@/hooks/useFotoLancamento';
 import { useGuardaDesafios } from '@/hooks/useGuardaDesafios';
 import { useQueries } from '@tanstack/react-query';
-import { useFavoritosAtividades, useLancarCheckin } from '@/hooks/useLancarDesafio';
+import { useDetalheLancamento } from '@/hooks/useDetalheLancamento';
+import {
+  useEditarCheckin,
+  useFavoritosAtividades,
+  useLancarCheckin,
+} from '@/hooks/useLancarDesafio';
 import { useMeusDesafios } from '@/hooks/useMeusDesafios';
 import { buscarDesafio } from '@/services/desafioDetalhe';
 import { queryKeys } from '@/lib/queryKeys';
@@ -59,6 +64,7 @@ import {
   horaDeMinutos,
   horaSugeridaAtividade,
   minutosDaHora,
+  minutosDoDia,
   montarPayloadCheckin,
   paraPontuacao,
   parseHorasMinutos,
@@ -70,33 +76,38 @@ import {
   type CamposTocados,
 } from '@/lib/desafioCheckin';
 import { MSG_AVISO_DATA_FOTO, dataFotoDiferente } from '@/lib/desafioDataFoto';
+import {
+  diasSelecionaveis,
+  montarPayloadEdicao,
+  rascunhoDoDetalhe,
+} from '@/lib/desafioEdicao';
 import { entryIdDoAlvo, erroDoTotal, type EstadoEnvio } from '@/lib/desafioEnvio';
 import { notaOutro } from '@/lib/desafioResumoPontuacao';
 import { hojeDoDesafio } from '@/lib/challengePeriods';
 import { explicarPontosCheckin } from '@/lib/challengeScoring';
+import { mensagemDesafio } from '@/lib/desafiosErro';
 import { friendlyMessage } from '@/lib/friendlyError';
 import { captureError } from '@/lib/sentry';
 import { colors } from '@/lib/theme';
-import type { DesafioDetalhe } from '@/types/desafios';
+import type { DesafioDetalhe, DetalheLancamento } from '@/types/desafios';
 
 const combinarDados = (rs: { data?: DesafioDetalhe }[]) => rs.map((r) => r.data);
-
-/** Hora de agora em minutos desde 00:00 (sempre entre 0 e 1439). */
-function minutosDeAgora(): number {
-  const agora = new Date();
-  return agora.getHours() * 60 + agora.getMinutes();
-}
 
 export default function LancarDesafioScreen() {
   const router = useRouter();
   const alert = useAlert();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, editar } = useLocalSearchParams<{ id: string; editar?: string }>();
   useGuardaDesafios();
+  // `?editar=<entryId>`: o mesmo formulário sobre um lançamento já gravado.
+  const editando = !!editar;
 
   const detalhe = useDesafio(id);
   const catalogoQ = useCatalogoAtividades();
   const favoritosQ = useFavoritosAtividades();
   const lancar = useLancarCheckin();
+  const gravadoQ = useDetalheLancamento(editar);
+  const edicao = useEditarCheckin(id);
+  const salvando = lancar.isPending || edicao.isPending;
   const { user } = useAuth();
   const meus = useMeusDesafios();
   const enviando = useRef(false);
@@ -107,6 +118,12 @@ export default function LancarDesafioScreen() {
   const foto = useFotoLancamento();
 
   const [trocandoFoto, setTrocandoFoto] = useState(false);
+  // Edição: o lançamento como estava quando o formulário foi preenchido (uma vez só).
+  const [original, setOriginal] = useState<DetalheLancamento | null>(null);
+  const [mudou, setMudou] = useState(false);
+  // Um id por foto escolhida: vale para todas as tentativas de salvar.
+  const fotoId = useRef<{ uri: string; id: string } | null>(null);
+  const saindo = useRef(false);
   const [atividades, setAtividades] = useState<AtividadeRascunho[]>([]);
   const [cabecalho, setCabecalho] = useState(cabecalhoInicial);
   // Texto digitado nos campos editados à mão; no automático vale o `cabecalho`.
@@ -134,35 +151,61 @@ export default function LancarDesafioScreen() {
   }, []);
 
   const hojeIso = d ? hojeDoDesafio(d.timezone) : null;
-  const dias = useMemo(
-    () =>
-      d && hojeIso
-        ? diasPermitidos({
-            hojeIso,
-            backlogDays: d.backlog_days,
-            startsOn: d.starts_on,
-            joinedOn: d.my_joined_on,
-          })
-        : [],
-    [d, hojeIso],
-  );
-  // Dia padrão = hoje (o último da lista).
+  const dias = useMemo(() => {
+    if (!d || !hojeIso) return [];
+    const permitidos = diasPermitidos({
+      hojeIso,
+      backlogDays: d.backlog_days,
+      startsOn: d.starts_on,
+      joinedOn: d.my_joined_on,
+    });
+    return diasSelecionaveis(permitidos, original?.local_day);
+  }, [d, hojeIso, original]);
+  // Dia padrão = hoje (o último da lista). Na edição, vem do lançamento.
   useEffect(() => {
-    if (dia === null && dias.length > 0) setDia(dias[dias.length - 1]);
-  }, [dia, dias]);
+    if (!editando && dia === null && dias.length > 0) setDia(dias[dias.length - 1]);
+  }, [editando, dia, dias]);
+
+  // Preenche o formulário com o lançamento gravado, uma vez.
+  const gravado = gravadoQ.data;
+  const catalogo = catalogoQ.data;
+  useEffect(() => {
+    if (!editando || original || saindo.current || !gravado || !catalogo) return;
+    if (!gravado.pode_editar || gravado.challenge_id !== id) {
+      saindo.current = true;
+      alert.showAlert(mensagemDesafio('lancamento_prazo_editar')!);
+      router.back();
+      return;
+    }
+    const r = rascunhoDoDetalhe(gravado, catalogo);
+    setOriginal(gravado);
+    setTitulo(r.titulo);
+    setDia(r.dia);
+    setAtividades(r.atividades);
+    setCabecalho(r.cabecalho);
+    const { inicioMin, totalMin: total } = r.cabecalho;
+    setInicioTxt(inicioMin == null ? '' : horaDeMinutos(inicioMin));
+    setTotalTxt(separarHorasMinutos(total));
+  }, [editando, original, gravado, catalogo, id, alert, router]);
   const indiceDia = dia ? dias.indexOf(dia) : -1;
   const semAnterior = indiceDia <= 0;
   const semProximo = indiceDia < 0 || indiceDia >= dias.length - 1;
 
   // Erro ao carregar (ex.: desafio inexistente ou sem vínculo): avisa e volta.
+  const erroCarga = detalhe.isError
+    ? detalhe.error
+    : editando && !original && gravadoQ.isError
+      ? gravadoQ.error
+      : null;
   useEffect(() => {
-    if (detalhe.isError) {
-      captureError(detalhe.error, { tela: 'desafio-lancar' });
-      alert.showError(detalhe.error);
+    if (erroCarga && !saindo.current) {
+      saindo.current = true;
+      captureError(erroCarga, { tela: 'desafio-lancar' });
+      alert.showError(erroCarga);
       router.back();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [detalhe.isError]);
+  }, [!!erroCarga]);
 
   const totalMin = cabecalho.totalMin;
   const inicioTexto = cabecalho.inicioManual
@@ -191,13 +234,14 @@ export default function LancarDesafioScreen() {
 
   const emAndamento = d?.estado === 'andamento';
   // Só avisa (DS-73): não bloqueia o lançamento.
-  const avisoDataFoto =
-    !!d && !!dia && !!foto.foto && dataFotoDiferente(foto.foto.meta.takenAt, dia, d.timezone);
+  const takenAt = foto.foto ? foto.foto.meta.takenAt : (original?.photo_taken_at ?? null);
+  const avisoDataFoto = !!d && !!dia && dataFotoDiferente(takenAt, dia, d.timezone);
+  const temFoto = !!foto.foto || !!original?.photo_path;
 
   // "Lançar em": outros desafios em andamento onde sou membro ativo (Premium tem 2+).
   const candidatos = useMemo(() => desafiosParaLancar(meus.data ?? []), [meus.data]);
   const outros = useMemo(() => candidatos.filter((c) => c.challenge_id !== id), [candidatos, id]);
-  const mostrarBloco = emAndamento && mostrarLancarEm(candidatos, id);
+  const mostrarBloco = !editando && emAndamento && mostrarLancarEm(candidatos, id);
   const detalhesOutros = useQueries({
     queries: outros.map((c) => ({
       queryKey: queryKeys.desafioDetalhe(c.challenge_id),
@@ -236,6 +280,7 @@ export default function LancarDesafioScreen() {
 
   function mudarAtividades(novas: AtividadeRascunho[]) {
     setAtividades(novas);
+    setMudou(true);
     setCabecalho((c) => aplicarAtividades(c, novas));
     tocar('atividades', 'total');
     setErro(null);
@@ -259,6 +304,7 @@ export default function LancarDesafioScreen() {
 
   function mudarInicio(texto: string) {
     setInicioTxt(texto);
+    setMudou(true);
     setCabecalho((c) => editarInicio(c, minutosDaHora(texto)));
     setErro(null);
   }
@@ -266,6 +312,7 @@ export default function LancarDesafioScreen() {
   function mudarTotal(p: Partial<{ horas: string; minutos: string }>) {
     const novo = { ...totalTexto, ...p };
     setTotalTxt(novo);
+    setMudou(true);
     setCabecalho((c) => editarTotal(c, parseHorasMinutos(novo.horas, novo.minutos)));
     tocar('total');
     setErro(null);
@@ -277,8 +324,10 @@ export default function LancarDesafioScreen() {
   }
 
   // Sem foto não há formulário: nada a perder, fecha direto.
+  // Na edição, só pergunta se algo mudou.
   function pedirParaFechar() {
-    if (!foto.foto) return fechar();
+    const perde = editando ? mudou || !!foto.foto : !!foto.foto;
+    if (!perde) return fechar();
     setConfirmarDescarte(true);
   }
 
@@ -289,27 +338,80 @@ export default function LancarDesafioScreen() {
   }
 
   function cancelarFoto() {
-    if (!foto.foto) return fechar();
+    if (!temFoto) return pedirParaFechar();
     foto.cancelar();
     setTrocandoFoto(false);
   }
 
-  async function salvar() {
-    const escolhida = foto.foto;
-    if (enviando.current || !d || !dia || !escolhida || !user) return;
+  // Marca a tentativa e valida; null = a mensagem já está na tela.
+  function validarFormulario(diaEscolhido: string, allowOther: boolean) {
     setTentou(true);
     setErro(null);
 
     const msg = validarCheckin({
       titulo,
-      dia,
+      dia: diaEscolhido,
       inicioMin: cabecalho.inicioMin,
       totalMin,
       atividades,
-      allowOther: d.allow_other,
+      allowOther,
     });
     const inicioMin = cabecalho.inicioMin;
-    if (msg || inicioMin == null || totalMin == null) return setErro(msg ?? MSG_LANCAMENTO.hora);
+    if (msg || inicioMin == null || totalMin == null) {
+      setErro(msg ?? MSG_LANCAMENTO.hora);
+      return null;
+    }
+    return { inicioMin, totalMin };
+  }
+
+  async function salvarEdicao() {
+    const escolhida = foto.foto;
+    if (enviando.current || !d || !dia || !original || !temFoto || !user) return;
+    const validado = validarFormulario(dia, d.allow_other);
+    if (!validado) return;
+
+    if (escolhida && fotoId.current?.uri !== escolhida.uri) {
+      fotoId.current = { uri: escolhida.uri, id: novoUuidV4() };
+    }
+
+    enviando.current = true;
+    try {
+      const r = await edicao.mutateAsync({
+        entryId: original.entry_id,
+        challengeId: original.challenge_id,
+        userId: user.id,
+        fotoNovaUri: escolhida?.uri ?? null,
+        fotoAntiga: original.photo_path,
+        payload: montarPayloadEdicao({
+          titulo,
+          dia,
+          ...validado,
+          atividades,
+          fotoNova:
+            escolhida && fotoId.current ? { id: fotoId.current.id, meta: escolhida.meta } : undefined,
+        }),
+      });
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      alert.showAlert({
+        title: 'Lançamento atualizado',
+        message: `Agora vale ${r.points_raw} pts.`,
+        type: 'success',
+      });
+      if (montada.current) router.back();
+    } catch (e) {
+      captureError(e, { tela: 'desafio-lancar-editar' });
+      alert.showError(e);
+    } finally {
+      enviando.current = false;
+    }
+  }
+
+  async function salvar() {
+    if (editando) return salvarEdicao();
+    const escolhida = foto.foto;
+    if (enviando.current || !d || !dia || !escolhida || !user) return;
+    const validado = validarFormulario(dia, d.allow_other);
+    if (!validado) return;
 
     const marcados = mostrarBloco
       ? extras.map((e) => detalhePorId.get(e)).filter((x): x is DesafioDetalhe => !!x)
@@ -339,8 +441,7 @@ export default function LancarDesafioScreen() {
             checkinId: estado.checkinId,
             titulo,
             dia,
-            inicioMin,
-            totalMin,
+            ...validado,
             atividades,
             foto: escolhida.meta,
           }),
@@ -367,7 +468,7 @@ export default function LancarDesafioScreen() {
     }
   }
 
-  const carregando = detalhe.isLoading || catalogoQ.isLoading || !d;
+  const carregando = detalhe.isLoading || catalogoQ.isLoading || !d || (editando && !original);
   const falhaCatalogo = catalogoQ.isError;
   const podeTrocarFoto = jaLancados.length === 0 && !semResposta;
 
@@ -377,14 +478,16 @@ export default function LancarDesafioScreen() {
         <View className="flex-row items-center justify-between px-5 py-3 border-b border-border-subtle">
           <Pressable
             onPress={pedirParaFechar}
-            disabled={lancar.isPending}
+            disabled={salvando}
             hitSlop={12}
             testID="lancar-fechar"
             className="h-10 w-10 rounded-2xl bg-surface-raised border border-border items-center justify-center active:opacity-70"
           >
             <X size={18} color={colors.textDim} />
           </Pressable>
-          <Text className="text-text font-semibold">Lançar</Text>
+          <Text className="text-text font-semibold">
+            {editando ? 'Editar lançamento' : 'Lançar'}
+          </Text>
           <View style={{ width: 40 }} />
         </View>
 
@@ -421,7 +524,7 @@ export default function LancarDesafioScreen() {
               </Card>
             )}
 
-            {!foto.foto || trocandoFoto ? (
+            {!temFoto || trocandoFoto ? (
               <EscolhaFotoLancamento
                 preparando={foto.preparando}
                 verificando={foto.verificando}
@@ -431,9 +534,9 @@ export default function LancarDesafioScreen() {
             ) : (
               <>
                 <MiniaturaFotoLancamento
-                  uri={foto.foto.uri}
+                  uri={foto.foto?.uri ?? original?.photo_url ?? ''}
                   onTrocar={podeTrocarFoto ? () => setTrocandoFoto(true) : undefined}
-                  desabilitado={lancar.isPending}
+                  desabilitado={salvando}
                 />
 
                 <Input
@@ -441,6 +544,7 @@ export default function LancarDesafioScreen() {
                   value={titulo}
                   onChangeText={(t) => {
                     setTitulo(t);
+                    setMudou(true);
                     tocar('titulo');
                   }}
                   onBlur={() => tocar('titulo')}
@@ -458,7 +562,10 @@ export default function LancarDesafioScreen() {
                         testID="lancar-dia-anterior"
                         hitSlop={8}
                         disabled={semAnterior}
-                        onPress={() => setDia(dias[indiceDia - 1])}
+                        onPress={() => {
+                          setDia(dias[indiceDia - 1]);
+                          setMudou(true);
+                        }}
                         className={`h-8 w-8 items-center justify-center ${semAnterior ? 'opacity-30' : 'active:opacity-60'}`}
                       >
                         <ChevronLeft size={18} color={colors.textDim} />
@@ -470,7 +577,10 @@ export default function LancarDesafioScreen() {
                         testID="lancar-dia-proximo"
                         hitSlop={8}
                         disabled={semProximo}
-                        onPress={() => setDia(dias[indiceDia + 1])}
+                        onPress={() => {
+                          setDia(dias[indiceDia + 1]);
+                          setMudou(true);
+                        }}
                         className={`h-8 w-8 items-center justify-center ${semProximo ? 'opacity-30' : 'active:opacity-60'}`}
                       >
                         <ChevronRight size={18} color={colors.textDim} />
@@ -510,7 +620,10 @@ export default function LancarDesafioScreen() {
                         testID="lancar-recalcular"
                         accessibilityRole="button"
                         hitSlop={8}
-                        onPress={() => setCabecalho((c) => recalcular(c, atividades))}
+                        onPress={() => {
+                          setCabecalho((c) => recalcular(c, atividades));
+                          setMudou(true);
+                        }}
                         className="active:opacity-60"
                       >
                         <Text className="text-accent text-xs font-semibold">Recalcular</Text>
@@ -651,9 +764,9 @@ export default function LancarDesafioScreen() {
                 )}
 
                 <Button
-                  label="Lançar"
+                  label={editando ? 'Salvar' : 'Lançar'}
                   onPress={salvar}
-                  loading={lancar.isPending}
+                  loading={salvando}
                   disabled={!emAndamento || !dia || !podeLancar}
                   testID="lancar-salvar"
                 />
@@ -669,7 +782,7 @@ export default function LancarDesafioScreen() {
             favoritos={favoritosQ.data ?? []}
             allowOther={d.allow_other}
             valorInicial={emEdicao}
-            horaPadraoMin={horaSugeridaAtividade(atividades, cabecalho.inicioMin ?? minutosDeAgora())}
+            horaPadraoMin={horaSugeridaAtividade(atividades, cabecalho.inicioMin ?? minutosDoDia(new Date()))}
             notaOutro={notaOutro(d)}
             onSalvar={salvarAtividade}
             onRemover={emEdicao ? () => removerAtividade(emEdicao.uid) : undefined}
@@ -681,8 +794,10 @@ export default function LancarDesafioScreen() {
       <ConfirmModal
         visible={confirmarDescarte}
         onClose={() => setConfirmarDescarte(false)}
-        title="Descartar lançamento?"
-        message="A foto e o que você preencheu serão perdidos."
+        title={editando ? 'Descartar alterações?' : 'Descartar lançamento?'}
+        message={
+          editando ? 'O que você mudou será perdido.' : 'A foto e o que você preencheu serão perdidos.'
+        }
         actions={[
           { label: 'Descartar', variant: 'danger', onPress: fechar },
           { label: 'Cancelar', onPress: () => setConfirmarDescarte(false) },
