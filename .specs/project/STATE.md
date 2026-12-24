@@ -1794,6 +1794,6 @@ testes SQL dos Desafios ALL PASS; a migração preservou lançamentos antigos (1
 
 Pedido do dono (estilo GymRats; fiscalizar fotos tiradas em outro dia). Plano `tasks-detalhe-lancamento.md` (T32–T39),
 3 ondas (~2,6 M tokens) + polimento. Teste no emulador com Supabase local: 9 testes SQL ALL PASS, nenhuma RPC antiga
-mudou de assinatura, fluxos a–e OK. Merge na develop. Migrations 20261223120000 e 20261223130000 ainda NÃO aplicadas.
+mudou de assinatura, fluxos a–e OK. Merge na develop. Migrations 20261223120000 e 20261223130000 aplicadas em 23/12; OTA preview 02dd180c conferido e **OTA de produção e81b21fa**.
 Limitação: no Android o "Arquivo" mostra o nome que o sistema devolve (ex.: 34.jpg), não o nome original (exigiria
 módulo nativo); a data/hora da foto (EXIF) funciona.
