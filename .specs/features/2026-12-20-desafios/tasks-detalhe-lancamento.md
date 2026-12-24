@@ -223,7 +223,7 @@
 - `FotoTelaCheia.tsx` não é desta tarefa (a T36 muda ela); aqui só deixa de usá-la.
 
 ### T35 — Banco: `update_challenge_checkin` (editar o próprio lançamento)
-**Onda:** 2 · **Visual:** não · **Depende de:** T32 · **Status:** pendente
+**Onda:** 2 · **Visual:** não · **Depende de:** T32 · **Status:** finalizado
 **O quê:** Migration nova com a RPC que edita o próprio lançamento: só o autor, até 24 h depois de cadastrado e com o desafio em andamento; revalida tudo como no lançamento novo (janela contada a partir de agora, máximo do novo dia sem contar o próprio), troca as atividades, recalcula os pontos, aceita troca de foto (arquivo com uuid novo) e grava `updated_at`. Com teste SQL, inclusive do ranking dos dois dias quando o dia muda.
 **Arquivos:** `supabase/migrations/20261223130000_desafios_editar_lancamento.sql`, `supabase/tests/desafios_editar_lancamento.test.sql`
 **Da spec:**
@@ -258,7 +258,7 @@
 - `delete_challenge_entry` continua sem mudança (a spec é explícita); o app esconde "Remover" fora de `pode_editar`.
 
 ### T36 — App: tela de detalhe do lançamento (foto com zoom, "Sobre a foto", selo, Remover)
-**Onda:** 2 · **Visual:** não · **Depende de:** T32, T33, T34 · **Status:** pendente
+**Onda:** 2 · **Visual:** não · **Depende de:** T32, T33, T34 · **Status:** finalizado
 **O quê:** Tela nova aberta ao tocar num lançamento: foto grande (tocar abre em tela cheia com zoom de pinça), título, autor, dia, início, tempo total, atividades (início, nome, duração, km, kcal, selo LIVRE), composição dos pontos, selo "Data da foto diferente" e a seção "Sobre a foto". No próprio lançamento, dentro do prazo, os botões "Editar" (abre o Lançar em modo edição) e "Remover" (confirmação; apaga lançamento, atividades e foto). Quem não é membro ativo vê o erro e volta.
 **Arquivos:** `app/desafio/[id]/lancamento/[entryId].tsx`, `src/components/desafios/lancamento/SobreAFoto.tsx`, `src/components/desafios/lancamento/AcoesDoLancamento.tsx`, `src/services/desafioDetalheLancamento.ts`, `src/hooks/useDetalheLancamento.ts`, `src/lib/queryKeys.ts`, `src/components/desafios/detalhe/FotoTelaCheia.tsx`
 **Da spec:**
@@ -296,7 +296,7 @@
 - O "Editar" só funciona de fato depois da T38 (até lá abre o Lançar comum).
 
 ### T37 — App: data da foto na escolha e aviso no Lançar
-**Onda:** 2 · **Visual:** não · **Depende de:** T33 · **Status:** pendente
+**Onda:** 2 · **Visual:** não · **Depende de:** T33 · **Status:** finalizado
 **O quê:** Ao escolher a foto do lançamento (câmera ou galeria), o app lê a data do EXIF e o nome do arquivo **antes** de converter para WebP e guarda junto da foto. O formulário do Lançar mostra o aviso quando o dia da foto (no fuso do desafio) é diferente do dia do lançamento — sem bloquear — e reavalia quando a pessoa muda o dia ou troca a foto. Os dois dados vão no `add_challenge_checkin` (em todos os desafios do "Lançar em").
 **Arquivos:** `src/hooks/useFotoLancamento.ts`, `src/lib/desafioCheckin.ts`, `src/lib/desafioCheckin.test.ts`, `app/desafio/[id]/lancar.tsx`
 **Da spec:**
