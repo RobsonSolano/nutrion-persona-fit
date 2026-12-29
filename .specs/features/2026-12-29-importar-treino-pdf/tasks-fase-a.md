@@ -415,6 +415,8 @@ Tipo do app (`src/types/database.ts`, T01): `export type ExercisePublicRequestSt
 - CA-14: "Exercício casado: nome da base em destaque e 'na ficha: {name_raw}' quando diferente. `medium` mostra o selo 'Confira'." "**Trocar:** abre o seletor de exercícios que já existe para escolher outro da base, ou 'manter como novo'. Exercício novo mostra os `match_candidates` como 'Parecidos: …' (um toque troca)." "Exercício com `confidence` baixa aparece destacado ('Revise')."
 - Formato da resposta: ver **Contrato → Edge `coach-import-workout-ai`** (todos os campos novos são opcionais: resposta sem eles = prévia de hoje).
 **Ler antes:**
+
+**Ajuste da onda 4 (T10) — faz parte desta tarefa:** o topo da prévia diz "N exercícios novos serão adicionados à base" mesmo para Privado. Distinguir: privados = "ficam só com você e seus alunos"; públicos = "vão para análise antes de entrar na base comum" (usar `requested_public_count` devolvido pelo save, se útil). Texto em função pura com teste.
 - `src/components/coach/ImportWorkoutPreview.tsx` (estado da T10: `toLocalWorkouts`, escolha Privado/Público, `ExerciseBlock`).
 - `src/lib/importPreview.ts` + teste (T10: `toLocalWorkouts`, `buildSavePayload`).
 - `src/services/workoutImport.ts` (`ImportedExercise`, `ImportedWorkout`, `ImportResult`).
@@ -459,6 +461,8 @@ Tipo do app (`src/types/database.ts`, T01): `export type ExercisePublicRequestSt
 - CA-42: "Fase A: 1 chamada com imagem (fixture 3 renderizada) e 1 com texto digitado (fixture 6)." "Respostas reais salvas como fixture para os testes seguintes rodarem sem rede."
 - CA-16: "`max_tokens` sobe para comportar fichas longas (valor definido no design, medido com as fixtures)."
 **Ler antes:**
+
+**Notas da onda 4 (T09) para esta tarefa:** medir na chamada real se `max_tokens` 8192 + prompt + imagens passa do limite de tokens por minuto do Groq (413/429) e ajustar; confirmar se o modelo de visão configurado aceita `json_schema` strict (há fallback para `json_object`). Limites decididos: 14 treinos e 40 exercícios por treino (excedente vai para `unparsed_segments`); treino sem nome vira "Treino A/B".
 - `supabase/functions/_shared/importPipeline.ts` (T09: `buildImportPayload`, `processImportOutput`, `IMPORT_MAX_TOKENS`, `DEFAULT_VISION_MODEL`) e `supabase/functions/_shared/groqRetry.ts` (`groqBody(payload, model)` na linha ~87: põe `model` e o `reasoning_effort` certo e devolve a string do corpo — é o que o teste ao vivo usa; `DEFAULT_TEXT_MODEL` na linha ~16; `groqFetchWithFailover` só para entender por que **não** usar aqui; `fetch` global existe no Node 20).
 - `supabase/functions/_shared/importSchema.ts` (`IMPORT_RESPONSE_FORMAT`), `supabase/functions/_shared/fixtures/catalogo-amostra.json` (T03).
 - `supabase/functions/_shared/groqRetry.test.ts` (estilo de teste com `fetch`).
