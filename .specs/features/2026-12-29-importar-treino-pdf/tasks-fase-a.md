@@ -329,7 +329,7 @@ Tipo do app (`src/types/database.ts`, T01): `export type ExercisePublicRequestSt
 **Notas:** `pairSupersets` é usado na saída da IA (T09); `sanitizePairs` no save (T10), para que payload torto nunca quebre o índice único do banco. Não use `crypto.randomUUID` como padrão (manter o formato do app); aceite gerador injetado para o teste ser determinístico.
 
 ### T09 — Edge `coach-import-workout-ai`: extração estruturada, resiliente e casada
-**Onda:** 4 · **Visual:** não · **Depende de:** T03, T05, T06, T07, T08 · **Status:** pendente
+**Onda:** 4 · **Visual:** não · **Depende de:** T03, T05, T06, T07, T08 · **Status:** finalizado
 **O quê:** Reescreve o miolo da edge de extração: prompt versionado, `json_schema` strict com fallback para `json_object`, `groqFetchWithFailover` (retry, raciocínio por modelo, failover de texto), visão padrão `qwen/qwen3.8-27b`, `max_tokens` maior, máscara de dados pessoais no texto, validação, casamento com a base (sem ocultos, preferindo os do professor), deduplicação de novos, bi-set pareado, notas compostas e resposta compatível com o app antigo. Logs sem conteúdo. A orquestração da saída vira módulo puro testado.
 **Arquivos:** `supabase/functions/coach-import-workout-ai/index.ts`, `supabase/functions/_shared/importPipeline.ts`, `supabase/functions/_shared/importPipeline.test.ts`, `supabase/functions/_shared/fixtures/import-resposta-mock.json`, `supabase/functions/_shared/groqRetry.ts`, `supabase/functions/_shared/groqRetry.test.ts`, `supabase/functions/_shared/importPrompt.ts`
 **Da spec:**
@@ -359,7 +359,7 @@ Tipo do app (`src/types/database.ts`, T01): `export type ExercisePublicRequestSt
 **Notas:** Não há typecheck do `index.ts` localmente: mantenha-o fino e revise imports (`../_shared/x.ts`). A cadeia de visão tem um modelo só, então `groqFetchWithFailover` já repete 3x em `json_validate_failed`; o fallback `json_object` é uma chamada a mais depois disso — não crie laço extra. Não mexer no `coach-save-imported-workout` (T10, mesma onda).
 
 ### T10 — Salvar importação: Privado/Público na prévia, pedido, nome e par no save
-**Onda:** 4 · **Visual:** não · **Depende de:** T01, T03, T08 · **Status:** pendente
+**Onda:** 4 · **Visual:** não · **Depende de:** T01, T03, T08 · **Status:** finalizado
 **O quê:** Na prévia da importação, cada exercício "novo" ganha a escolha Privado (padrão) / Público com o texto da spec, e um atalho "Marcar todos os novos como…" quando houver 2 ou mais novos. A edge de save grava o novo exercício do professor, exclusivo, com pedido `pendente` para os marcados Público, nome em capitalização de frase, `created_by`, deduplicação pela chave normalizada, e aceita o par de bi-set como campo opcional.
 **Arquivos:** `supabase/functions/coach-save-imported-workout/index.ts`, `src/services/workoutImport.ts`, `src/components/coach/ImportWorkoutPreview.tsx`, `src/components/coach/ImportNewExerciseVisibility.tsx`, `src/lib/importPreview.ts`, `src/lib/importPreview.test.ts`
 **Da spec:**
