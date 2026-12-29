@@ -1,8 +1,12 @@
 // Estado local da prévia da importação de treino e a conversão para o payload
 // de salvar. Puro: a tela só guarda o estado e chama estas funções.
 
+import { foldText } from '@/lib/text';
 import type {
+  ImportConfidence,
+  ImportedExercise,
   ImportResult,
+  MatchCandidate,
   SavedExerciseRef,
   SavedWorkout,
 } from '@/services/workoutImport';
@@ -22,7 +26,15 @@ export type LocalExercise = {
   notes: string | null;
   group_slug: string;
   matched_exercise_id: string | null;
-  confidence: 'high' | 'medium' | 'low';
+  /** Força do casamento com a base. */
+  match_confidence: ImportedExercise['match_confidence'];
+  /** Confiança da IA na leitura da linha. */
+  confidence?: ImportConfidence | null;
+  /** Como está escrito na ficha. */
+  name_raw?: string | null;
+  /** Nome normalizado pela IA: volta a ele em "manter como novo". */
+  ai_name?: string | null;
+  match_candidates?: MatchCandidate[];
   /** Só vale para exercício novo. */
   visibility: NewExerciseVisibility;
   pair_key?: string | null;
@@ -45,7 +57,7 @@ export function toLocalWorkouts(result: ImportResult): LocalWorkout[] {
     group_slug: w.group_slug ?? null,
     exercises: (w.exercises ?? []).map((ex, ei) => ({
       id: `w-${wi}-e-${ei}`,
-      name: ex.name,
+      name: (ex.matched_exercise_id && ex.matched_name) || ex.name,
       equipment: ex.equipment,
       sets: ex.sets,
       reps_min: ex.reps_min,
@@ -54,7 +66,11 @@ export function toLocalWorkouts(result: ImportResult): LocalWorkout[] {
       notes: ex.notes,
       group_slug: ex.suggested_group_slug ?? 'full_body',
       matched_exercise_id: ex.matched_exercise_id,
-      confidence: ex.match_confidence,
+      match_confidence: ex.match_confidence,
+      confidence: ex.confidence ?? null,
+      name_raw: ex.name_raw ?? null,
+      ai_name: ex.name,
+      match_candidates: ex.match_candidates ?? [],
       visibility: 'privado',
       pair_key: ex.pair_key ?? null,
       pair_role: ex.pair_role ?? null,
@@ -113,7 +129,7 @@ export function newLocalExercise(id: string, groupSlug: string): LocalExercise {
     notes: null,
     group_slug: groupSlug,
     matched_exercise_id: null,
-    confidence: 'low',
+    match_confidence: 'low',
     visibility: 'privado',
   };
 }
@@ -140,4 +156,59 @@ export function setAllNewVisibility(
     ...w,
     exercises: w.exercises.map((e) => (e.matched_exercise_id ? e : { ...e, visibility })),
   }));
+}
+
+/** O que a prévia destaca em cada exercício. */
+export function exerciseFlags(ex: LocalExercise): {
+  confira: boolean;
+  revise: boolean;
+  naFicha: string | null;
+} {
+  const raw = ex.name_raw?.trim();
+  return {
+    confira: !!ex.matched_exercise_id && ex.match_confidence === 'medium',
+    revise: ex.confidence === 'baixa',
+    naFicha: raw && foldText(raw) !== foldText(ex.name) ? raw : null,
+  };
+}
+
+/** Escolha do professor: passa a ser um exercício da base, sem "Confira". */
+export function swapToExisting(ex: LocalExercise, target: MatchCandidate): LocalExercise {
+  return {
+    ...ex,
+    matched_exercise_id: target.id,
+    name: target.name,
+    match_confidence: 'high',
+  };
+}
+
+export function keepAsNew(ex: LocalExercise): LocalExercise {
+  return {
+    ...ex,
+    matched_exercise_id: null,
+    name: ex.ai_name || ex.name,
+    match_confidence: 'low',
+    visibility: 'privado',
+  };
+}
+
+/** Frase do topo: o destino de cada exercício novo. null = não há novo. */
+export function newExercisesSummary(workouts: LocalWorkout[]): string | null {
+  const all = newExercises(workouts);
+  const publicCount = all.filter((e) => e.visibility === 'publico').length;
+  const phrase = (n: number, one: string, many: string) =>
+    n === 0 ? null : n === 1 ? `1 exercício novo ${one}` : `${n} exercícios novos ${many}`;
+  const parts = [
+    phrase(
+      all.length - publicCount,
+      'fica só com você e seus alunos',
+      'ficam só com você e seus alunos',
+    ),
+    phrase(
+      publicCount,
+      'vai para análise antes de entrar na base comum',
+      'vão para análise antes de entrar na base comum',
+    ),
+  ].filter(Boolean);
+  return parts.length ? parts.join(' · ') : null;
 }

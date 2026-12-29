@@ -8,6 +8,26 @@ export type ImportImage = {
   mime: 'image/jpeg' | 'image/png' | 'image/webp';
 };
 
+export type ImportTechnique =
+  | 'normal'
+  | 'bi_set'
+  | 'tri_set'
+  | 'circuito'
+  | 'drop_set'
+  | 'rest_pause'
+  | 'piramide'
+  | 'isometria'
+  | 'falha'
+  | 'outro';
+
+/** Confiança da IA na leitura da linha da ficha. */
+export type ImportConfidence = 'alta' | 'media' | 'baixa';
+
+export type MatchCandidate = { id: string; name: string };
+
+export type UnparsedSegment = { text: string; page: number | null; reason: string };
+
+/** Os campos opcionais só vêm da função nova. */
 export type ImportedExercise = {
   name: string;
   equipment: string | null;
@@ -19,7 +39,21 @@ export type ImportedExercise = {
   suggested_group_slug: string;
   matched_exercise_id: string | null;
   match_confidence: 'high' | 'medium' | 'low';
-  /** Bi-set: só vem da função nova. */
+  name_raw?: string;
+  matched_name?: string | null;
+  match_candidates?: MatchCandidate[];
+  reps_text?: string | null;
+  duration_sec?: number | null;
+  rest_sec?: number | null;
+  load_text?: string | null;
+  technique?: ImportTechnique;
+  superset_group?: string | null;
+  cadence?: string | null;
+  is_warmup?: boolean;
+  is_cardio?: boolean;
+  confidence?: ImportConfidence;
+  source_text?: string | null;
+  /** Bi-set. */
   pair_key?: string | null;
   pair_role?: PairRole | null;
 };
@@ -28,11 +62,16 @@ export type ImportedWorkout = {
   name: string;
   modality: Modality;
   group_slug: string | null;
+  day_label?: string | null;
+  notes?: string | null;
+  source_pages?: number[];
   exercises: ImportedExercise[];
 };
 
 export type ImportResult = {
   workouts: ImportedWorkout[];
+  general_notes?: string | null;
+  unparsed_segments?: UnparsedSegment[];
 };
 
 export async function importWorkoutFromAi(params: {

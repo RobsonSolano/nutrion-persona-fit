@@ -15,6 +15,9 @@ import {
   Trash2,
 } from 'lucide-react-native';
 import { Button, Card, Screen } from '@/components/ui';
+import ExercisePickerModal from '@/components/routine/ExercisePickerModal';
+import { useExerciseGroups } from '@/hooks/useExercises';
+import ImportExerciseMatch from '@/components/coach/ImportExerciseMatch';
 import { colors } from '@/lib/theme';
 import ImportNewExerciseVisibility, {
   VisibilityChips,
@@ -23,8 +26,12 @@ import {
   buildSavePayload,
   commonNewVisibility,
   countNewExercises,
+  exerciseFlags,
+  keepAsNew,
+  newExercisesSummary,
   newLocalExercise,
   setAllNewVisibility,
+  swapToExisting,
   toLocalWorkouts,
   type LocalExercise,
   type LocalWorkout,
@@ -52,6 +59,8 @@ const MODALITY_OPTIONS: { value: Modality; label: string }[] = [
   { value: 'generico', label: 'Genérico' },
 ];
 
+const NO_ADDED_IDS = new Set<string>();
+
 type Props = {
   result: ImportResult;
   destination: 'aluno' | 'template';
@@ -72,6 +81,22 @@ export default function ImportWorkoutPreview({
   );
 
   const totalNew = useMemo(() => countNewExercises(workouts), [workouts]);
+  const newSummary = useMemo(() => newExercisesSummary(workouts), [workouts]);
+
+  /** Exercício do último "Trocar". Continua depois de fechar, para o picker
+   *  não mudar de modalidade/grupo (e consultar o banco) já fechado. */
+  const [swapTarget, setSwapTarget] = useState<{
+    workoutId: string;
+    exId: string;
+  } | null>(null);
+  const [swapOpen, setSwapOpen] = useState(false);
+  const groupsQ = useExerciseGroups();
+  const swapWorkout = workouts.find((w) => w.id === swapTarget?.workoutId);
+  const swapExercise = swapWorkout?.exercises.find(
+    (e) => e.id === swapTarget?.exId,
+  );
+  const swapGroupId =
+    groupsQ.data?.find((g) => g.slug === swapExercise?.group_slug)?.id ?? null;
 
   /** Marcado no atalho só quando todos os novos têm a mesma escolha. */
   const allNewVisibility = useMemo(() => commonNewVisibility(workouts), [workouts]);
@@ -172,11 +197,12 @@ export default function ImportWorkoutPreview({
           <Text className="text-text font-semibold text-base">
             Revisar treino
           </Text>
-          {totalNew > 0 && (
-            <Text className="text-violet-soft text-[11px] mt-0.5">
-              {totalNew} exercício{totalNew === 1 ? '' : 's'} novo
-              {totalNew === 1 ? '' : 's'} {totalNew === 1 ? 'será' : 'serão'}{' '}
-              adicionado{totalNew === 1 ? '' : 's'} à base
+          {newSummary && (
+            <Text
+              testID="import-resumo-novos"
+              className="text-violet-soft text-[11px] mt-0.5"
+            >
+              {newSummary}
             </Text>
           )}
         </View>
@@ -195,8 +221,8 @@ export default function ImportWorkoutPreview({
         <View className="flex-row items-start gap-2 rounded-2xl border border-violet/30 bg-violet/5 px-3 py-2.5">
           <Sparkles size={14} color={colors.violetSoft} />
           <Text className="text-text-dim text-[12px] flex-1 leading-relaxed">
-            Edite o que precisar. Exercícios novos serão criados na base com o
-            grupo muscular que a IA inferiu.
+            Edite o que precisar. Exercícios novos são criados com o grupo
+            muscular que a IA inferiu.
           </Text>
         </View>
 
@@ -231,6 +257,10 @@ export default function ImportWorkoutPreview({
             }
             onRemoveExercise={(exId) => removeExercise(w.id, exId)}
             onAddExercise={() => addExercise(w.id)}
+            onOpenPicker={(exId) => {
+              setSwapTarget({ workoutId: w.id, exId });
+              setSwapOpen(true);
+            }}
             disabled={saving}
           />
         ))}
@@ -255,6 +285,27 @@ export default function ImportWorkoutPreview({
           icon={<Check size={18} color={colors.textInverse} />}
         />
       </ScrollView>
+
+      {/* Só monta no primeiro "Trocar": o picker carrega o catálogo. */}
+      {swapTarget && (
+        <ExercisePickerModal
+          visible={swapOpen && !!swapExercise}
+          onClose={() => setSwapOpen(false)}
+          modality={swapWorkout?.modality ?? 'musculacao'}
+          preferredGroupId={swapGroupId}
+          addedExerciseIds={NO_ADDED_IDS}
+          onSelect={(picked) => {
+            if (swapWorkout && swapExercise) {
+              updateExercise(
+                swapWorkout.id,
+                swapExercise.id,
+                swapToExisting(swapExercise, picked),
+              );
+            }
+            setSwapOpen(false);
+          }}
+        />
+      )}
     </Screen>
   );
 }
@@ -267,6 +318,7 @@ function WorkoutBlock({
   onUpdateExercise,
   onRemoveExercise,
   onAddExercise,
+  onOpenPicker,
   disabled,
 }: {
   workout: LocalWorkout;
@@ -276,6 +328,7 @@ function WorkoutBlock({
   onUpdateExercise: (exId: string, patch: Partial<LocalExercise>) => void;
   onRemoveExercise: (exId: string) => void;
   onAddExercise: () => void;
+  onOpenPicker: (exId: string) => void;
   disabled: boolean;
 }) {
   return (
@@ -339,6 +392,7 @@ function WorkoutBlock({
             number={ei + 1}
             onUpdate={(patch) => onUpdateExercise(ex.id, patch)}
             onRemove={() => onRemoveExercise(ex.id)}
+            onOpenPicker={() => onOpenPicker(ex.id)}
             disabled={disabled}
           />
         ))}
@@ -363,12 +417,14 @@ function ExerciseBlock({
   number,
   onUpdate,
   onRemove,
+  onOpenPicker,
   disabled,
 }: {
   exercise: LocalExercise;
   number: number;
   onUpdate: (patch: Partial<LocalExercise>) => void;
   onRemove: () => void;
+  onOpenPicker: () => void;
   disabled: boolean;
 }) {
   const [showGroupPicker, setShowGroupPicker] = useState(false);
@@ -377,13 +433,27 @@ function ExerciseBlock({
     GROUP_OPTIONS.find((g) => g.slug === exercise.group_slug)?.label ??
     'Grupo';
 
+  const { revise } = exerciseFlags(exercise);
+
   return (
-    <View className="rounded-2xl border border-border bg-surface-muted px-3 py-2.5">
+    <View
+      className={`rounded-2xl border bg-surface-muted px-3 py-2.5 ${
+        revise ? 'border-warn' : 'border-border'
+      }`}
+    >
       <View className="flex-row items-start gap-2">
         <Text className="text-text-muted text-xs font-semibold mt-2">
           {number}.
         </Text>
         <View className="flex-1">
+          {revise && (
+            <Text
+              testID="import-selo-revise"
+              className="text-warn text-[10px] font-bold uppercase tracking-widest"
+            >
+              Revise
+            </Text>
+          )}
           <TextInput
             value={exercise.name}
             onChangeText={(v) => onUpdate({ name: v })}
@@ -419,6 +489,14 @@ function ExerciseBlock({
               </View>
             )}
           </View>
+
+          <ImportExerciseMatch
+            exercise={exercise}
+            onSwap={(target) => onUpdate(swapToExisting(exercise, target))}
+            onOpenPicker={onOpenPicker}
+            onKeepNew={() => onUpdate(keepAsNew(exercise))}
+            disabled={disabled}
+          />
 
           {showGroupPicker && (
             <View className="mt-2">
