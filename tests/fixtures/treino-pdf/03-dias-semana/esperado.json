@@ -1,0 +1,38 @@
+{
+  "workouts": [
+    {
+      "day": "segunda",
+      "exercises": [
+        { "names": ["supino reto"], "sets": 4, "reps_min": 8, "reps_max": 10, "rest_sec": 90, "notes": ["Descanso 1min30"] },
+        { "names": ["supino inclinado"], "sets": 3, "reps_min": 12, "reps_max": 12, "technique": "bi_set" },
+        { "names": ["crucifixo"], "sets": 3, "reps_min": 12, "reps_max": 12, "technique": "bi_set" },
+        { "names": ["tríceps corda", "tríceps na corda"], "sets": 3, "reps_min": 12, "reps_max": 12, "technique": "drop_set", "notes": ["Drop set"] },
+        { "names": ["tríceps testa"], "sets": 3, "reps_min": 10, "reps_max": 10, "cadence": "3010", "notes": ["Cadência 3010"] }
+      ],
+      "pairs": [[1, 2]]
+    },
+    {
+      "day": "quarta",
+      "exercises": [
+        { "names": ["puxada frontal", "puxada frente", "pulley frente"], "sets": 4, "reps_min": 10, "reps_max": 10 },
+        { "names": ["remada baixa"], "sets": 3, "reps_min": 8, "reps_max": 8, "technique": "rest_pause", "notes": ["Rest-pause"] },
+        { "names": ["rosca direta"], "sets": 3, "reps_min": 15, "reps_max": 15, "technique": "tri_set", "notes": ["tri-set com"] },
+        { "names": ["rosca martelo"], "sets": 3, "reps_min": 15, "reps_max": 15, "technique": "tri_set", "notes": ["tri-set com"] },
+        { "names": ["rosca concentrada"], "sets": 3, "reps_min": 15, "reps_max": 15, "technique": "tri_set", "notes": ["tri-set com"] }
+      ],
+      "pairs": [[2, 3]]
+    },
+    {
+      "day": "sexta",
+      "exercises": [
+        { "names": ["agachamento livre"], "sets": 4, "reps_min": 10, "reps_max": 10, "cadence": "4010", "notes": ["Cadência 4010"] },
+        { "names": ["leg press"], "sets": 4, "reps_min": 12, "reps_max": 12, "rest_sec": 60, "notes": ["Descanso 1min"] },
+        { "names": ["cadeira extensora"], "sets": 3, "reps_min": 15, "reps_max": 15, "technique": "drop_set", "notes": ["Drop set"] },
+        { "names": ["prancha"], "sets": 3, "duration_sec": 40, "technique": "isometria", "notes": ["Isometria"] }
+      ],
+      "pairs": []
+    }
+  ],
+  "unparsed": ["rem??a"],
+  "forbidden": ["Caio", "Andrade", "90000-4321", "caio.ficticio"]
+}
