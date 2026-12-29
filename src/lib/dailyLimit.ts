@@ -71,7 +71,11 @@ export async function dailyLimitFromInvokeError(
 export function coachImportLimitAlert(limit: number, tier: string | null) {
   const alert = {
     title: 'Importações de hoje concluídas',
-    message: `Você usou as ${limit} importações de hoje do seu plano. Amanhã libera de novo.`,
+    message: `${
+      limit === 1
+        ? 'Você já usou a importação de hoje do seu plano'
+        : `Você usou as ${limit} importações de hoje do seu plano`
+    }. Amanhã libera de novo.`,
     type: 'info' as const,
   };
   return tier === 'elite' ? alert : { ...alert, confirmLabel: 'Ver planos' };

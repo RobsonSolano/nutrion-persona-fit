@@ -78,6 +78,12 @@ describe('coachImportLimitAlert', () => {
     }
   });
 
+  it('limite 1 usa o singular', () => {
+    expect(coachImportLimitAlert(1, 'pro').message).toBe(
+      'Você já usou a importação de hoje do seu plano. Amanhã libera de novo.',
+    );
+  });
+
   it('elite não tem plano acima: sem confirmLabel', () => {
     expect(coachImportLimitAlert(10, 'elite')).toEqual({
       title: 'Importações de hoje concluídas',
