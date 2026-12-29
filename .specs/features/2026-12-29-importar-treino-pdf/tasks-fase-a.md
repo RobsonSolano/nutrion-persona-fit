@@ -283,7 +283,7 @@ Tipo do app (`src/types/database.ts`, T01): `export type ExercisePublicRequestSt
 **Notas:** O validador (T05) nasce em paralelo: não importe dele. A T09 adiciona o teste que passa cada `saida` por `validateImportOutput` e exige saída idêntica (prompt e schema não divergem) — escreva os exemplos já válidos pelas regras do Contrato e do CA-10: valores dentro das faixas, `reps_min <= reps_max`, `confidence` sempre preenchida, e `sets`/`reps_min`/`reps_max`/`duration_sec`/`rest_sec`/`cadence`/`technique`/`is_cardio` iguais ao que `parsePrescription(reps_text)` devolve quando ele devolve valor (a T05 compara exatamente esses campos). Se mesmo assim algum exemplo divergir, a T09 corrige o exemplo. O formato de saída é imposto pelo `response_format`; o prompt não precisa repetir o JSON Schema inteiro.
 
 ### T07 — Cota diária de importação por plano (servidor + tela)
-**Onda:** 3 · **Visual:** não · **Depende de:** — · **Status:** pendente
+**Onda:** 3 · **Visual:** não · **Depende de:** — · **Status:** finalizado
 **O quê:** A importação com IA passa a ter cota diária por plano do professor (free 0, pro 1, premium 5, elite 10): checada na edge antes de chamar a IA, com 429 `daily_limit` ao estourar; e a tela de importação mostra "Importações hoje: X de N" e o aviso de limite com "Ver planos".
 **Arquivos:** `supabase/functions/_shared/aiQuota.ts`, `supabase/functions/_shared/aiQuota.test.ts`, `supabase/functions/coach-import-workout-ai/index.ts`, `src/lib/aiQuota.ts`, `src/lib/aiQuota.test.ts`, `src/lib/dailyLimit.ts`, `src/lib/dailyLimit.test.ts`, `src/services/aiUsage.ts`, `src/hooks/useAiUsage.ts`, `src/hooks/useWorkoutImport.ts`, `src/services/workoutImport.ts`, `app/(coach)/import-workout.tsx`
 **Da spec:**
@@ -311,7 +311,7 @@ Tipo do app (`src/types/database.ts`, T01): `export type ExercisePublicRequestSt
 **Notas:** O tier aqui é o `tier` do entitlement (professor não herda), não o `own_tier` usado nas outras cotas. Professor em teste tem `ai_coach` true e tier de teste (confira em `resolve_entitlement`; se vier `pro`, a cota é 1). `logEvent` grava com `feature: 'coach_import_workout'` (o check do banco já aceita, ver STATE linha ~239). `day` é a data UTC, igual ao `generate-workout` e ao `countTodayAiUsage`.
 
 ### T08 — Funções puras: nome em capitalização de frase, máscara de dados pessoais, pareamento bi/tri-set
-**Onda:** 3 · **Visual:** não · **Depende de:** — · **Status:** pendente
+**Onda:** 3 · **Visual:** não · **Depende de:** — · **Status:** finalizado
 **O quê:** Três módulos puros usados pelas edges: capitalização de frase do nome do exercício novo (preservando siglas), máscara de e-mail/telefone/CPF no texto antes de ir à IA, e o pareamento de bi-set/tri-set em `pair_key`/`pair_role` (mais a higienização de pares recebidos no save).
 **Arquivos:** `supabase/functions/_shared/exerciseName.ts`, `supabase/functions/_shared/exerciseName.test.ts`, `supabase/functions/_shared/piiMask.ts`, `supabase/functions/_shared/piiMask.test.ts`, `supabase/functions/_shared/supersetPairs.ts`, `supabase/functions/_shared/supersetPairs.test.ts`
 **Da spec:**
