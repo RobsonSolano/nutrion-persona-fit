@@ -431,7 +431,7 @@ Tipo do app (`src/types/database.ts`, T01): `export type ExercisePublicRequestSt
 **Notas:** Não mexer no `ExercisePickerModal` (a T11 está editando na mesma onda); se faltar algo nele, resolva no preview (ex.: o botão "manter como novo" fica na prévia, ao lado do "Trocar", ou num pequeno menu). A escolha Privado/Público da T10 só aparece quando o exercício é novo — trocar para existente esconde, "manter como novo" volta com Privado. `Button` é `fullWidth` por padrão.
 
 ### T13 — Prévia: observações, trechos não entendidos, prévia vazia e bi-set
-**Onda:** 6 · **Visual:** não · **Depende de:** T12 · **Status:** pendente
+**Onda:** 6 · **Visual:** não · **Depende de:** T12 · **Status:** finalizado
 **O quê:** Completa a prévia: observações do treino vão para a descrição do treino salvo; quadro no topo com as observações gerais da ficha e a escolha de copiar para a descrição de cada treino; bloco "Trechos que a IA não entendeu" com "Adicionar como exercício" e "Ignorar"; bi-set aparece ligado e pode ser desfeito, e o par vai no save; quando a IA não monta treino mas devolve trechos, abre a prévia vazia com eles; vazio total mantém a mensagem com a dica nova.
 **Arquivos:** `src/components/coach/ImportWorkoutPreview.tsx`, `app/(coach)/import-workout.tsx`, `src/components/coach/ImportUnparsedSegments.tsx`, `src/components/coach/ImportGeneralNotes.tsx`, `src/lib/importPreview.ts`, `src/lib/importPreview.test.ts`
 **Da spec:**
@@ -455,7 +455,7 @@ Tipo do app (`src/types/database.ts`, T01): `export type ExercisePublicRequestSt
 **Notas:** A dica de PDF ("Se for PDF, atualize o app") é da Fase B: não incluir. "Adicionar como exercício" cria o exercício direto na prévia (a prévia é a tela de edição da importação), já marcado novo e Privado. Não mexer no `src/services/workoutImport.ts`.
 
 ### T14 — Verificação final com IA real (2 chamadas) e fixtures 3 e 6
-**Onda:** 6 · **Visual:** não · **Depende de:** T09 · **Status:** pendente
+**Onda:** 6 · **Visual:** não · **Depende de:** T09 · **Status:** bloqueado — 2 chamadas reais à Groq não rodadas
 **O quê:** Cria as fixtures da Fase A (estilo 3 como texto + imagem renderizada, estilo 6 como texto, cada uma com `esperado.json`), um teste ao vivo que roda o pipeline da edge contra a Groq de verdade (desligado por padrão, no máximo 2 chamadas) e salva as respostas reais, e um teste offline que roda o pipeline sobre essas respostas salvas e confere com o esperado. Ajusta `IMPORT_MAX_TOKENS` com o consumo medido.
 **Arquivos:** `tests/fixtures/treino-pdf/03-dias-semana/ficha.txt`, `tests/fixtures/treino-pdf/03-dias-semana/ficha.png`, `tests/fixtures/treino-pdf/03-dias-semana/esperado.json`, `tests/fixtures/treino-pdf/06-abreviacoes/ficha.txt`, `tests/fixtures/treino-pdf/06-abreviacoes/esperado.json`, `supabase/functions/_shared/importLive.test.ts`, `supabase/functions/_shared/importRespostasReais.test.ts`, `supabase/functions/_shared/fixtures/respostas-reais/03-imagem.json`, `supabase/functions/_shared/fixtures/respostas-reais/06-texto.json`, `supabase/functions/_shared/fixtures/respostas-reais/<caso>.erro.json` (só se a chamada falhar), `supabase/functions/_shared/importPipeline.ts`
 **Da spec:**
