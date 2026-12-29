@@ -96,6 +96,9 @@ export function groqBody(payload: Record<string, unknown>, model: string): strin
 type FailoverOptions = {
   /** Base do backoff entre tentativas no mesmo modelo (ms). Teste usa 0. */
   backoffMs?: number;
+  /** `false` quando o corpo de erro pode trazer conteúdo do usuário (o
+   *  `failed_generation` do Groq devolve o texto gerado): loga só o tamanho. */
+  logBody?: boolean;
 };
 
 /**
@@ -119,7 +122,7 @@ export async function groqFetchWithFailover(
   apiKey: string,
   models: string[],
   payload: Record<string, unknown>,
-  { backoffMs = 600 }: FailoverOptions = {},
+  { backoffMs = 600, logBody = true }: FailoverOptions = {},
 ): Promise<{ res: Response; model: string }> {
   const attempts = models.length === 1 ? 3 : 1;
   let last = { model: models[0], status: 0, text: '', headers: new Headers() };
@@ -153,9 +156,8 @@ export async function groqFetchWithFailover(
       ) {
         return failure();
       }
-      console.warn(
-        `[groq] ${model} ${res.status} na tentativa ${attempt}: ${text.slice(0, 300)}`,
-      );
+      const detail = logBody ? text.slice(0, 300) : `corpo de ${text.length} caracteres`;
+      console.warn(`[groq] ${model} ${res.status} na tentativa ${attempt}: ${detail}`);
       if (nextModel) break;
       if (attempt < attempts) {
         await new Promise((r) => setTimeout(r, backoffMs * attempt));
