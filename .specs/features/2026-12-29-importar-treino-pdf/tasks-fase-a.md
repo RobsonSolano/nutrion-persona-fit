@@ -342,6 +342,8 @@ Tipo do app (`src/types/database.ts`, T01): `export type ExercisePublicRequestSt
 - Decisão 5: descanso, cadência, técnica e carga vão para `notes`.
 - Formato da resposta: ver **Contrato → Edge `coach-import-workout-ai`**.
 **Ler antes:**
+
+**Notas da onda 2 para esta tarefa:** usar `buildImportSystemPrompt()` (T06) no lugar do SYSTEM_PROMPT; as imagens vão na ordem da ficha ("imagem N", páginas a partir de 1); o teste que passa cada exemplo do prompt pelo `validateImportOutput` JÁ existe em `supabase/functions/_shared/importPrompt.test.ts` (não recriar). Decidir aqui: treino sem nome → nome de exibição (ex.: "Treino A", "Treino B" pela ordem); limites de tamanho de texto e de quantidade de treinos/exercícios na resposta (cortar com aviso, não quebrar). Trocar `findBestMatch` por `buildMatcher` (T03), passando group_slug, equipment e owner_id no catálogo já filtrado por escopo.
 - `supabase/functions/coach-import-workout-ai/index.ts` inteiro (fluxo atual: auth, papel, gating, corpo, aluno, circuit breaker, catálogo, chamada, 429, parse, `enrichWorkout`, `logEvent`; o bloco de cota que a T07 acabou de pôr — **manter**).
 - `supabase/functions/_shared/groqRetry.ts` (`groqFetchWithFailover(url, apiKey, models, payload)`, `textModelChain`, `isJsonValidateFailed`, e o `console.warn` que imprime `text.slice(0, 300)` do corpo de erro) + `groqRetry.test.ts` (como mocka `fetch`).
 - `supabase/functions/_shared/importSchema.ts` (T05: `IMPORT_RESPONSE_FORMAT`, `validateImportOutput`, tipos), `importPrompt.ts` (T06: `buildImportSystemPrompt`, `IMPORT_FEW_SHOT`), `exerciseMatch.ts` (T03: `buildMatcher`, `normalizeExerciseName`), `prescription.ts` (T02: `composeNotes`), `exerciseName.ts`, `piiMask.ts`, `supersetPairs.ts` (T08).
