@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { EXERCISE_ACRONYMS, toSentenceCaseExerciseName } from './exerciseName';
+import { EXERCISE_ACRONYMS, toSentenceCaseExerciseName, exerciseNameKey } from './exerciseName';
 
 describe('toSentenceCaseExerciseName', () => {
   it.each([
@@ -12,7 +12,10 @@ describe('toSentenceCaseExerciseName', () => {
     ['ÓMEGA swing com kb', 'Ómega swing com KB'],
     ['  agachamento \n  LIVRE  ', 'Agachamento livre'],
     ['(hiit) corrida', '(HIIT) corrida'],
-    ['45° LEG PRESS', '45° leg press'],
+    ['45° LEG PRESS', '45° Leg press'],
+    ['21 (VINTE E UM) NA BARRA', '21 (Vinte e um) na barra'],
+    ['- 90/90 quadril', '- 90/90 Quadril'],
+    ['1º EXERCÍCIO', '1º Exercício'],
     ['', ''],
     ['   ', ''],
   ])('%j vira %j', (entrada, saida) => {
@@ -27,5 +30,15 @@ describe('toSentenceCaseExerciseName', () => {
       );
     }
     expect(toSentenceCaseExerciseName('ABBOTT')).toBe('Abbott');
+  });
+});
+
+describe('exerciseNameKey', () => {
+  it('junta grafias do mesmo exercício', () => {
+    expect(exerciseNameKey('Supino Reto ')).toBe(exerciseNameKey('supino reto'));
+  });
+
+  it('nome só com palavras ignoradas cai no nome cru', () => {
+    expect(exerciseNameKey(' De ')).toBe('de');
   });
 });
