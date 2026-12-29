@@ -178,7 +178,9 @@ const config: ExpoConfig = {
     releaseNotes: {
       // Trocar A CADA OTA (vai no manifest e aparece no modal de atualização).
       // Sem novidade real, deixar as três listas vazias: o modal usa o texto genérico.
-      novidades: [],
+      novidades: [
+        '🤖 Professores: a importação de treino por foto ficou mais inteligente e entende fichas em qualquer formato.',
+      ],
       melhorias: [],
       ajustes: [],
     },
