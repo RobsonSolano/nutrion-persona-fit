@@ -9,6 +9,7 @@ import type {
   MatchCandidate,
   SavedExerciseRef,
   SavedWorkout,
+  UnparsedSegment,
 } from '@/services/workoutImport';
 import type { Modality, PairRole } from '@/types/database';
 
@@ -37,8 +38,8 @@ export type LocalExercise = {
   match_candidates?: MatchCandidate[];
   /** Só vale para exercício novo. */
   visibility: NewExerciseVisibility;
-  pair_key?: string | null;
-  pair_role?: PairRole | null;
+  pair_key: string | null;
+  pair_role: PairRole | null;
 };
 
 export type LocalWorkout = {
@@ -46,15 +47,39 @@ export type LocalWorkout = {
   name: string;
   modality: Modality;
   group_slug: string | null;
+  /** Descrição do treino salvo (observações da ficha). */
+  description: string | null;
   exercises: LocalExercise[];
 };
 
+/** Nome padrão pela posição: Treino A, Treino B… */
+function defaultWorkoutName(index: number): string {
+  return `Treino ${String.fromCharCode(65 + index)}`;
+}
+
+/** Treino vazio criado na prévia; `index` é a posição que ele vai ocupar. */
+export function newLocalWorkout(
+  id: string,
+  index: number,
+  description: string | null = null,
+): LocalWorkout {
+  return {
+    id,
+    name: defaultWorkoutName(index),
+    modality: 'musculacao',
+    group_slug: null,
+    description,
+    exercises: [],
+  };
+}
+
 export function toLocalWorkouts(result: ImportResult): LocalWorkout[] {
-  return result.workouts.map((w, wi) => ({
+  return (result.workouts ?? []).map((w, wi) => ({
     id: `w-${wi}`,
-    name: w.name || `Treino ${String.fromCharCode(65 + wi)}`,
+    name: w.name || defaultWorkoutName(wi),
     modality: w.modality ?? 'musculacao',
     group_slug: w.group_slug ?? null,
+    description: w.notes?.trim() || null,
     exercises: (w.exercises ?? []).map((ex, ei) => ({
       id: `w-${wi}-e-${ei}`,
       name: (ex.matched_exercise_id && ex.matched_name) || ex.name,
@@ -78,16 +103,31 @@ export function toLocalWorkouts(result: ImportResult): LocalWorkout[] {
   }));
 }
 
+/** Chaves com exatamente um principal e um conjunto. */
+function completePairKeys(exercises: LocalExercise[]): Set<string> {
+  const roles = new Map<string, PairRole[]>();
+  for (const { pair_key, pair_role } of exercises) {
+    if (pair_key && pair_role) roles.set(pair_key, [...(roles.get(pair_key) ?? []), pair_role]);
+  }
+  return new Set(
+    [...roles]
+      .filter(([, r]) => r.length === 2 && r.includes('principal') && r.includes('conjunto'))
+      .map(([key]) => key),
+  );
+}
+
 /** Tira exercícios sem nome e treinos que ficaram vazios. */
 export function buildSavePayload(workouts: LocalWorkout[]): SavedWorkout[] {
   return workouts
-    .map((w) => ({
-      name: w.name.trim() || 'Treino',
-      modality: w.modality,
-      group_slug: w.group_slug,
-      exercises: w.exercises
-        .filter((e) => e.name.trim().length > 0)
-        .map((e) => {
+    .map((w) => {
+      const named = w.exercises.filter((e) => e.name.trim().length > 0);
+      const pairs = completePairKeys(named);
+      return {
+        name: w.name.trim() || 'Treino',
+        modality: w.modality,
+        group_slug: w.group_slug,
+        description: w.description?.trim() || null,
+        exercises: named.map((e) => {
           const ref: SavedExerciseRef = e.matched_exercise_id
             ? { kind: 'existing', exercise_id: e.matched_exercise_id }
             : {
@@ -107,13 +147,91 @@ export function buildSavePayload(workouts: LocalWorkout[]): SavedWorkout[] {
             reps_max: e.reps_max,
             duration_min: e.duration_min,
             notes: e.notes,
-            ...(e.pair_key && e.pair_role
+            ...(e.pair_key && pairs.has(e.pair_key)
               ? { pair_key: e.pair_key, pair_role: e.pair_role }
               : {}),
           };
         }),
-    }))
+      };
+    })
     .filter((w) => w.exercises.length > 0);
+}
+
+/**
+ * Liga ou desliga a cópia das observações gerais na descrição de cada treino.
+ * Alternar não duplica o texto.
+ */
+export function applyGeneralNotes(
+  workouts: LocalWorkout[],
+  generalNotes: string | null | undefined,
+  copy: boolean,
+): LocalWorkout[] {
+  const notes = generalNotes?.trim();
+  if (!notes) return workouts;
+  return workouts.map((w) => {
+    const current = w.description ?? '';
+    if (copy) {
+      if (current.includes(notes)) return w;
+      return { ...w, description: current.trim() ? `${current}\n\n${notes}` : notes };
+    }
+    if (!current.includes(notes)) return w;
+    const rest = current.replace(notes, '').replace(/\n{2,}/g, '\n').trim();
+    return { ...w, description: rest || null };
+  });
+}
+
+/** Trechos com algum texto. */
+export function toSegments(result: ImportResult): UnparsedSegment[] {
+  return (result.unparsed_segments ?? []).filter((s) => s.text?.trim());
+}
+
+/** Há o que mostrar na prévia? Sem treino mas com trechos, abre vazia (CA-15). */
+export function hasPreviewContent(result: ImportResult): boolean {
+  return (result.workouts?.length ?? 0) > 0 || toSegments(result).length > 0;
+}
+
+export function ignoreSegment(segments: UnparsedSegment[], index: number): UnparsedSegment[] {
+  return segments.filter((_, i) => i !== index);
+}
+
+const SEGMENT_NAME_MAX = 80;
+
+/**
+ * Trecho cru vira exercício novo no treino indicado (padrão: o último). Sem
+ * treino nenhum, cria o Treino A com `newWorkoutDescription`.
+ */
+export function addSegmentAsExercise(
+  workouts: LocalWorkout[],
+  segment: UnparsedSegment,
+  {
+    exerciseId,
+    workoutId,
+    newWorkoutDescription,
+  }: { exerciseId: string; workoutId?: string; newWorkoutDescription?: string | null },
+): LocalWorkout[] {
+  const list = workouts.length
+    ? workouts
+    : [newLocalWorkout('w-trecho', 0, newWorkoutDescription?.trim() || null)];
+  const target = list.find((w) => w.id === workoutId) ?? list[list.length - 1];
+  const text = segment.text.trim();
+  const exercise: LocalExercise = {
+    ...newLocalExercise(exerciseId, target.group_slug ?? 'full_body'),
+    name: text.slice(0, SEGMENT_NAME_MAX).trim(),
+    notes: text,
+  };
+  return list.map((w) =>
+    w.id === target.id ? { ...w, exercises: [...w.exercises, exercise] } : w,
+  );
+}
+
+/** Desfaz o bi-set: solta os dois exercícios. */
+export function unpairExercise(workouts: LocalWorkout[], pairKey: string): LocalWorkout[] {
+  return workouts.map((w) => ({
+    ...w,
+    exercises: w.exercises.map((e) =>
+      e.pair_key === pairKey ? { ...e, pair_key: null, pair_role: null } : e,
+    ),
+  }));
 }
 
 /** Exercício acrescentado à mão na prévia. */
@@ -131,6 +249,8 @@ export function newLocalExercise(id: string, groupSlug: string): LocalExercise {
     matched_exercise_id: null,
     match_confidence: 'low',
     visibility: 'privado',
+    pair_key: null,
+    pair_role: null,
   };
 }
 

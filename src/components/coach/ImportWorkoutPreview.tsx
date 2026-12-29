@@ -18,21 +18,32 @@ import { Button, Card, Screen } from '@/components/ui';
 import ExercisePickerModal from '@/components/routine/ExercisePickerModal';
 import { useExerciseGroups } from '@/hooks/useExercises';
 import ImportExerciseMatch from '@/components/coach/ImportExerciseMatch';
+import ImportGeneralNotes from '@/components/coach/ImportGeneralNotes';
+import ImportUnparsedSegments from '@/components/coach/ImportUnparsedSegments';
+import PillPicker from '@/components/coach/PillPicker';
+import SerieConjuntaBadge from '@/components/routine/SerieConjuntaBadge';
+import { agruparConjuntos } from '@/lib/conjuntos';
 import { colors } from '@/lib/theme';
 import ImportNewExerciseVisibility, {
   VisibilityChips,
 } from '@/components/coach/ImportNewExerciseVisibility';
 import {
+  addSegmentAsExercise,
+  applyGeneralNotes,
   buildSavePayload,
   commonNewVisibility,
   countNewExercises,
   exerciseFlags,
+  ignoreSegment,
   keepAsNew,
   newExercisesSummary,
   newLocalExercise,
+  newLocalWorkout,
   setAllNewVisibility,
   swapToExisting,
   toLocalWorkouts,
+  toSegments,
+  unpairExercise,
   type LocalExercise,
   type LocalWorkout,
 } from '@/lib/importPreview';
@@ -79,6 +90,9 @@ export default function ImportWorkoutPreview({
   const [workouts, setWorkouts] = useState<LocalWorkout[]>(() =>
     toLocalWorkouts(result),
   );
+  const [segments, setSegments] = useState(() => toSegments(result));
+  const [copyNotes, setCopyNotes] = useState(false);
+  const generalNotes = result.general_notes?.trim() || null;
 
   const totalNew = useMemo(() => countNewExercises(workouts), [workouts]);
   const newSummary = useMemo(() => newExercisesSummary(workouts), [workouts]);
@@ -159,17 +173,32 @@ export default function ImportWorkoutPreview({
   }
 
   function addWorkout() {
-    const letter = String.fromCharCode(65 + workouts.length);
-    setWorkouts((prev) => [
-      ...prev,
-      {
-        id: `w-${Date.now()}`,
-        name: `Treino ${letter}`,
-        modality: 'musculacao',
-        group_slug: null,
-        exercises: [],
-      },
-    ]);
+    const added = newLocalWorkout(
+      `w-${Date.now()}`,
+      workouts.length,
+      copyNotes ? generalNotes : null,
+    );
+    setWorkouts((prev) => [...prev, added]);
+  }
+
+  function toggleCopyNotes(copy: boolean) {
+    setCopyNotes(copy);
+    setWorkouts((prev) => applyGeneralNotes(prev, generalNotes, copy));
+  }
+
+  function addFromSegment(index: number, workoutId?: string) {
+    const segment = segments[index];
+    if (!segment) return;
+    const exerciseId = `e-trecho-${Date.now()}`;
+    setWorkouts((prev) =>
+      addSegmentAsExercise(prev, segment, {
+        exerciseId,
+        workoutId,
+        // Treino criado agora segue a escolha das observações gerais.
+        newWorkoutDescription: copyNotes ? generalNotes : null,
+      }),
+    );
+    setSegments((prev) => ignoreSegment(prev, index));
   }
 
   function handleConfirm() {
@@ -226,6 +255,31 @@ export default function ImportWorkoutPreview({
           </Text>
         </View>
 
+        {generalNotes && (
+          <ImportGeneralNotes
+            notes={generalNotes}
+            copy={copyNotes}
+            onChangeCopy={toggleCopyNotes}
+            disabled={saving}
+          />
+        )}
+
+        {segments.length > 0 && (
+          <ImportUnparsedSegments
+            segments={segments}
+            workouts={workouts}
+            onAdd={addFromSegment}
+            onIgnore={(i) => setSegments((prev) => ignoreSegment(prev, i))}
+            disabled={saving}
+          />
+        )}
+
+        {workouts.length === 0 && (
+          <Text testID="import-previa-vazia" className="text-text-muted text-xs text-center py-2">
+            Nenhum treino montado. Adicione os trechos como exercício ou crie um treino.
+          </Text>
+        )}
+
         {totalNew >= 2 && (
           <View
             testID="import-marcar-todos"
@@ -257,6 +311,9 @@ export default function ImportWorkoutPreview({
             }
             onRemoveExercise={(exId) => removeExercise(w.id, exId)}
             onAddExercise={() => addExercise(w.id)}
+            onUnpair={(pairKey) =>
+              setWorkouts((prev) => unpairExercise(prev, pairKey))
+            }
             onOpenPicker={(exId) => {
               setSwapTarget({ workoutId: w.id, exId });
               setSwapOpen(true);
@@ -319,6 +376,7 @@ function WorkoutBlock({
   onRemoveExercise,
   onAddExercise,
   onOpenPicker,
+  onUnpair,
   disabled,
 }: {
   workout: LocalWorkout;
@@ -329,8 +387,22 @@ function WorkoutBlock({
   onRemoveExercise: (exId: string) => void;
   onAddExercise: () => void;
   onOpenPicker: (exId: string) => void;
+  onUnpair: (pairKey: string) => void;
   disabled: boolean;
 }) {
+  const cards = agruparConjuntos(workout.exercises);
+  const renderExercise = (ex: LocalExercise) => (
+    <ExerciseBlock
+      key={ex.id}
+      exercise={ex}
+      number={workout.exercises.indexOf(ex) + 1}
+      onUpdate={(patch) => onUpdateExercise(ex.id, patch)}
+      onRemove={() => onRemoveExercise(ex.id)}
+      onOpenPicker={() => onOpenPicker(ex.id)}
+      disabled={disabled}
+    />
+  );
+
   return (
     <Card padding="md" glow accent="violet">
       <View className="flex-row items-center gap-2 mb-3">
@@ -364,6 +436,23 @@ function WorkoutBlock({
       </View>
 
       <Text className="text-text-dim text-[11px] uppercase tracking-widest mb-2">
+        Descrição
+      </Text>
+      <View className="rounded-xl border border-border bg-surface mb-3">
+        <TextInput
+          testID={`import-descricao-${index}`}
+          value={workout.description ?? ''}
+          onChangeText={(v) => onUpdate({ description: v })}
+          placeholder="Observações do treino (opcional)"
+          placeholderTextColor={colors.textMuted}
+          multiline
+          textAlignVertical="top"
+          style={{ color: colors.text, fontSize: 13, padding: 10, minHeight: 40 }}
+          editable={!disabled}
+        />
+      </View>
+
+      <Text className="text-text-dim text-[11px] uppercase tracking-widest mb-2">
         Modalidade
       </Text>
       <PillPicker
@@ -385,17 +474,33 @@ function WorkoutBlock({
       )}
 
       <View className="gap-2">
-        {workout.exercises.map((ex, ei) => (
-          <ExerciseBlock
-            key={ex.id}
-            exercise={ex}
-            number={ei + 1}
-            onUpdate={(patch) => onUpdateExercise(ex.id, patch)}
-            onRemove={() => onRemoveExercise(ex.id)}
-            onOpenPicker={() => onOpenPicker(ex.id)}
-            disabled={disabled}
-          />
-        ))}
+        {cards.map(({ principal, conjunto }) => {
+          const pairKey = principal.pair_key;
+          if (!conjunto || !pairKey) return renderExercise(principal);
+          return (
+            <View
+              key={pairKey}
+              className="rounded-2xl border border-accent/30 p-1.5 gap-1.5"
+            >
+              <View className="flex-row items-center justify-between px-1">
+                <SerieConjuntaBadge />
+                <Pressable
+                  testID="import-desfazer-par"
+                  onPress={() => onUnpair(pairKey)}
+                  hitSlop={8}
+                  disabled={disabled}
+                  className="active:opacity-70"
+                >
+                  <Text className="text-text-dim text-[11px] font-semibold">
+                    Desfazer par
+                  </Text>
+                </Pressable>
+              </View>
+              {renderExercise(principal)}
+              {renderExercise(conjunto)}
+            </View>
+          );
+        })}
       </View>
 
       <Pressable
@@ -586,48 +691,6 @@ function ExerciseBlock({
         </Pressable>
       </View>
     </View>
-  );
-}
-
-function PillPicker({
-  options,
-  value,
-  onChange,
-  disabled,
-}: {
-  options: { value: string; label: string }[];
-  value: string | null;
-  onChange: (v: string) => void;
-  disabled?: boolean;
-}) {
-  return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-      <View className="flex-row gap-1.5">
-        {options.map((opt) => {
-          const active = opt.value === value;
-          return (
-            <Pressable
-              key={opt.value}
-              onPress={() => onChange(opt.value)}
-              disabled={disabled}
-              className={`rounded-full px-3 py-1.5 border ${
-                active
-                  ? 'bg-accent/15 border-accent/60'
-                  : 'bg-surface border-border'
-              } active:opacity-70`}
-            >
-              <Text
-                className={`text-[11px] font-semibold ${
-                  active ? 'text-accent' : 'text-text-dim'
-                }`}
-              >
-                {opt.label}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
-    </ScrollView>
   );
 }
 

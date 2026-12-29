@@ -12,6 +12,13 @@ import {
   type LocalExercise,
   type LocalWorkout,
   commonNewVisibility, newLocalExercise,
+  addSegmentAsExercise,
+  applyGeneralNotes,
+  hasPreviewContent,
+  ignoreSegment,
+  toSegments,
+  unpairExercise,
+  newLocalWorkout,
 } from './importPreview';
 
 const exercicio = (patch: Partial<LocalExercise> = {}): LocalExercise => ({
@@ -27,6 +34,8 @@ const exercicio = (patch: Partial<LocalExercise> = {}): LocalExercise => ({
   matched_exercise_id: null,
   match_confidence: 'low',
   visibility: 'privado',
+  pair_key: null,
+  pair_role: null,
   ...patch,
 });
 
@@ -35,6 +44,7 @@ const treino = (exercises: LocalExercise[], patch: Partial<LocalWorkout> = {}): 
   name: 'Treino A',
   modality: 'musculacao',
   group_slug: 'legs',
+  description: null,
   exercises,
   ...patch,
 });
@@ -117,13 +127,38 @@ describe('buildSavePayload', () => {
     expect(payload[0].exercises[0].exercise_name).toBe('Agachamento');
   });
 
-  it('leva o par só quando existe', () => {
+  it('leva o par completo e deixa os soltos sem par', () => {
     const [w] = buildSavePayload([
-      treino([exercicio({ pair_key: 'k', pair_role: 'conjunto' }), exercicio({ id: 'e-2' })]),
+      treino([
+        exercicio({ pair_key: 'k', pair_role: 'principal' }),
+        exercicio({ id: 'e-2', pair_key: 'k', pair_role: 'conjunto' }),
+        exercicio({ id: 'e-3' }),
+      ]),
     ]);
-    expect(w.exercises[0]).toMatchObject({ pair_key: 'k', pair_role: 'conjunto' });
-    expect(w.exercises[1]).not.toHaveProperty('pair_key');
-    expect(w.exercises[1]).not.toHaveProperty('pair_role');
+    expect(w.exercises[0]).toMatchObject({ pair_key: 'k', pair_role: 'principal' });
+    expect(w.exercises[1]).toMatchObject({ pair_key: 'k', pair_role: 'conjunto' });
+    expect(w.exercises[2]).not.toHaveProperty('pair_key');
+    expect(w.exercises[2]).not.toHaveProperty('pair_role');
+  });
+
+  it('par incompleto (irmã removida ou sem nome) não vai', () => {
+    const [w] = buildSavePayload([
+      treino([
+        exercicio({ pair_key: 'k', pair_role: 'principal' }),
+        exercicio({ id: 'e-2', name: ' ', pair_key: 'k', pair_role: 'conjunto' }),
+      ]),
+    ]);
+    expect(w.exercises).toHaveLength(1);
+    expect(w.exercises[0]).not.toHaveProperty('pair_key');
+  });
+
+  it('leva a descrição aparada, ou null', () => {
+    const [a, b] = buildSavePayload([
+      treino([exercicio()], { description: '  aquecer antes  ' }),
+      treino([exercicio()], { id: 'w-2', description: '   ' }),
+    ]);
+    expect(a.description).toBe('aquecer antes');
+    expect(b.description).toBeNull();
   });
 });
 
@@ -158,7 +193,7 @@ describe('commonNewVisibility', () => {
     matched_exercise_id: matched,
   });
   const treinos = (...exercises: ReturnType<typeof exercicio>[]) => [
-    { id: 'w-0', name: 'Treino A', modality: 'musculacao' as const, group_slug: null, exercises },
+    { id: 'w-0', name: 'Treino A', modality: 'musculacao' as const, group_slug: null, description: null, exercises },
   ];
 
   it('devolve a escolha quando todos os novos concordam, ignorando os já casados', () => {
@@ -188,6 +223,8 @@ describe('newLocalExercise', () => {
       matched_exercise_id: null,
       match_confidence: 'low',
       visibility: 'privado',
+      pair_key: null,
+      pair_role: null,
     });
   });
 });
@@ -331,5 +368,146 @@ describe('newExercisesSummary', () => {
     expect(newExercisesSummary([treino([privado, publico])])).toBe(
       '1 exercício novo fica só com você e seus alunos · 1 exercício novo vai para análise antes de entrar na base comum',
     );
+  });
+});
+
+describe('descrição do treino', () => {
+  const base = (notes?: string | null): ImportResult => ({
+    workouts: [{ name: 'A', modality: 'musculacao', group_slug: null, notes, exercises: [] }],
+  });
+
+  it('nasce das observações do treino', () => {
+    expect(toLocalWorkouts(base(' Cadência lenta '))[0].description).toBe('Cadência lenta');
+    expect(toLocalWorkouts(base())[0].description).toBeNull();
+  });
+
+  it('applyGeneralNotes copia e desfaz sem duplicar', () => {
+    const inicial = [
+      treino([], { description: 'Do treino' }),
+      treino([], { id: 'w-2', description: null }),
+    ];
+    const copiado = applyGeneralNotes(inicial, ' Beber água ', true);
+    expect(copiado.map((w) => w.description)).toEqual(['Do treino\n\nBeber água', 'Beber água']);
+    expect(applyGeneralNotes(copiado, 'Beber água', true)).toEqual(copiado);
+    expect(applyGeneralNotes(copiado, 'Beber água', false).map((w) => w.description)).toEqual([
+      'Do treino',
+      null,
+    ]);
+    expect(inicial[0].description).toBe('Do treino');
+  });
+
+  it('desfazer mantém o que o professor escreveu depois', () => {
+    const [w] = applyGeneralNotes(
+      [treino([], { description: 'Antes\n\nBeber água\nDepois' })],
+      'Beber água',
+      false,
+    );
+    expect(w.description).toBe('Antes\nDepois');
+  });
+
+  it('sem observações gerais não muda nada', () => {
+    const lista = [treino([], { description: 'x' })];
+    expect(applyGeneralNotes(lista, null, true)).toBe(lista);
+    expect(applyGeneralNotes(lista, '  ', true)).toBe(lista);
+  });
+});
+
+describe('trechos que a IA não entendeu', () => {
+  const trecho = { text: `  ${'rosca '.repeat(30)}  `, page: 2, reason: 'ilegível' };
+
+  it('vira exercício novo Privado no treino indicado', () => {
+    const lista = [treino([]), treino([], { id: 'w-2', group_slug: 'back' })];
+    const depois = addSegmentAsExercise(lista, trecho, { exerciseId: 'e-t1', workoutId: 'w-2' });
+    expect(depois[0].exercises).toHaveLength(0);
+    const [e] = depois[1].exercises;
+    expect(e).toMatchObject({
+      matched_exercise_id: null,
+      visibility: 'privado',
+      group_slug: 'back',
+      notes: trecho.text.trim(),
+    });
+    expect(e.name).toBe(trecho.text.trim().slice(0, 80).trim());
+    expect(e.name.length).toBeLessThanOrEqual(80);
+    expect(lista[1].exercises).toHaveLength(0);
+  });
+
+  it('sem indicação vai para o último treino, com o id recebido', () => {
+    const depois = addSegmentAsExercise([treino([]), treino([], { id: 'w-2' })], trecho, {
+      exerciseId: 'e-t1',
+    });
+    expect(depois[1].exercises.map((e) => e.id)).toEqual(['e-t1']);
+  });
+
+  it('sem treino nenhum cria o Treino A', () => {
+    const [w, ...resto] = addSegmentAsExercise(
+      [],
+      { text: 'prancha 3x', page: null, reason: '' },
+      { exerciseId: 'e-t1' },
+    );
+    expect(resto).toHaveLength(0);
+    expect(w).toMatchObject({ name: 'Treino A', modality: 'musculacao', description: null });
+    expect(w.exercises[0]).toMatchObject({ name: 'prancha 3x', group_slug: 'full_body' });
+  });
+
+  it('o treino criado pelo trecho nasce com a descrição recebida', () => {
+    const [w] = addSegmentAsExercise([], trecho, {
+      exerciseId: 'e-t1',
+      newWorkoutDescription: 'Beber água',
+    });
+    expect(w.description).toBe('Beber água');
+    const [existente] = addSegmentAsExercise([treino([])], trecho, {
+      exerciseId: 'e-t2',
+      newWorkoutDescription: 'Beber água',
+    });
+    expect(existente.description).toBeNull();
+  });
+
+  it('newLocalWorkout nasce vazio, com a letra da posição', () => {
+    expect(newLocalWorkout('w-9', 2)).toEqual({
+      id: 'w-9',
+      name: 'Treino C',
+      modality: 'musculacao',
+      group_slug: null,
+      description: null,
+      exercises: [],
+    });
+  });
+
+  it('ignorar tira só o trecho escolhido', () => {
+    const a = { text: 'a', page: null, reason: '' };
+    const b = { text: 'b', page: null, reason: '' };
+    expect(ignoreSegment([a, b], 0)).toEqual([b]);
+  });
+
+  it('prévia vazia: sem treino mas com trechos abre; vazio total não', () => {
+    const vazio: ImportResult = { workouts: [], unparsed_segments: [trecho] };
+    expect(hasPreviewContent(vazio)).toBe(true);
+    expect(toLocalWorkouts(vazio)).toEqual([]);
+    expect(toSegments(vazio)).toEqual([trecho]);
+    expect(hasPreviewContent({ workouts: [] })).toBe(false);
+    expect(
+      hasPreviewContent({ workouts: [], unparsed_segments: [{ text: ' ', page: null, reason: '' }] }),
+    ).toBe(false);
+    expect(hasPreviewContent({} as ImportResult)).toBe(false);
+  });
+});
+
+describe('unpairExercise', () => {
+  it('solta os dois do par, sem mexer nos outros pares', () => {
+    const [w] = unpairExercise(
+      [
+        treino([
+          exercicio({ pair_key: 'k', pair_role: 'principal' }),
+          exercicio({ id: 'e-2', pair_key: 'k', pair_role: 'conjunto' }),
+          exercicio({ id: 'e-3', pair_key: 'z', pair_role: 'principal' }),
+        ]),
+      ],
+      'k',
+    );
+    expect(w.exercises.map((e) => [e.pair_key, e.pair_role])).toEqual([
+      [null, null],
+      [null, null],
+      ['z', 'principal'],
+    ]);
   });
 });

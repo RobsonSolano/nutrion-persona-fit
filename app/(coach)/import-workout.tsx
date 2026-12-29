@@ -40,6 +40,7 @@ import type {
   SavedWorkout,
 } from '@/services/workoutImport';
 import ImportWorkoutPreview from '@/components/coach/ImportWorkoutPreview';
+import { hasPreviewContent } from '@/lib/importPreview';
 
 const MAX_IMAGES = 3;
 const TARGET_WIDTH = 1280;
@@ -164,12 +165,13 @@ export default function ImportWorkoutScreen() {
         destination,
         studentId,
       });
-      if (!data.workouts || data.workouts.length === 0) {
+      // Sem treino mas com trechos crus, a prévia abre vazia.
+      if (!hasPreviewContent(data)) {
         setPhase('setup');
         alert.showAlert({
           title: 'Não consegui extrair',
           message:
-            'A IA não encontrou treinos no material enviado. Tente com imagens mais nítidas ou descrição mais detalhada.',
+            'A IA não encontrou treinos no material enviado. Tente com imagens mais nítidas ou descrição mais detalhada. Fotos nítidas, uma página por foto.',
           type: 'warning',
         });
         return;
