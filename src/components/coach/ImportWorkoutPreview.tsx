@@ -16,11 +16,20 @@ import {
 } from 'lucide-react-native';
 import { Button, Card, Screen } from '@/components/ui';
 import { colors } from '@/lib/theme';
-import type {
-  ImportResult,
-  SavedWorkout,
-  SavedExerciseRef,
-} from '@/services/workoutImport';
+import ImportNewExerciseVisibility, {
+  VisibilityChips,
+} from '@/components/coach/ImportNewExerciseVisibility';
+import {
+  buildSavePayload,
+  commonNewVisibility,
+  countNewExercises,
+  newLocalExercise,
+  setAllNewVisibility,
+  toLocalWorkouts,
+  type LocalExercise,
+  type LocalWorkout,
+} from '@/lib/importPreview';
+import type { ImportResult, SavedWorkout } from '@/services/workoutImport';
 import type { Modality } from '@/types/database';
 
 const GROUP_OPTIONS: { slug: string; label: string }[] = [
@@ -43,28 +52,6 @@ const MODALITY_OPTIONS: { value: Modality; label: string }[] = [
   { value: 'generico', label: 'Genérico' },
 ];
 
-type LocalExercise = {
-  id: string; // local key
-  name: string;
-  equipment: string | null;
-  sets: number | null;
-  reps_min: number | null;
-  reps_max: number | null;
-  duration_min: number | null;
-  notes: string | null;
-  group_slug: string;
-  matched_exercise_id: string | null;
-  confidence: 'high' | 'medium' | 'low';
-};
-
-type LocalWorkout = {
-  id: string;
-  name: string;
-  modality: Modality;
-  group_slug: string | null;
-  exercises: LocalExercise[];
-};
-
 type Props = {
   result: ImportResult;
   destination: 'aluno' | 'template';
@@ -81,34 +68,13 @@ export default function ImportWorkoutPreview({
   saving,
 }: Props) {
   const [workouts, setWorkouts] = useState<LocalWorkout[]>(() =>
-    result.workouts.map((w, wi) => ({
-      id: `w-${wi}`,
-      name: w.name || `Treino ${String.fromCharCode(65 + wi)}`,
-      modality: w.modality ?? 'musculacao',
-      group_slug: w.group_slug ?? null,
-      exercises: (w.exercises ?? []).map((ex, ei) => ({
-        id: `w-${wi}-e-${ei}`,
-        name: ex.name,
-        equipment: ex.equipment,
-        sets: ex.sets,
-        reps_min: ex.reps_min,
-        reps_max: ex.reps_max,
-        duration_min: ex.duration_min,
-        notes: ex.notes,
-        group_slug: ex.suggested_group_slug ?? 'full_body',
-        matched_exercise_id: ex.matched_exercise_id,
-        confidence: ex.match_confidence,
-      })),
-    })),
+    toLocalWorkouts(result),
   );
 
-  const totalNew = useMemo(
-    () =>
-      workouts
-        .flatMap((w) => w.exercises)
-        .filter((e) => !e.matched_exercise_id).length,
-    [workouts],
-  );
+  const totalNew = useMemo(() => countNewExercises(workouts), [workouts]);
+
+  /** Marcado no atalho só quando todos os novos têm a mesma escolha. */
+  const allNewVisibility = useMemo(() => commonNewVisibility(workouts), [workouts]);
 
   function updateWorkout(id: string, patch: Partial<LocalWorkout>) {
     setWorkouts((prev) =>
@@ -160,19 +126,7 @@ export default function ImportWorkoutPreview({
               ...wk,
               exercises: [
                 ...wk.exercises,
-                {
-                  id: newId,
-                  name: '',
-                  equipment: null,
-                  sets: 3,
-                  reps_min: 8,
-                  reps_max: 12,
-                  duration_min: null,
-                  notes: null,
-                  group_slug: w?.group_slug ?? 'full_body',
-                  matched_exercise_id: null,
-                  confidence: 'low',
-                },
+                newLocalExercise(newId, w?.group_slug ?? 'full_body'),
               ],
             },
       ),
@@ -194,39 +148,7 @@ export default function ImportWorkoutPreview({
   }
 
   function handleConfirm() {
-    const payload: SavedWorkout[] = workouts
-      .filter((w) => w.exercises.length > 0)
-      .map((w) => ({
-        name: w.name.trim() || 'Treino',
-        modality: w.modality,
-        group_slug: w.group_slug,
-        exercises: w.exercises
-          .filter((e) => e.name.trim().length > 0)
-          .map((e) => {
-            const ref: SavedExerciseRef = e.matched_exercise_id
-              ? { kind: 'existing', exercise_id: e.matched_exercise_id }
-              : {
-                  kind: 'new',
-                  name: e.name.trim(),
-                  group_slug: e.group_slug,
-                  modality: w.modality,
-                  equipment: e.equipment,
-                };
-            return {
-              ref,
-              exercise_name: e.name.trim(),
-              equipment: e.equipment,
-              sets: e.sets,
-              reps_min: e.reps_min,
-              reps_max: e.reps_max,
-              duration_min: e.duration_min,
-              notes: e.notes,
-            };
-          }),
-      }))
-      .filter((w) => w.exercises.length > 0);
-
-    onConfirm(payload);
+    onConfirm(buildSavePayload(workouts));
   }
 
   const canConfirm =
@@ -277,6 +199,25 @@ export default function ImportWorkoutPreview({
             grupo muscular que a IA inferiu.
           </Text>
         </View>
+
+        {totalNew >= 2 && (
+          <View
+            testID="import-marcar-todos"
+            className="flex-row items-center flex-wrap gap-2"
+          >
+            <Text className="text-text-dim text-[12px]">
+              Marcar todos os novos como…
+            </Text>
+            <VisibilityChips
+              value={allNewVisibility}
+              onChange={(v) =>
+                setWorkouts((prev) => setAllNewVisibility(prev, v))
+              }
+              disabled={saving}
+              testIDPrefix="import-marcar-todos"
+            />
+          </View>
+        )}
 
         {workouts.map((w, wi) => (
           <WorkoutBlock
@@ -494,6 +435,14 @@ function ExerciseBlock({
                 disabled={disabled}
               />
             </View>
+          )}
+
+          {isNew && (
+            <ImportNewExerciseVisibility
+              value={exercise.visibility}
+              onChange={(visibility) => onUpdate({ visibility })}
+              disabled={disabled}
+            />
           )}
 
           <View className="flex-row gap-2 mt-2">

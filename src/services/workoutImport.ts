@@ -1,5 +1,5 @@
 import { supabase } from './supabase';
-import type { Modality } from '@/types/database';
+import type { Modality, PairRole } from '@/types/database';
 import { needsUpgradeFromInvokeError } from '@/lib/needsUpgrade';
 import { dailyLimitFromInvokeError } from '@/lib/dailyLimit';
 
@@ -19,6 +19,9 @@ export type ImportedExercise = {
   suggested_group_slug: string;
   matched_exercise_id: string | null;
   match_confidence: 'high' | 'medium' | 'low';
+  /** Bi-set: só vem da função nova. */
+  pair_key?: string | null;
+  pair_role?: PairRole | null;
 };
 
 export type ImportedWorkout = {
@@ -72,6 +75,8 @@ export type SavedExerciseRef =
       group_slug: string;
       modality: Modality;
       equipment?: string | null;
+      /** true = professor escolheu Público: vira pedido pendente. */
+      public_request?: boolean;
     };
 
 export type SavedExercise = {
@@ -83,6 +88,8 @@ export type SavedExercise = {
   reps_max: number | null;
   duration_min: number | null;
   notes: string | null;
+  pair_key?: string | null;
+  pair_role?: PairRole | null;
 };
 
 export type SavedWorkout = {
@@ -97,6 +104,8 @@ export type SaveImportResult = {
   created_routine_ids: string[];
   created_template_ids: string[];
   created_exercises_count: number;
+  /** Ausente enquanto a função antiga estiver no ar. */
+  requested_public_count?: number;
 };
 
 export async function saveImportedWorkout(params: {
