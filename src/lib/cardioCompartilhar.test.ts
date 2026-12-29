@@ -6,6 +6,7 @@ import {
   dadosParaCompartilhar,
   enquadrarFoto,
   esconderPontas,
+  esconderPontasTrechos,
   formatDuracaoCard,
   medidasCard,
   numerosCard,
@@ -36,6 +37,7 @@ const completo: CardioParaCompartilhar = {
   duracaoS: 1712,
   kcal: 412,
   polyline: null,
+  quebras: null,
 };
 
 describe('constantes', () => {
@@ -49,7 +51,12 @@ describe('dadosParaCompartilhar', () => {
   const base = { tipo: 'corrida' as const, distanceM: 5080, elapsedS: 2000, movingS: 1712, kcal: 411.6, polyline: 'abc' };
   it('usa movingS quando válido e arredonda kcal', () => {
     const d = dadosParaCompartilhar(base);
-    expect(d).toEqual({ tipo: 'corrida', distanciaM: 5080, duracaoS: 1712, kcal: 412, polyline: 'abc' });
+    expect(d).toEqual({ tipo: 'corrida', distanciaM: 5080, duracaoS: 1712, kcal: 412, polyline: 'abc', quebras: null });
+  });
+  it('leva as quebras da rota quando houver (lista vazia ou ausente vira null)', () => {
+    expect(dadosParaCompartilhar({ ...base, quebras: [3, 9] }).quebras).toEqual([3, 9]);
+    expect(dadosParaCompartilhar({ ...base, quebras: [] }).quebras).toBeNull();
+    expect(dadosParaCompartilhar({ ...base, quebras: null }).quebras).toBeNull();
   });
   it('cai no elapsedS sem movingS válido', () => {
     expect(dadosParaCompartilhar({ ...base, movingS: 0 }).duracaoS).toBe(2000);
@@ -104,6 +111,43 @@ describe('esconderPontas', () => {
     expect(r.pontos).not.toBe(pts);
     const s = esconderPontas(reta(3, 100));
     expect(s.pontos).toHaveLength(3);
+  });
+});
+
+describe('esconderPontasTrechos (rota com buraco de GPS ou pausa)', () => {
+  // Dois trechos de 500 m para o norte, com um salto de 1 km entre eles (não conta como percurso).
+  const deslocar = (pts: Ponto[], m: number) => pts.map((p) => ({ ...p, lat: p.lat + m / M_POR_GRAU }));
+  const a = reta(6, 100);
+  const b = deslocar(reta(6, 100), 1500);
+
+  it('mede só o percurso dos trechos e corta 200 m do começo do 1º e do fim do último', () => {
+    const r = esconderPontasTrechos([a, b]);
+    expect(r.cortado).toBe(true);
+    expect(r.trechos).toHaveLength(2);
+    expect(Math.abs(comprimento(r.trechos[0]) - 300)).toBeLessThan(1);
+    expect(Math.abs(comprimento(r.trechos[1]) - 300)).toBeLessThan(1);
+    expect(Math.abs(haversineM(a[0], r.trechos[0][0]) - 200)).toBeLessThan(1);
+    expect(Math.abs(haversineM(b[5], r.trechos[1][r.trechos[1].length - 1]) - 200)).toBeLessThan(1);
+  });
+
+  it('trecho inteiro dentro da ponta escondida sai', () => {
+    const curto = reta(2, 150); // 150 m no começo: some no corte de 200 m
+    const longo = deslocar(reta(11, 100), 2000);
+    const r = esconderPontasTrechos([curto, longo]);
+    expect(r.cortado).toBe(true);
+    expect(r.trechos).toHaveLength(1);
+    expect(Math.abs(comprimento(r.trechos[0]) - (1000 - 50 - 200))).toBeLessThan(1);
+  });
+
+  it('percurso somado de até 800 m não corta (mesmo com o salto grande)', () => {
+    const r = esconderPontasTrechos([reta(5, 99.9), deslocar(reta(5, 99.9), 3000)]); // 399,6 + 399,6 m
+    expect(r.cortado).toBe(false);
+    expect(r.trechos.map((t) => t.length)).toEqual([5, 5]);
+  });
+
+  it('um trecho só corta igual ao esconderPontas', () => {
+    const pts = reta(11, 100);
+    expect(esconderPontasTrechos([pts]).trechos).toEqual([esconderPontas(pts).pontos]);
   });
 });
 
@@ -283,13 +327,20 @@ describe('opcoesCaptura', () => {
 
 describe('pontosDoCard', () => {
   it('sem polyline devolve vazio sem cortar', () => {
-    expect(pontosDoCard(null, true)).toEqual({ pontos: [], cortado: false });
-    expect(pontosDoCard('', false)).toEqual({ pontos: [], cortado: false });
+    expect(pontosDoCard(null, true)).toEqual({ pontos: [], trechos: [], cortado: false });
+    expect(pontosDoCard('', false)).toEqual({ pontos: [], trechos: [], cortado: false });
   });
   it('sem corte devolve os pontos decodificados', () => {
     const enc = encodePolyline([{ lat: -23.5, lng: -46.6 }, { lat: -23.51, lng: -46.61 }]);
     const r = pontosDoCard(enc, false);
     expect(r.cortado).toBe(false);
     expect(r.pontos).toHaveLength(2);
+  });
+  it('com quebras devolve os trechos separados (e todos os pontos juntos para enquadrar)', () => {
+    const enc = encodePolyline([...reta(3, 100), ...reta(3, 100).map((p) => ({ ...p, lng: -45.99 }))]);
+    const r = pontosDoCard(enc, false, [3]);
+    expect(r.trechos.map((t) => t.length)).toEqual([3, 3]);
+    expect(r.pontos).toHaveLength(6);
+    expect(pontosDoCard(enc, false).trechos).toHaveLength(1);
   });
 });

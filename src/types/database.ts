@@ -636,6 +636,8 @@ export type CardioActivity = {
     maxLat: number;
     maxLng: number;
   } | null;
+  /** Onde começa cada trecho da polyline a partir do 2º (pausa, buraco de GPS); null em cárdio antigo. */
+  route_breaks: number[] | null;
   start_lat: number | null;
   start_lng: number | null;
   splits: CardioSplit[] | null;

@@ -2,14 +2,18 @@ import { describe, expect, it } from 'vitest';
 import {
   acumularPontos,
   avaliarPonto,
+  ehLacuna,
   gpsPronto,
   haversineM,
+  LACUNA_DESLOCAMENTO_M,
+  LACUNA_GPS_S,
   PRECISAO_MAX_M,
   PRECISAO_PRONTO_M,
   qualidadeGps,
   ritmoAtualSegKm,
   ritmoMedioSegKm,
   segmentosParaDesenho,
+  segundosSemGps,
   tetoGpsMps,
   trajetoVazio,
   velocidadeAtualMps,
@@ -187,7 +191,7 @@ describe('acumularPontos', () => {
     expect(trajeto.descartados).toBe(1);
     expect(aceitos).toHaveLength(3);
     expect(trajeto.maxVelocidadeMps).toBe(5);
-    expect(qualidadeGps(trajeto)).toEqual({ points: 4, discarded: 1, avg_accuracy_m: 5 });
+    expect(qualidadeGps(trajeto)).toMatchObject({ points: 4, discarded: 1, avg_accuracy_m: 5, gap_s: 0 });
   });
 
   it('é serializável em JSON', () => {
@@ -275,5 +279,98 @@ describe('segmentosParaDesenho', () => {
     expect(seg[1]).toHaveLength(3);
     // O desenho é suavizado: o primeiro ponto fica junto da leitura, não idêntico.
     expect(haversineM(seg[0][0], { lat: LAT, lng: LNG })).toBeLessThan(1);
+  });
+});
+
+describe('lacunas do GPS (Android cortando o GPS com a tela bloqueada)', () => {
+  // Leituras a cada 2 s andando para o norte, com um buraco de 40 s (e 80 m) no meio.
+  const comBuraco = (): PontoGps[] => {
+    const pts: PontoGps[] = [];
+    for (let i = 0; i < 10; i++) pts.push(pt({ ts: i * 2000, lat: LAT + i * 2.8 * M_LAT }));
+    const t0 = 18_000 + 40_000;
+    const y0 = 9 * 2.8 + 80;
+    for (let i = 0; i < 10; i++) pts.push(pt({ ts: t0 + i * 2000, lat: LAT + (y0 + i * 2.8) * M_LAT }));
+    return pts;
+  };
+
+  it('mede o maior buraco e o tempo total em buracos de mais de 20 s', () => {
+    const { trajeto } = acumularPontos(trajetoVazio(), comBuraco(), 'corrida');
+    const q = qualidadeGps(trajeto);
+    expect(q.max_gap_s).toBe(40);
+    expect(q.gap_s).toBe(40);
+  });
+
+  it('leituras regulares não contam como buraco', () => {
+    const pts = Array.from({ length: 20 }, (_, i) => pt({ ts: i * 2000, lat: LAT + i * 2.8 * M_LAT }));
+    const q = qualidadeGps(acumularPontos(trajetoVazio(), pts, 'corrida').trajeto);
+    expect(q.max_gap_s).toBe(2);
+    expect(q.gap_s).toBe(0);
+  });
+
+  it('parado no semáforo (60 s sem leitura, sem sair do lugar) não conta como buraco', () => {
+    const pts = [
+      ...Array.from({ length: 5 }, (_, i) => pt({ ts: i * 2000, lat: LAT + i * 2.8 * M_LAT })),
+      pt({ ts: 8000 + 60_000, lat: LAT + (4 * 2.8 + 3) * M_LAT }),
+    ];
+    const q = qualidadeGps(acumularPontos(trajetoVazio(), pts, 'corrida').trajeto);
+    expect(q.gap_s).toBe(0);
+    expect(q.max_gap_s).toBe(60);
+  });
+
+  it('uma definição só de buraco: mais de 20 s E mais de 60 m, no mesmo segmento', () => {
+    expect(LACUNA_GPS_S).toBe(20);
+    expect(LACUNA_DESLOCAMENTO_M).toBe(60);
+    const a = pt({ ts: 0 });
+    const longe = (s: number, m: number, segment = 0) => pt({ ts: s * 1000, lat: LAT + m * M_LAT, segment });
+    expect(ehLacuna(a, longe(25, 80))).toBe(true);
+    expect(ehLacuna(a, longe(20, 80))).toBe(false); // 20 s exatos não é buraco
+    expect(ehLacuna(a, longe(60, 3))).toBe(false); // semáforo: parado, sem deslocamento
+    expect(ehLacuna(a, longe(60, 50))).toBe(false); // andou pouco (≤ 60 m)
+    expect(ehLacuna(a, longe(25, 80, 1))).toBe(false); // pausa: outro segmento
+  });
+
+  it('buraco de 30 s com 50 m de deslocamento não conta na métrica nem quebra o desenho', () => {
+    const pts = [
+      ...Array.from({ length: 5 }, (_, i) => pt({ ts: i * 2000, lat: LAT + i * 2.8 * M_LAT })),
+      ...Array.from({ length: 5 }, (_, i) =>
+        pt({ ts: 8000 + 30_000 + i * 2000, lat: LAT + (4 * 2.8 + 50 + i * 2.8) * M_LAT }),
+      ),
+    ];
+    const q = qualidadeGps(acumularPontos(trajetoVazio(), pts, 'corrida').trajeto);
+    expect(q.gap_s).toBe(0);
+    expect(segmentosParaDesenho(pts)).toHaveLength(1);
+  });
+
+  it('a pausa (segmento novo) não conta como buraco', () => {
+    const pts = comBuraco().map((p, i) => (i >= 10 ? { ...p, segment: 1 } : p));
+    const q = qualidadeGps(acumularPontos(trajetoVazio(), pts, 'corrida').trajeto);
+    expect(q.gap_s).toBe(0);
+  });
+
+  it('trajeto salvo antes desta versão (sem os campos novos) não quebra', () => {
+    const antigo = { ...trajetoVazio() } as Record<string, unknown>;
+    delete antigo.maiorLacunaS;
+    delete antigo.lacunasS;
+    const q = qualidadeGps(antigo as unknown as ReturnType<typeof trajetoVazio>);
+    expect(q.max_gap_s).toBe(0);
+    expect(q.gap_s).toBe(0);
+  });
+
+  it('segundos sem leitura boa: conta a partir da última aceita', () => {
+    const { trajeto } = acumularPontos(trajetoVazio(), comBuraco().slice(0, 10), 'corrida');
+    expect(segundosSemGps(trajeto, 18_000 + 16_000)).toBe(16);
+    expect(segundosSemGps(trajetoVazio(), 99_000)).toBeNull();
+  });
+
+  it('o desenho quebra a linha no buraco em vez de ligar os pontos em reta', () => {
+    const seg = segmentosParaDesenho(comBuraco());
+    expect(seg).toHaveLength(2);
+    expect(seg[0]).toHaveLength(10);
+    expect(seg[1]).toHaveLength(10);
+  });
+
+  it('buraco curto em distância (parado no semáforo) não quebra a linha', () => {
+    const pts = comBuraco().map((p, i) => (i >= 10 ? { ...p, lat: p.lat - 55 * M_LAT } : p));
+    expect(segmentosParaDesenho(pts)).toHaveLength(1);
   });
 });

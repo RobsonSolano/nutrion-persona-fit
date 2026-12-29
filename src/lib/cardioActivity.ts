@@ -365,6 +365,8 @@ export type PayloadCardioGps = Omit<PayloadCardioManual, 'source' | 'avg_rpm'> &
   elevation_gain_m: null;
   route_polyline: string | null;
   route_bbox: Bbox | null;
+  /** Onde começa cada trecho da polyline a partir do 2º (pausa, buraco de GPS). Só vai se houver. */
+  route_breaks?: number[];
   start_lat: number | null;
   start_lng: number | null;
   splits: CardioSplit[];
@@ -383,7 +385,7 @@ export function montarPayloadGps(i: {
   distanciaM: number;
   maxVelocidadeMps: number | null;
   calorias: number | null;
-  rota: { polyline: string; bbox: Bbox; startLat: number; startLng: number } | null;
+  rota: { polyline: string; bbox: Bbox; startLat: number; startLng: number; quebras?: number[] } | null;
   splits: CardioSplit[];
   qualidade: PayloadCardioGps['gps_quality'];
   notas: string;
@@ -419,6 +421,7 @@ export function montarPayloadGps(i: {
     routine_name: nomeDoLancamento(mod, distanceM, elapsed),
     route_polyline: i.rota?.polyline ?? null,
     route_bbox: i.rota?.bbox ?? null,
+    ...(i.rota?.quebras?.length ? { route_breaks: i.rota.quebras } : {}),
     start_lat: i.rota?.startLat ?? null,
     start_lng: i.rota?.startLng ?? null,
     splits: i.splits,

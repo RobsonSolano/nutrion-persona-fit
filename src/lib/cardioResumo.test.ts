@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { barrasParciais, montarPayloadResumo, textoQualidadeGps } from './cardioResumo';
+import { avisoLacunaGps, barrasParciais, montarPayloadResumo, textoQualidadeGps } from './cardioResumo';
 import { finalizar, iniciarSessao } from './cardioSessao';
 import type { PontoGps } from './cardioGps';
 import { trajetoVazio } from './cardioGps';
@@ -84,10 +84,39 @@ describe('montarPayloadResumo', () => {
     expect(p.distance_m).toBe(1500);
     expect(p.route_polyline).toBeTruthy();
     expect(p.route_bbox).toBeTruthy();
-    expect(p.gps_quality).toEqual({ points: 10, discarded: 2, avg_accuracy_m: 5 });
+    expect(p.gps_quality).toMatchObject({ points: 10, discarded: 2, avg_accuracy_m: 5, gap_s: 0 });
     expect(p.notes).toBe('boa');
     expect(p.calories_kcal).toBeGreaterThan(0);
     expect(JSON.stringify(p)).not.toContain('"acc"');
+  });
+
+  it('sem quebra na rota não manda route_breaks', () => {
+    const p = montarPayloadResumo({
+      sessao: base(),
+      clientId: 'cid',
+      pontos: pontos(30),
+      pesoKg: null,
+      notas: '',
+      devicePlatform: 'android',
+      appVersion: null,
+    });
+    expect('route_breaks' in p).toBe(false);
+  });
+
+  it('pausa no meio: manda route_breaks com onde começa o 2º trecho', () => {
+    const pts = pontos(30).map((x, i) => (i >= 15 ? { ...x, segment: 1 } : x));
+    const p = montarPayloadResumo({
+      sessao: base(),
+      clientId: 'cid',
+      pontos: pts,
+      pesoKg: null,
+      notas: '',
+      devicePlatform: 'android',
+      appVersion: null,
+    });
+    expect(p.route_breaks).toHaveLength(1);
+    expect(Number.isInteger(p.route_breaks?.[0])).toBe(true);
+    expect(p.route_breaks?.[0]).toBeGreaterThan(1);
   });
 
   it('sem pontos suficientes não leva rota', () => {
@@ -170,5 +199,28 @@ describe('textoQualidadeGps', () => {
     expect(textoQualidadeGps(t)).toBe(
       'GPS: 10 pontos aceitos · 2 descartados (precisão pior que 25 m) · precisão média 10,5 m.',
     );
+  });
+});
+
+describe('avisoLacunaGps (o celular cortou o GPS)', () => {
+  it('sem buraco relevante não avisa', () => {
+    expect(avisoLacunaGps({ gap_s: 0 }, 1800)).toBeNull();
+    expect(avisoLacunaGps({ gap_s: 20 }, 1800)).toBeNull();
+  });
+
+  it('1 minuto ou mais sem leitura boa avisa, em minutos', () => {
+    expect(avisoLacunaGps({ gap_s: 1500 }, 1725)).toBe(
+      'O GPS do celular ficou 25 min sem sinal bom. O trajeto e a distância podem estar incompletos.',
+    );
+  });
+
+  it('atividade curta: 15% do tempo em movimento já avisa, em segundos', () => {
+    expect(avisoLacunaGps({ gap_s: 45 }, 240)).toBe(
+      'O GPS do celular ficou 45 s sem sinal bom. O trajeto e a distância podem estar incompletos.',
+    );
+  });
+
+  it('atividade antiga, sem o campo, não avisa', () => {
+    expect(avisoLacunaGps({}, 600)).toBeNull();
   });
 });

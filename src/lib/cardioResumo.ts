@@ -42,6 +42,27 @@ export function textoQualidadeGps(t: Trajeto): string {
   return `GPS: ${q.points - q.discarded} pontos aceitos · ${q.discarded} descartados (precisão pior que ${PRECISAO_MAX_M} m)${media}.`;
 }
 
+/** Abaixo disto (s) em buracos de GPS o resumo nunca avisa. */
+export const AVISO_LACUNA_MIN_S = 30;
+/** A partir disto (s) em buracos de GPS o resumo sempre avisa (e mostra em minutos). */
+export const AVISO_LACUNA_SEMPRE_S = 60;
+/** Entre o mínimo e o "sempre", avisa se os buracos passam desta fração do tempo em movimento. */
+export const AVISO_LACUNA_FRACAO = 0.15;
+
+/**
+ * Aviso do resumo quando o celular cortou o GPS (economia de bateria com a tela bloqueada):
+ * AVISO_LACUNA_SEMPRE_S ou mais sem leitura boa, ou AVISO_LACUNA_FRACAO do tempo em movimento
+ * (mínimo AVISO_LACUNA_MIN_S). Senão null.
+ */
+export function avisoLacunaGps(q: { gap_s?: number }, movingS: number): string | null {
+  const gap = q.gap_s ?? 0;
+  if (gap < AVISO_LACUNA_MIN_S) return null;
+  if (gap < AVISO_LACUNA_SEMPRE_S && gap < movingS * AVISO_LACUNA_FRACAO) return null;
+  const tempo =
+    gap >= AVISO_LACUNA_SEMPRE_S ? `${Math.round(gap / 60)} min` : `${Math.round(gap)} s`;
+  return `O GPS do celular ficou ${tempo} sem sinal bom. O trajeto e a distância podem estar incompletos.`;
+}
+
 /** Payload da RPC a partir da sessão finalizada. Pontos brutos ficam de fora: só a rota simplificada vai. */
 export function montarPayloadResumo(i: {
   sessao: SessaoGps;

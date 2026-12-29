@@ -326,6 +326,12 @@ export type RotaFinal = {
   /** A linha por segmento (o que o resumo desenha); a polyline é ela concatenada. */
   segmentos: Ponto[][];
   polyline: string;
+  /**
+   * Índices (nos pontos da polyline) onde começa cada trecho a partir do 2º: sem eles a rota
+   * salva ligaria em reta o fim de um trecho ao começo do outro (pausa, buraco de GPS). Sem
+   * quebra → []. Ver segmentosDaRota.
+   */
+  quebras: number[];
   bbox: Bbox;
   startLat: number;
   startLng: number;
@@ -349,9 +355,16 @@ export function finalizarRota(pontos: PontoGps[], toleranciaM = 4): RotaFinal | 
   const desenho = grupos.flat();
   const bbox = bboxDe(desenho);
   if (!bbox) return null;
+  const quebras: number[] = [];
+  let acumulado = 0;
+  for (const g of grupos.slice(0, -1)) {
+    acumulado += g.length;
+    quebras.push(acumulado);
+  }
   return {
     segmentos: grupos,
     polyline: encodePolyline(desenho),
+    quebras,
     bbox,
     startLat: desenho[0].lat,
     startLng: desenho[0].lng,
