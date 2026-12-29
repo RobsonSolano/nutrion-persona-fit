@@ -12,6 +12,7 @@ import { createClient } from '@supabase/supabase-js';
 import { DEFAULT_TEXT_MODEL } from '../_shared/groqRetry.ts';
 import { getAiCircuitState } from '../_shared/aiCircuit.ts';
 import { getEntitlement, needsUpgrade } from '../_shared/entitlement.ts';
+import { coachImportQuota } from '../_shared/aiQuota.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SUPABASE_ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY')!;
@@ -187,6 +188,35 @@ serve(async (req: Request) => {
       ) {
         return json({ error: 'forbidden' }, 403);
       }
+    }
+
+    // Cota diária por plano do professor (tier do entitlement). Conta só as
+    // importações entregues e é conferida antes de chamar a IA.
+    const limit = coachImportQuota(ent.tier);
+    if (limit === 0) return needsUpgrade('coach_import_workout', CORS);
+    const { count, error: usageErr } = await supabaseService
+      .from('ai_usage_log')
+      .select('id', { count: 'exact', head: true })
+      .eq('user_id', caller.id)
+      .eq('day', new Date().toISOString().slice(0, 10))
+      .eq('feature', 'coach_import_workout')
+      .eq('status', 'success');
+    if (usageErr) {
+      // Sem a contagem não dá para garantir a cota: não chama a IA.
+      console.error('[coach-import-workout-ai] usage count error:', usageErr.code);
+      return json(
+        {
+          error: 'quota_check_failed',
+          detail: 'Não foi possível conferir sua cota. Tente de novo em instantes.',
+        },
+        500,
+      );
+    }
+    if ((count ?? 0) >= limit) {
+      await logEvent(supabaseService, caller.id, startedAt, {
+        status: 'quota_exceeded',
+      });
+      return json({ error: 'daily_limit', limit, tier: ent.tier }, 429);
     }
 
     // Circuit breaker — protege a cota Groq.
@@ -445,7 +475,7 @@ async function logEvent(
   userId: string,
   startedAt: number,
   params: {
-    status: 'success' | 'error';
+    status: 'success' | 'error' | 'quota_exceeded';
     tokens?: number | null;
     errorCode?: string | null;
   },
