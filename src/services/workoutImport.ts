@@ -26,7 +26,13 @@ export type ImportConfidence = 'alta' | 'media' | 'baixa';
 
 export type MatchCandidate = { id: string; name: string };
 
-export type UnparsedSegment = { text: string; page: number | null; reason: string };
+export type UnparsedSegment = {
+  text: string;
+  page: number | null;
+  reason: string;
+  /** Treino de onde o trecho veio (posição em `workouts`). */
+  workout_index?: number;
+};
 
 /** Os campos opcionais só vêm da função nova. */
 export type ImportedExercise = {

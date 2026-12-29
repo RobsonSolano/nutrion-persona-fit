@@ -336,7 +336,10 @@ serve(async (req: Request) => {
       return tooLarge('saida', material, tokens ?? 0);
     }
 
-    const result = processImportOutput(content, catalog, caller.id, { maxWorkouts });
+    const result = processImportOutput(content, catalog, caller.id, {
+      maxWorkouts,
+      material,
+    });
     if (!result.ok) {
       console.error(
         '[coach-import-workout-ai] parse error:',

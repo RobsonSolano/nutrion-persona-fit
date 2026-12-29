@@ -74,6 +74,7 @@ describe('coachImportLimitAlert', () => {
         message: 'Você usou as 5 importações de hoje do seu plano. Amanhã libera de novo.',
         type: 'info',
         confirmLabel: 'Ver planos',
+        cancelLabel: 'Fechar',
       });
     }
   });

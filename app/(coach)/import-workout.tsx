@@ -41,7 +41,7 @@ import type {
   SavedWorkout,
 } from '@/services/workoutImport';
 import ImportWorkoutPreview from '@/components/coach/ImportWorkoutPreview';
-import { hasPreviewContent } from '@/lib/importPreview';
+import { hasPreviewContent, savedImportMessage } from '@/lib/importPreview';
 import {
   FIRST_WORKOUTS,
   FIRST_WORKOUTS_LABEL,
@@ -229,11 +229,7 @@ export default function ImportWorkoutScreen() {
           : saved.created_template_ids.length;
       alert.showAlert({
         title: 'Treino importado',
-        message: `${created} treino${created === 1 ? '' : 's'} criado${created === 1 ? '' : 's'}${
-          saved.created_exercises_count > 0
-            ? ` · ${saved.created_exercises_count} exercício${saved.created_exercises_count === 1 ? '' : 's'} novo${saved.created_exercises_count === 1 ? '' : 's'} na base`
-            : ''
-        }.`,
+        message: savedImportMessage(created, saved),
         type: 'success',
       });
       router.back();

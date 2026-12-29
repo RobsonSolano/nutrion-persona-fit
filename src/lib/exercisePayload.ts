@@ -204,3 +204,18 @@ export function buildExerciseRow(args: {
     ...(cancelaPedido ? { public_request_status: null } : {}),
   };
 }
+
+/** Lista mais nova que isto acabou de chegar do banco. */
+const PENDING_FRESH_MS = 10_000;
+
+/** Pedido pendente pode ter sido aprovado desde a última busca do catálogo. */
+export function shouldRefreshPending(
+  list: Pick<Exercise, 'public_request_status'>[] | undefined,
+  updatedAt: number,
+  now: number,
+): boolean {
+  return (
+    now - updatedAt > PENDING_FRESH_MS &&
+    !!list?.some((e) => e.public_request_status === 'pendente')
+  );
+}

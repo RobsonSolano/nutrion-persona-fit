@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Card } from '@/components/ui';
 import PillPicker from '@/components/coach/PillPicker';
-import type { LocalWorkout } from '@/lib/importPreview';
+import { segmentTargetId, type LocalWorkout } from '@/lib/importPreview';
 import type { UnparsedSegment } from '@/services/workoutImport';
 
 type Props = {
@@ -21,9 +21,8 @@ export default function ImportUnparsedSegments({
   onIgnore,
   disabled,
 }: Props) {
-  const [chosenId, setChosenId] = useState<string | null>(null);
-  // Sem escolha (ou treino removido), vai para o último.
-  const targetId = (workouts.find((w) => w.id === chosenId) ?? workouts[workouts.length - 1])?.id;
+  /** Escolha do professor por trecho; o objeto sobrevive ao ignorar os outros. */
+  const [chosen, setChosen] = useState(() => new Map<UnparsedSegment, string>());
 
   return (
     <Card padding="md">
@@ -31,57 +30,59 @@ export default function ImportUnparsedSegments({
         Trechos que a IA não entendeu
       </Text>
 
-      {workouts.length > 1 && (
-        <View className="flex-row items-center flex-wrap gap-1.5 mb-2">
-          <Text className="text-text-dim text-[12px]">Adicionar em</Text>
-          <PillPicker
-            options={workouts.map((w, i) => ({
-              value: w.id,
-              label: w.name.trim() || `Treino ${i + 1}`,
-            }))}
-            value={targetId ?? null}
-            onChange={setChosenId}
-            disabled={disabled}
-            testIDPrefix="import-trecho-destino"
-            wrap
-          />
-        </View>
-      )}
-
       <View className="gap-2">
-        {segments.map((s, i) => (
-          <View
-            key={`${i}-${s.text}`}
-            className="rounded-2xl border border-border bg-surface-muted px-3 py-2.5"
-          >
-            <Text className="text-text text-[13px]">{s.text.trim()}</Text>
-            {s.page != null && (
-              <Text className="text-text-muted text-[11px] mt-0.5">página {s.page}</Text>
-            )}
-            <View className="flex-row gap-4 mt-2">
-              <Pressable
-                testID={`import-trecho-adicionar-${i}`}
-                onPress={() => onAdd(i, targetId)}
-                hitSlop={8}
-                disabled={disabled}
-                className="active:opacity-70"
-              >
-                <Text className="text-accent text-[12px] font-semibold">
-                  Adicionar como exercício
-                </Text>
-              </Pressable>
-              <Pressable
-                testID={`import-trecho-ignorar-${i}`}
-                onPress={() => onIgnore(i)}
-                hitSlop={8}
-                disabled={disabled}
-                className="active:opacity-70"
-              >
-                <Text className="text-text-dim text-[12px] font-semibold">Ignorar</Text>
-              </Pressable>
+        {segments.map((s, i) => {
+          const targetId = segmentTargetId(workouts, s, chosen.get(s));
+          return (
+            <View
+              key={`${i}-${s.text}`}
+              className="rounded-2xl border border-border bg-surface-muted px-3 py-2.5"
+            >
+              <Text className="text-text text-[13px]">{s.text.trim()}</Text>
+              {s.page != null && (
+                <Text className="text-text-muted text-[11px] mt-0.5">página {s.page}</Text>
+              )}
+              {workouts.length > 1 && (
+                <View className="flex-row items-center flex-wrap gap-1.5 mt-2">
+                  <Text className="text-text-dim text-[12px]">Adicionar em</Text>
+                  <PillPicker
+                    options={workouts.map((w, wi) => ({
+                      value: w.id,
+                      label: w.name.trim() || `Treino ${wi + 1}`,
+                    }))}
+                    value={targetId ?? null}
+                    onChange={(id) => setChosen((prev) => new Map(prev).set(s, id))}
+                    disabled={disabled}
+                    testIDPrefix={`import-trecho-destino-${i}`}
+                    wrap
+                  />
+                </View>
+              )}
+              <View className="flex-row gap-4 mt-2">
+                <Pressable
+                  testID={`import-trecho-adicionar-${i}`}
+                  onPress={() => onAdd(i, targetId)}
+                  hitSlop={8}
+                  disabled={disabled}
+                  className="active:opacity-70"
+                >
+                  <Text className="text-accent text-[12px] font-semibold">
+                    Adicionar como exercício
+                  </Text>
+                </Pressable>
+                <Pressable
+                  testID={`import-trecho-ignorar-${i}`}
+                  onPress={() => onIgnore(i)}
+                  hitSlop={8}
+                  disabled={disabled}
+                  className="active:opacity-70"
+                >
+                  <Text className="text-text-dim text-[12px] font-semibold">Ignorar</Text>
+                </Pressable>
+              </View>
             </View>
-          </View>
-        ))}
+          );
+        })}
       </View>
     </Card>
   );

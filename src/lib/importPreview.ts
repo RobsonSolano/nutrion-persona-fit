@@ -7,6 +7,7 @@ import type {
   ImportedExercise,
   ImportResult,
   MatchCandidate,
+  SaveImportResult,
   SavedExerciseRef,
   SavedWorkout,
   UnparsedSegment,
@@ -194,6 +195,20 @@ export function ignoreSegment(segments: UnparsedSegment[], index: number): Unpar
   return segments.filter((_, i) => i !== index);
 }
 
+/** Treino que recebe o trecho: o escolhido, o de origem ou o último. */
+export function segmentTargetId(
+  workouts: LocalWorkout[],
+  segment: UnparsedSegment,
+  chosenId?: string,
+): string | undefined {
+  // `w-<posição>` é o id que `toLocalWorkouts` dá; não muda ao remover treinos.
+  const origin = segment.workout_index === undefined ? undefined : `w-${segment.workout_index}`;
+  const found = [chosenId, origin]
+    .map((id) => workouts.find((w) => w.id === id))
+    .find(Boolean);
+  return (found ?? workouts[workouts.length - 1])?.id;
+}
+
 const SEGMENT_NAME_MAX = 80;
 
 /**
@@ -331,4 +346,30 @@ export function newExercisesSummary(workouts: LocalWorkout[]): string | null {
     ),
   ].filter(Boolean);
   return parts.length ? parts.join(' · ') : null;
+}
+
+/** Aviso depois de salvar: quantos treinos e o destino dos exercícios novos. */
+export function savedImportMessage(
+  createdWorkouts: number,
+  saved: Pick<SaveImportResult, 'created_exercises_count' | 'requested_public_count'>,
+): string {
+  const publicCount = saved.requested_public_count ?? 0;
+  const privateCount = Math.max(0, saved.created_exercises_count - publicCount);
+  const workouts = createdWorkouts === 1 ? '1 treino criado' : `${createdWorkouts} treinos criados`;
+
+  const parts: string[] = [];
+  if (privateCount) {
+    parts.push(
+      privateCount === 1
+        ? '1 exercício novo ficou só com você'
+        : `${privateCount} exercícios novos ficaram só com você`,
+    );
+  }
+  if (publicCount) {
+    // Depois dos privados, "exercícios novos" já foi dito.
+    const noun = parts.length ? '' : publicCount === 1 ? ' exercício novo' : ' exercícios novos';
+    const verb = publicCount === 1 ? 'foi' : 'foram';
+    parts.push(`${publicCount}${noun} ${verb} para análise antes de entrar na base comum`);
+  }
+  return parts.length ? `${workouts}. ${parts.join(' e ')}.` : `${workouts}.`;
 }

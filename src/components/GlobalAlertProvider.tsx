@@ -21,6 +21,8 @@ type AlertOptions = {
   message?: string;
   type?: AlertType;
   confirmLabel?: string;
+  /** Segundo botão, que só fecha. */
+  cancelLabel?: string;
   onConfirm?: () => void;
 };
 
@@ -98,6 +100,9 @@ export function GlobalAlertProvider({ children }: { children: ReactNode }) {
             variant: 'primary',
             onPress: close,
           },
+          ...(alert?.cancelLabel
+            ? [{ label: alert.cancelLabel, variant: 'ghost' as const, onPress: () => setAlert(null) }]
+            : []),
         ]}
       />
     </Ctx.Provider>

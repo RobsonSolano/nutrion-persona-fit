@@ -120,7 +120,11 @@ export function parsePrescription(texto: string): Prescription {
     .replace(/[’‘′´]/g, "'")
     .replace(/[“”″]/g, '"')
     .replace(/×/g, 'x')
-    .replace(/[–—]/g, '-');
+    .replace(/[–—]/g, '-')
+    // "3x0:40" (relógio) vira "3x 40s".
+    .replace(/(\d\s*x\s*)(\d{1,2}):([0-5]\d)(?!\d)/gi, (_, sets, min, sec) =>
+      `${sets}${Number(min) * 60 + Number(sec)}s`,
+    );
   const full = fold(original);
   let rest = full; // o que ainda não foi lido
 
@@ -224,7 +228,12 @@ const TECHNIQUE_LABEL: Partial<Record<Technique, string>> = {
   falha: 'Até a falha',
 };
 
-function formatRest(seconds: number): string {
+/** Tempo que o campo de minutos inteiros não guarda (40s, 1min30). */
+export function isPartialMinute(seconds: number | null | undefined): seconds is number {
+  return !!seconds && seconds % 60 !== 0;
+}
+
+function formatSeconds(seconds: number): string {
   if (seconds < 60) return `${seconds}s`;
   const min = Math.floor(seconds / 60);
   const sec = seconds % 60;
@@ -235,22 +244,31 @@ export type NotesParts = {
   technique?: Technique | null;
   pyramid_text?: string | null;
   rest_sec?: number | null;
+  sets?: number | null;
+  duration_sec?: number | null;
   cadence?: string | null;
   load_text?: string | null;
   notes?: string | null;
 };
 
-/** Notas do exercício: técnica · descanso · cadência · carga · observação. */
+/** Notas do exercício: técnica · tempo quebrado · descanso · cadência · carga · observação. */
 export function composeNotes(parts: NotesParts): string | null {
-  const { technique, pyramid_text, rest_sec } = parts;
+  const { technique, pyramid_text, rest_sec, sets, duration_sec } = parts;
   let label = technique ? TECHNIQUE_LABEL[technique] : undefined;
   if (technique === 'piramide' && pyramid_text?.trim()) label = `${label} ${pyramid_text.trim()}`;
   const cadence = parts.cadence?.trim();
   const load = parts.load_text?.trim();
 
+  let duration: string | null = null;
+  if (isPartialMinute(duration_sec)) {
+    const time = formatSeconds(duration_sec);
+    duration = sets && sets > 1 ? `${time} por série` : `Duração ${time}`;
+  }
+
   const list = [
     label,
-    rest_sec && rest_sec > 0 ? `Descanso ${formatRest(rest_sec)}` : null,
+    duration,
+    rest_sec && rest_sec > 0 ? `Descanso ${formatSeconds(rest_sec)}` : null,
     cadence ? `Cadência ${cadence}` : null,
     load ? `Carga: ${load}` : null,
     parts.notes?.trim(),

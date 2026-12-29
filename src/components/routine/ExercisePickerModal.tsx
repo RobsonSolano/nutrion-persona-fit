@@ -4,9 +4,10 @@
 // linhas. Extraído pra receber o cadastro de exercício do professor sem
 // levar o arquivo pra 1000+.
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  AppState,
   Modal,
   Pressable,
   ScrollView,
@@ -30,7 +31,10 @@ import {
   useExerciseGroups,
   useExercisesByGroup,
 } from '@/hooks/useExercises';
-import { isOwnApprovedExercise } from '@/lib/exercisePayload';
+import {
+  isOwnApprovedExercise,
+  shouldRefreshPending,
+} from '@/lib/exercisePayload';
 import ExerciseFormModal from './ExerciseFormModal';
 import ExerciseRequestBadge, {
   ExerciseRequestNote,
@@ -83,6 +87,23 @@ export default function ExercisePickerModal({
       setSearch('');
     }
   }, [visible, preferredGroupId]);
+
+  // Ao abrir, trocar de grupo ou voltar ao app: com pedido pendente, busca de
+  // novo, para o selo "Em análise" não sobreviver à aprovação.
+  const queryRef = useRef(exercisesQ);
+  queryRef.current = exercisesQ;
+  useEffect(() => {
+    if (!visible) return;
+    const refresh = () => {
+      const { data, dataUpdatedAt, refetch } = queryRef.current;
+      if (shouldRefreshPending(data, dataUpdatedAt, Date.now())) void refetch();
+    };
+    refresh();
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') refresh();
+    });
+    return () => sub.remove();
+  }, [visible, groupId]);
 
   const filtered = useMemo(() => {
     const list = exercisesQ.data ?? [];

@@ -7,6 +7,7 @@ import {
   initialVisibility,
   isOwnApprovedExercise,
   isReadOnlyForCoach,
+  shouldRefreshPending,
   normalizeExerciseName,
   validateExerciseForm,
   type ExerciseFormValues,
@@ -360,5 +361,17 @@ describe('isOwnApprovedExercise', () => {
         'coach-1',
       ),
     ).toBe(false);
+  });
+});
+
+describe('shouldRefreshPending', () => {
+  const pendente = [{ public_request_status: 'pendente' }] as Exercise[];
+  const aprovado = [{ public_request_status: 'aprovado' }] as Exercise[];
+
+  it('recarrega só com pedido pendente e lista não recém-buscada', () => {
+    expect(shouldRefreshPending(pendente, 0, 60_000)).toBe(true);
+    expect(shouldRefreshPending(pendente, 55_000, 60_000)).toBe(false);
+    expect(shouldRefreshPending(aprovado, 0, 60_000)).toBe(false);
+    expect(shouldRefreshPending(undefined, 0, 60_000)).toBe(false);
   });
 });

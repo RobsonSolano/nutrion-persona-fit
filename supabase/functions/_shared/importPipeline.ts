@@ -17,7 +17,12 @@ import {
   type UnparsedSegment,
 } from './importSchema.ts';
 import { maskPersonalData } from './piiMask.ts';
-import { composeNotes, parsePrescription, type Technique } from './prescription.ts';
+import {
+  composeNotes,
+  isPartialMinute,
+  parsePrescription,
+  type Technique,
+} from './prescription.ts';
 import { pairSupersets, type PairRole } from './supersetPairs.ts';
 
 /** Ponto de partida para fichas longas; a verificação com IA real mede. */
@@ -152,7 +157,13 @@ export type ResponseExercise = Omit<ImportExercise, 'technique'> &
     pair_role: PairRole | null;
   };
 
-export type ImportResponse = Omit<ImportOutput, 'workouts'> & {
+export type ResponseSegment = UnparsedSegment & {
+  /** Posição, em `workouts`, do treino de onde o trecho veio. */
+  workout_index?: number;
+};
+
+export type ImportResponse = Omit<ImportOutput, 'workouts' | 'unparsed_segments'> & {
+  unparsed_segments: ResponseSegment[];
   workouts: (Omit<ImportWorkout, 'exercises'> & { exercises: ResponseExercise[] })[];
 };
 
@@ -181,11 +192,43 @@ function overLimit(names: string[], reason: string): UnparsedSegment[] {
   return [{ text: names.join(', ').slice(0, IMPORT_LIMITS.sourceText), page: null, reason }];
 }
 
+/** Sem acento, sem caixa e com os espaços juntos, para achar trecho no material. */
+const flat = (value: string) =>
+  value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/\s+/g, ' ').trim();
+
+/**
+ * De qual treino saiu cada trecho não entendido: o do último exercício escrito
+ * antes dele no material. Sem achar o trecho, vale o último treino da mesma página.
+ */
+function originFinder(material: string, workouts: ImportWorkout[]) {
+  const haystack = flat(material);
+  const anchors: { at: number; index: number }[] = [];
+  let cursor = 0;
+  workouts.forEach((w, index) => {
+    for (const e of w.exercises) {
+      const line = flat(e.source_text ?? e.name_raw);
+      const at = line ? haystack.indexOf(line, cursor) : -1;
+      if (at < 0) continue;
+      anchors.push({ at, index });
+      cursor = at + line.length;
+    }
+  });
+
+  return ({ text, page }: UnparsedSegment): number | undefined => {
+    const at = haystack.indexOf(flat(text));
+    if (at >= 0 && anchors.length) {
+      return (anchors.filter((a) => a.at < at).pop() ?? anchors[0]).index;
+    }
+    const samePage = page === null ? -1 : workouts.findLastIndex((w) => w.source_pages.includes(page));
+    return samePage < 0 ? undefined : samePage;
+  };
+}
+
 export function processImportOutput(
   content: string,
   catalog: CatalogItem[],
   coachId: string,
-  { maxWorkouts = null }: { maxWorkouts?: number | null } = {},
+  { maxWorkouts = null, material = '' }: { maxWorkouts?: number | null; material?: string } = {},
 ): { ok: true; body: ImportResponse } | { ok: false; reason: 'parse_failed' } {
   let raw: unknown;
   try {
@@ -240,7 +283,9 @@ export function processImportOutput(
     const exercises = pairSupersets(matched).map((e) => ({
       ...e,
       technique: e.technique ?? 'normal',
-      duration_min: e.duration_sec != null ? Math.max(1, Math.round(e.duration_sec / 60)) : null,
+      // Só minutos inteiros: o resto ("40s") vai nas notas.
+      duration_min:
+        e.duration_sec != null && !isPartialMinute(e.duration_sec) ? e.duration_sec / 60 : null,
       notes: cut(
         composeNotes({ ...e, pyramid_text: parsePrescription(e.reps_text ?? '').pyramid_text }),
         IMPORT_LIMITS.notes,
@@ -256,11 +301,16 @@ export function processImportOutput(
     };
   });
 
-  const unparsed = output.unparsed_segments.map((s) => ({
-    ...s,
-    text: cut(s.text, IMPORT_LIMITS.sourceText),
-    reason: cut(s.reason, IMPORT_LIMITS.shortText),
-  }));
+  const originOf = originFinder(material, output.workouts.slice(0, workoutLimit));
+  const unparsed = output.unparsed_segments.map((s) => {
+    const origin = originOf(s);
+    return {
+      ...s,
+      text: cut(s.text, IMPORT_LIMITS.sourceText),
+      reason: cut(s.reason, IMPORT_LIMITS.shortText),
+      ...(origin === undefined ? {} : { workout_index: origin }),
+    };
+  });
 
   return {
     ok: true,

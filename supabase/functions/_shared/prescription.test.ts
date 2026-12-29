@@ -67,6 +67,13 @@ describe('parsePrescription: duração, descanso e cadência', () => {
     ler('prancha 1\'30"', { duration_sec: 90, technique: 'isometria' });
   });
 
+  it('série x tempo em todas as grafias', () => {
+    for (const t of ['Prancha 3×40"', 'prancha 3x40s', 'prancha 3 x 40"', 'prancha 3x0:40']) {
+      ler(t, { sets: 3, duration_sec: 40, technique: 'isometria' });
+    }
+    ler('3x1:30', { sets: 3, duration_sec: 90 });
+  });
+
   it('séries x tempo sem a palavra isometria é só duração', () => {
     ler('3x30s', { sets: 3, duration_sec: 30 });
     ler('45”', { duration_sec: 45 });
@@ -185,5 +192,15 @@ describe('composeNotes', () => {
     expect(composeNotes({})).toBeNull();
     expect(composeNotes({ technique: 'normal', rest_sec: 0, cadence: ' ', load_text: '', notes: '  ' })).toBeNull();
     expect(composeNotes({ technique: 'outro', pyramid_text: null, rest_sec: null })).toBeNull();
+  });
+});
+
+describe('composeNotes: tempo que não cabe em minutos', () => {
+  it('guarda os segundos', () => {
+    expect(composeNotes({ technique: 'isometria', sets: 3, duration_sec: 40 })).toBe(
+      'Isometria · 40s por série',
+    );
+    expect(composeNotes({ duration_sec: 90 })).toBe('Duração 1min30');
+    expect(composeNotes({ sets: 3, duration_sec: 60 })).toBeNull();
   });
 });

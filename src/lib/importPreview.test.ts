@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest';
 import type { ImportedExercise, ImportResult } from '@/services/workoutImport';
 import {
   buildSavePayload,
+  savedImportMessage,
+  segmentTargetId,
   countNewExercises,
   exerciseFlags,
   keepAsNew,
@@ -509,5 +511,56 @@ describe('unpairExercise', () => {
       [null, null],
       ['z', 'principal'],
     ]);
+  });
+});
+
+describe('savedImportMessage', () => {
+  const msg = (created: number, novos: number, publicos?: number) =>
+    savedImportMessage(created, {
+      created_exercises_count: novos,
+      requested_public_count: publicos,
+    });
+
+  it('separa os privados dos que foram para análise', () => {
+    expect(msg(2, 4, 3)).toBe(
+      '2 treinos criados. 1 exercício novo ficou só com você e 3 foram para análise antes de entrar na base comum.',
+    );
+    expect(msg(1, 3, 1)).toBe(
+      '1 treino criado. 2 exercícios novos ficaram só com você e 1 foi para análise antes de entrar na base comum.',
+    );
+  });
+
+  it('um grupo só', () => {
+    expect(msg(1, 1, 0)).toBe('1 treino criado. 1 exercício novo ficou só com você.');
+    expect(msg(1, 3, 3)).toBe(
+      '1 treino criado. 3 exercícios novos foram para análise antes de entrar na base comum.',
+    );
+    expect(msg(1, 1, 1)).toBe(
+      '1 treino criado. 1 exercício novo foi para análise antes de entrar na base comum.',
+    );
+  });
+
+  it('sem novos, ou função antiga sem a contagem de públicos', () => {
+    expect(msg(1, 0, 0)).toBe('1 treino criado.');
+    expect(msg(1, 2)).toBe('1 treino criado. 2 exercícios novos ficaram só com você.');
+  });
+});
+
+describe('segmentTargetId', () => {
+  const list = [newLocalWorkout('w-0', 0), newLocalWorkout('w-1', 1), newLocalWorkout('w-2', 2)];
+  const seg = { text: 'x', page: null, reason: '' };
+
+  it('usa o treino de onde o trecho veio', () => {
+    expect(segmentTargetId(list, { ...seg, workout_index: 1 })).toBe('w-1');
+  });
+
+  it('a escolha do professor vale mais', () => {
+    expect(segmentTargetId(list, { ...seg, workout_index: 1 }, 'w-0')).toBe('w-0');
+  });
+
+  it('sem origem, ou com o treino removido, vai para o último', () => {
+    expect(segmentTargetId(list, seg)).toBe('w-2');
+    expect(segmentTargetId(list, { ...seg, workout_index: 9 }, 'w-9')).toBe('w-2');
+    expect(segmentTargetId([], seg)).toBeUndefined();
   });
 });

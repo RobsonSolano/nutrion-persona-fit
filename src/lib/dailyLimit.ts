@@ -78,5 +78,7 @@ export function coachImportLimitAlert(limit: number, tier: string | null) {
     }. Amanhã libera de novo.`,
     type: 'info' as const,
   };
-  return tier === 'elite' ? alert : { ...alert, confirmLabel: 'Ver planos' };
+  return tier === 'elite'
+    ? alert
+    : { ...alert, confirmLabel: 'Ver planos', cancelLabel: 'Fechar' };
 }

@@ -113,7 +113,8 @@ describe('processImportOutput', () => {
       workouts: [treino('X', [exercicio('Coisa rara', { duration_sec: 20 })])],
     }).workouts[0].exercises[0];
     expect(solto.suggested_group_slug).toBe('full_body');
-    expect(solto.duration_min).toBe(1);
+    expect(solto.duration_min).toBeNull();
+    expect(solto.notes).toBe('Duração 20s');
   });
 
   it('dá nome ao treino sem nome, pela ordem, e mantém os extras da resposta', () => {
@@ -287,5 +288,60 @@ describe('toCatalogItem', () => {
 describe('coachCatalogFilter', () => {
   it('restringe aos públicos e aos do próprio professor', () => {
     expect(coachCatalogFilter('abc')).toBe('visibility.eq.publico,owner_id.eq.abc');
+  });
+});
+
+describe('isometria por série', () => {
+  it('não vira 1 min: mantém os segundos', () => {
+    const [ex] = processar({
+      workouts: [
+        treino('Core', [
+          exercicio('Prancha', { sets: 3, duration_sec: 40, technique: 'isometria' }),
+        ]),
+      ],
+    }).workouts[0].exercises;
+    expect(ex).toMatchObject({
+      sets: 3,
+      duration_sec: 40,
+      duration_min: null,
+      technique: 'isometria',
+      notes: 'Isometria · 40s por série',
+    });
+  });
+});
+
+describe('treino de origem do trecho não entendido', () => {
+  const material = [
+    'TREINO A - Costas e bíceps',
+    'Puxada frente 3x12',
+    'Pux??? 3x (borrado)',
+    'TREINO B',
+    'Agachamento 4x10',
+    'Leg ??',
+  ].join('\n');
+  const saida = (unparsed: unknown[]) =>
+    JSON.stringify({
+      workouts: [
+        { ...treino('Costas e bíceps', [exercicio('Puxada', { source_text: 'Puxada frente 3x12' })]), source_pages: [1] },
+        { ...treino('Pernas', [exercicio('Agachamento', { source_text: 'Agachamento 4x10' })]), source_pages: [2] },
+      ],
+      unparsed_segments: unparsed,
+    });
+  const origem = (unparsed: unknown[], text?: string) => {
+    const r = processImportOutput(saida(unparsed), base, COACH, { material: text });
+    if (!r.ok) throw new Error('esperava ok');
+    return r.body.unparsed_segments.map((s) => s.workout_index);
+  };
+
+  it('pela posição no material', () => {
+    expect(origem([{ text: 'Pux??? 3x (borrado)' }, { text: 'leg ??' }], material)).toEqual([0, 1]);
+  });
+
+  it('pela página quando o trecho não é achado no material', () => {
+    expect(origem([{ text: 'rabisco', page: 1 }], material)).toEqual([0]);
+  });
+
+  it('sem material nem página, fica sem origem', () => {
+    expect(origem([{ text: 'Pux??? 3x (borrado)' }])).toEqual([undefined]);
   });
 });
