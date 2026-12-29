@@ -343,6 +343,8 @@ Tipo do app (`src/types/database.ts`, T01): `export type ExercisePublicRequestSt
 - Formato da resposta: ver **Contrato → Edge `coach-import-workout-ai`**.
 **Ler antes:**
 
+**Ajustes da onda 3 — fazem parte desta tarefa:** (1) resposta da IA sem nenhum treino NÃO conta na cota (no Pro seria a única do dia): gravar como falha/vazio no ai_usage_log ou não gravar, com teste. (2) `maskPersonalData` (`_shared`): dois telefones unidos por barra ("98765-4321/3265-4321") passam sem máscara — corrigir com teste. (3) `toSentenceCaseExerciseName`: nome que começa por número/símbolo ("45° LEG PRESS") deve capitalizar a primeira LETRA ("45° Leg press") — corrigir com teste. (4) Chamar `pairSupersets` uma vez por treino, depois de `toSentenceCaseExerciseName`.
+
 **Notas da onda 2 para esta tarefa:** usar `buildImportSystemPrompt()` (T06) no lugar do SYSTEM_PROMPT; as imagens vão na ordem da ficha ("imagem N", páginas a partir de 1); o teste que passa cada exemplo do prompt pelo `validateImportOutput` JÁ existe em `supabase/functions/_shared/importPrompt.test.ts` (não recriar). Decidir aqui: treino sem nome → nome de exibição (ex.: "Treino A", "Treino B" pela ordem); limites de tamanho de texto e de quantidade de treinos/exercícios na resposta (cortar com aviso, não quebrar). Trocar `findBestMatch` por `buildMatcher` (T03), passando group_slug, equipment e owner_id no catálogo já filtrado por escopo.
 - `supabase/functions/coach-import-workout-ai/index.ts` inteiro (fluxo atual: auth, papel, gating, corpo, aluno, circuit breaker, catálogo, chamada, 429, parse, `enrichWorkout`, `logEvent`; o bloco de cota que a T07 acabou de pôr — **manter**).
 - `supabase/functions/_shared/groqRetry.ts` (`groqFetchWithFailover(url, apiKey, models, payload)`, `textModelChain`, `isJsonValidateFailed`, e o `console.warn` que imprime `text.slice(0, 300)` do corpo de erro) + `groqRetry.test.ts` (como mocka `fetch`).
@@ -366,6 +368,8 @@ Tipo do app (`src/types/database.ts`, T01): `export type ExercisePublicRequestSt
 - CA-13: "Mesmo exercício novo repetido em vários treinos da importação vira **um** exercício novo (chave normalizada)."
 - Corpo novo: ver **Contrato → Edge `coach-save-imported-workout`**.
 **Ler antes:**
+
+**Ajuste da onda 3 — faz parte desta tarefa:** o aviso de cota esgotada no plano Pro (limite 1) diz "Você usou as 1 importações de hoje do seu plano": usar o singular ("Você já usou a importação de hoje do seu plano") quando o limite for 1 — texto em função pura com teste, onde o aviso estiver montado (procure "importações de hoje").
 - `supabase/functions/coach-save-imported-workout/index.ts` inteiro (chave `group_slug::name.lower` dos novos, insert com `owner_id`/`exclusivo`, busca do existente no escopo visível, `buildChildRow`, rollback).
 - `supabase/functions/_shared/exerciseName.ts` (`toSentenceCaseExerciseName`) e `supabase/functions/_shared/supersetPairs.ts` (`sanitizePairs`) da T08; `supabase/functions/_shared/exerciseMatch.ts` (`normalizeExerciseName`, T03) para a chave de deduplicação.
 - `supabase/migrations/20261229120000_exercicio_pedido_publico.sql` (T01: colunas e o que a trigger aceita de um não admin — `public_request_status = 'pendente'` direto é permitido).
