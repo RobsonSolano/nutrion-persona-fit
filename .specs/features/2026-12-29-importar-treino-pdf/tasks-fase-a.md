@@ -119,7 +119,7 @@ Tipo do app (`src/types/database.ts`, T01): `export type ExercisePublicRequestSt
 ---
 
 ### T01 — Banco: pedido de inclusão no catálogo (colunas, trigger, trava)
-**Onda:** 1 · **Visual:** não · **Depende de:** — · **Status:** pendente
+**Onda:** 1 · **Visual:** não · **Depende de:** — · **Status:** finalizado
 **O quê:** Migration nova que cria as colunas do pedido de inclusão em `exercises`, um trigger que transforma "público" de professor em pedido pendente (inclusive para a 1.6.0 sem OTA e qualquer cliente antigo), uma trava que impede o professor de se autoaprovar, o backfill de `created_by`, os tipos no app e o teste SQL.
 **Arquivos:** `supabase/migrations/20261229120000_exercicio_pedido_publico.sql`, `supabase/tests/exercicio_pedido_publico.test.sql`, `src/types/database.ts`, `src/lib/exercisePayload.test.ts`
 **Da spec:**
@@ -152,7 +152,7 @@ Tipo do app (`src/types/database.ts`, T01): `export type ExercisePublicRequestSt
 - A trava de classificação (`exercises_a_classification_guard`) continua; nome `exercises_b_...` roda depois dela e antes de `exercises_classify`.
 
 ### T02 — Parser de prescrição e composição das notas
-**Onda:** 1 · **Visual:** não · **Depende de:** — · **Status:** pendente
+**Onda:** 1 · **Visual:** não · **Depende de:** — · **Status:** finalizado
 **O quê:** Módulo puro que lê o texto de prescrição de uma ficha ("4x10-8", "12-10-8", "3xF", "1'30\"", "cadência 3010", "20 min esteira"...) e devolve séries, faixa de reps, duração, descanso, cadência, técnica e cárdio; e a função que compõe as notas do exercício a partir de descanso, cadência, técnica e carga.
 **Arquivos:** `supabase/functions/_shared/prescription.ts`, `supabase/functions/_shared/prescription.test.ts`
 **Da spec:**
@@ -181,7 +181,7 @@ Tipo do app (`src/types/database.ts`, T01): `export type ExercisePublicRequestSt
 **Notas:** O parser é chamado pelo validador (T05) para preencher o que a IA deixou vazio a partir de `reps_text`; ele não precisa entender nome de exercício. Cuidado para "12-10-8" (pirâmide, 3 séries) não ser lido como faixa e para "3010" só valer como cadência quando vier com a palavra cadência ou no formato `3-0-1-0`. `sets` válido 1–20, reps 1–100: fora disso, null (o validador faz o mesmo).
 
 ### T03 — Casamento de nomes com a base (normalização, sinônimos, similaridade)
-**Onda:** 1 · **Visual:** não · **Depende de:** — · **Status:** pendente
+**Onda:** 1 · **Visual:** não · **Depende de:** — · **Status:** finalizado
 **O quê:** Módulo puro que casa o nome que a IA leu da ficha com o catálogo de exercícios visível ao professor (normalização com abreviações, lista curada de sinônimos, Jaccard de tokens + Dice de bigramas, desempate por equipamento e grupo, preferência pelo exercício do próprio professor), com catálogo-amostra em fixture e limiares ajustados pelos testes. Substitui o `findBestMatch` da edge (a troca no `index.ts` é da T09).
 **Arquivos:** `supabase/functions/_shared/exerciseMatch.ts`, `supabase/functions/_shared/exerciseMatch.test.ts`, `supabase/functions/_shared/exerciseSynonyms.ts`, `supabase/functions/_shared/fixtures/catalogo-amostra.json`
 **Da spec:**
