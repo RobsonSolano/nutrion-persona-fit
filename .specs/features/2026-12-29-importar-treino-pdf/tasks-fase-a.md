@@ -386,7 +386,7 @@ Tipo do app (`src/types/database.ts`, T01): `export type ExercisePublicRequestSt
 **Notas:** Não mexer em `app/(coach)/import-workout.tsx` (fica com a T07 antes e a T13 depois). A T12 e a T13 vão continuar editando `ImportWorkoutPreview.tsx` e `importPreview.ts`: deixe a conversão "resultado da IA → estado local" numa função exportada (`toLocalWorkouts(result)`) em `importPreview.ts`, para eles estenderem. `Button` é `fullWidth` por padrão.
 
 ### T11 — Formulário manual e seletor com a regra do pedido
-**Onda:** 5 · **Visual:** não · **Depende de:** T01 · **Status:** pendente
+**Onda:** 5 · **Visual:** não · **Depende de:** T01 · **Status:** finalizado
 **O quê:** O formulário manual de exercício troca "Exclusivo/Público" por "Privado/Público" com o texto novo; "Público" passa a significar pedido de inclusão; formulário e seletor mostram o selo do pedido ("Em análise", "Recusado" com o motivo) e o exercício aprovado abre só leitura com "Aprovado — agora faz parte do catálogo do app".
 **Arquivos:** `src/components/routine/ExerciseFormModal.tsx`, `src/components/routine/ExercisePickerModal.tsx`, `src/components/routine/ExerciseRequestBadge.tsx`, `src/lib/exercisePayload.ts`, `src/lib/exercisePayload.test.ts`
 **Da spec:**
@@ -408,7 +408,7 @@ Tipo do app (`src/types/database.ts`, T01): `export type ExercisePublicRequestSt
 **Notas:** O picker é importado (não editado) pela T12 na mesma onda: só mudanças aditivas, sem trocar props existentes. O texto do CA-03 usa "Privado", não "Exclusivo". A 1.6.0 sem OTA continua mandando `visibility: 'publico'` e o banco converte em pedido (T01) — não depende deste app.
 
 ### T12 — Prévia: o que a IA entendeu, Confira/Revise, Trocar e Parecidos
-**Onda:** 5 · **Visual:** não · **Depende de:** T09, T10 · **Status:** pendente
+**Onda:** 5 · **Visual:** não · **Depende de:** T09, T10 · **Status:** finalizado
 **O quê:** A prévia passa a usar os campos novos da edge: exercício casado mostra o nome da base em destaque e "na ficha: {name_raw}" quando diferente, selo "Confira" no casamento médio, destaque "Revise" na confiança baixa, botão "Trocar" que abre o seletor de exercícios da base ou "manter como novo", e o exercício novo mostra "Parecidos: …" (um toque troca).
 **Arquivos:** `src/components/coach/ImportWorkoutPreview.tsx`, `src/services/workoutImport.ts`, `src/components/coach/ImportExerciseMatch.tsx`, `src/lib/importPreview.ts`, `src/lib/importPreview.test.ts`
 **Da spec:**
