@@ -209,7 +209,7 @@ Tipo do app (`src/types/database.ts`, T01): `export type ExercisePublicRequestSt
 **Notas:** Não filtrar ocultos/visibilidade aqui: o escopo (público + do professor, `archived_at is null`) é a consulta da edge (T09); o módulo recebe o catálogo já filtrado. Sinônimo resolve para o termo canônico **antes** da similaridade. "Plural simples": tirar `s` final de tokens com mais de 3 letras (cuidado com "biceps", "triceps": normalize os dois lados igual).
 
 ### T04 — Banco: funções do admin para aprovar, recusar e juntar
-**Onda:** 2 · **Visual:** não · **Depende de:** T01 · **Status:** pendente
+**Onda:** 2 · **Visual:** não · **Depende de:** T01 · **Status:** finalizado
 **O quê:** Migration nova com as extensões `pg_trgm` e `unaccent` e as funções `admin_*` que o painel vai usar: listar pedidos (e os públicos legados) com uso e parecidos do catálogo global, contar, aprovar mantendo o mesmo id, recusar com motivo e juntar com um global repontando as referências. Com teste SQL, incluindo o que compara a lista de tabelas repontadas com as FKs reais para `exercises(id)`.
 **Arquivos:** `supabase/migrations/20261229130000_exercicio_pedido_admin.sql`, `supabase/tests/exercicio_pedido_admin.test.sql`
 **Da spec:**
@@ -238,7 +238,7 @@ Tipo do app (`src/types/database.ts`, T01): `export type ExercisePublicRequestSt
 - A UI do painel é outro repo e fica fora: só entregue as funções.
 
 ### T05 — Schema estrito da IA e validador da saída
-**Onda:** 2 · **Visual:** não · **Depende de:** T02 · **Status:** pendente
+**Onda:** 2 · **Visual:** não · **Depende de:** T02 · **Status:** finalizado
 **O quê:** Módulo puro com o JSON Schema que vai em `response_format: json_schema` (strict) e o validador que corrige a saída da IA (descarta exercício sem nome, limita faixas, inverte reps, troca grupo/modalidade inválidos, preenche faltantes com o parser de prescrição e rebaixa a confiança quando discordam).
 **Arquivos:** `supabase/functions/_shared/importSchema.ts`, `supabase/functions/_shared/importSchema.test.ts`
 **Da spec:**
@@ -262,7 +262,7 @@ Tipo do app (`src/types/database.ts`, T01): `export type ExercisePublicRequestSt
 **Notas:** "Rebaixa" acumula no máximo até `baixa`. Decisão do plano: valor fora da faixa vira null (não arredonda para o limite — séries 50 é quase sempre leitura errada de "5"). O teste "exemplos do prompt passam pelo validador" é da T09 (o prompt nasce em paralelo, na T06).
 
 ### T06 — Prompt versionado com exemplos (few-shot)
-**Onda:** 2 · **Visual:** não · **Depende de:** — · **Status:** pendente
+**Onda:** 2 · **Visual:** não · **Depende de:** — · **Status:** finalizado
 **O quê:** Módulo TS puro com o prompt de sistema da importação (regras para fichas sem padrão, ignorar dados pessoais, não inventar, ordem da ficha, um treino por bloco) e 7 a 10 exemplos curtos de entrada → saída no formato do schema.
 **Arquivos:** `supabase/functions/_shared/importPrompt.ts`, `supabase/functions/_shared/importPrompt.test.ts`
 **Da spec:**
