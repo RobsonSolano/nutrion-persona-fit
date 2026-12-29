@@ -40,6 +40,11 @@ function exercise(over: Partial<Exercise>): Exercise {
     priority: null,
     classified_manually: false,
     archived_at: null,
+    public_request_status: null,
+    public_requested_at: null,
+    public_reviewed_at: null,
+    public_review_note: null,
+    created_by: null,
     ...over,
   };
 }
