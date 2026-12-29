@@ -30,6 +30,15 @@ describe('maskPersonalData', () => {
     expect(maskPersonalData(`Tel: ${telefone} fim`)).toBe('Tel: [telefone] fim');
   });
 
+  it.each([
+    ['98765-4321/3265-4321', '[telefone]/[telefone]'],
+    ['(11) 98765-4321/3265-4321', '[telefone]/[telefone]'],
+    ['98765-4321 / 3265-4321', '[telefone] / [telefone]'],
+    ['3265-4321/98765-4321/3265-0000', '[telefone]/[telefone]/[telefone]'],
+  ])('mascara telefones unidos por barra %s', (entrada, saida) => {
+    expect(maskPersonalData(`Tel: ${entrada} fim`)).toBe(`Tel: ${saida} fim`);
+  });
+
   it.each(['123.456.789-09', '12345678909'])('mascara o CPF %s', (cpf) => {
     expect(maskPersonalData(`CPF ${cpf}.`)).toBe('CPF [cpf].');
   });
