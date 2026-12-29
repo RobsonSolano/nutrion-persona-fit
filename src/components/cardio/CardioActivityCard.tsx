@@ -24,7 +24,7 @@ export default function CardioActivityCard({ cardio, onPress, agora, testID }: P
     <Card padding="md">
       <View className="flex-row items-center gap-3">
         {temRota ? (
-          <MiniRota polyline={cardio.route_polyline as string} size={44} />
+          <MiniRota polyline={cardio.route_polyline as string} quebras={cardio.route_breaks} size={44} />
         ) : (
           <View className="h-11 w-11 rounded-2xl bg-info/10 border border-info/30 items-center justify-center">
             <Activity size={20} color={colors.info} />

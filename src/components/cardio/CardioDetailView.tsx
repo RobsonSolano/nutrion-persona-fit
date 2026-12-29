@@ -168,7 +168,7 @@ export default function CardioDetailView({ cardio, onDelete, onCompartilhar, del
 
       {!!cardio.route_polyline && (
         <Secao titulo="Rota">
-          <MapaRota polyline={cardio.route_polyline} testID="cardio-mapa-rota" />
+          <MapaRota polyline={cardio.route_polyline} quebras={cardio.route_breaks} testID="cardio-mapa-rota" />
         </Secao>
       )}
 

@@ -93,25 +93,41 @@ export function bboxDe(pontos: Ponto[]): Bbox | null {
 
 const arred = (n: number) => Math.round(n * 10) / 10;
 
-/** Caminho SVG ("M x y L x y ...") de pontos já projetados, com 1 casa decimal. */
-export function pontosParaPathSvg(xy: { x: number; y: number }[]): string {
-  return xy.map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${arred(p.x)} ${arred(p.y)}`).join(' ');
+type XY = { x: number; y: number };
+
+/**
+ * Caminho SVG ("M x y L x y ...") de pontos já projetados, com 1 casa decimal. Com uma lista de
+ * trechos, cada trecho abre com um "M" novo (a linha não liga o fim de um ao começo do outro).
+ */
+export function pontosParaPathSvg(xy: XY[] | XY[][]): string {
+  const trechos = ehListaDeTrechos(xy) ? xy : [xy];
+  return trechos
+    .map((t) => t.map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${arred(p.x)} ${arred(p.y)}`).join(' '))
+    .filter((d) => d !== '')
+    .join(' ');
+}
+
+function ehListaDeTrechos<T>(v: T[] | T[][]): v is T[][] {
+  return v.length > 0 && Array.isArray(v[0]);
 }
 
 /**
  * Caminho SVG ("M x y L x y ...") da rota dentro de largura x altura, com margem.
  * Projeção equiretangular local: a longitude é corrigida por cos(latitude média),
  * a proporção é mantida e a rota fica centralizada. Norte em cima.
- * Rota vazia ou com 1 ponto → string vazia.
+ * Aceita a rota num trecho só ou em vários (buraco de GPS, pausa): a caixa e a escala são as
+ * de todos juntos e cada trecho vira um subpath. Trecho com menos de 2 pontos sai; sem nada
+ * desenhável → string vazia.
  */
 export function rotaParaPathSvg(
-  pontos: Ponto[],
+  pontos: Ponto[] | Ponto[][],
   largura: number,
   altura: number,
   margem: number,
 ): string {
-  const box = bboxDe(pontos);
-  if (!box || pontos.length < 2) return '';
+  const trechos = (ehListaDeTrechos(pontos) ? pontos : [pontos]).filter((t) => t.length >= 2);
+  const box = bboxDe(trechos.flat());
+  if (!box) return '';
 
   const cos = Math.cos((((box.minLat + box.maxLat) / 2) * Math.PI) / 180);
   const dx = (box.maxLng - box.minLng) * cos;
@@ -128,11 +144,39 @@ export function rotaParaPathSvg(
   const offY = margem + (livreY - dy * escala) / 2;
 
   return pontosParaPathSvg(
-    pontos.map((p) => ({
-      x: offX + (p.lng - box.minLng) * cos * escala,
-      y: offY + (box.maxLat - p.lat) * escala,
-    })),
+    trechos.map((t) =>
+      t.map((p) => ({
+        x: offX + (p.lng - box.minLng) * cos * escala,
+        y: offY + (box.maxLat - p.lat) * escala,
+      })),
+    ),
   );
+}
+
+/**
+ * Trechos da rota salva: decodifica a polyline e corta nos índices de `quebras` (onde começa cada
+ * trecho a partir do 2º, no array de pontos concatenado). Índices inválidos (não inteiros, fora
+ * de 1..n-1, repetidos ou fora de ordem) são ignorados; trechos com menos de 2 pontos saem.
+ * Sem quebras (cárdio antigo) → a rota inteira num trecho só.
+ */
+export function segmentosDaRota(
+  polyline: string | null | undefined,
+  quebras?: number[] | null,
+): Ponto[][] {
+  const pontos = decodePolyline(polyline);
+  if (pontos.length < 2) return [];
+  const cortes: number[] = [];
+  for (const q of Array.isArray(quebras) ? quebras : []) {
+    const anterior = cortes.length > 0 ? cortes[cortes.length - 1] : 0;
+    if (Number.isInteger(q) && q > anterior && q < pontos.length) cortes.push(q);
+  }
+  const trechos: Ponto[][] = [];
+  let inicio = 0;
+  for (const fim of [...cortes, pontos.length]) {
+    trechos.push(pontos.slice(inicio, fim));
+    inicio = fim;
+  }
+  return trechos.filter((t) => t.length >= 2);
 }
 
 /**

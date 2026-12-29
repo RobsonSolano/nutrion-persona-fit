@@ -179,8 +179,12 @@ const config: ExpoConfig = {
       // Trocar A CADA OTA (vai no manifest e aparece no modal de atualização).
       // Sem novidade real, deixar as três listas vazias: o modal usa o texto genérico.
       novidades: [],
-      melhorias: [],
-      ajustes: [],
+      melhorias: [
+        'Cárdio no Android: aviso quando o celular pausa o GPS com a tela bloqueada, com atalho para ajustar a bateria.',
+      ],
+      ajustes: [
+        'Trajeto do cárdio: quando o sinal do GPS cai, a linha não liga mais pontos distantes em reta.',
+      ],
     },
   },
 };

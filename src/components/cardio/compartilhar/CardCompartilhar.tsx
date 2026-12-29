@@ -55,14 +55,15 @@ const CardCompartilhar = forwardRef<View, Props>(function CardCompartilhar(
 
   const esc = (v: number) => v * (m.largura / LARGURA_REFERENCIA);
 
-  const { pontos, cortado } = useMemo(
-    () => pontosDoCard(dados.polyline, esconderInicioFim),
-    [dados.polyline, esconderInicioFim],
+  // `trechos` é o que se desenha (sem reta no buraco de GPS ou na pausa); `pontos` enquadra o mapa.
+  const { pontos, trechos, cortado } = useMemo(
+    () => pontosDoCard(dados.polyline, esconderInicioFim, dados.quebras),
+    [dados.polyline, dados.quebras, esconderInicioFim],
   );
   const temRota = pontos.length >= 2;
 
   // Mapa: o snapshot vale só para o enquadramento (formato, corte, tamanho) em que foi tirado.
-  const chave = `${formato}|${esconderInicioFim ? 1 : 0}|${largura}|${dados.polyline ?? ''}`;
+  const chave = `${formato}|${esconderInicioFim ? 1 : 0}|${largura}|${dados.polyline ?? ''}|${dados.quebras?.join(',') ?? ''}`;
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [falhouChave, setFalhouChave] = useState<string | null>(null);
   const snapValido = snapshot && snapshot.chave === chave ? snapshot : null;
@@ -127,24 +128,31 @@ const CardCompartilhar = forwardRef<View, Props>(function CardCompartilhar(
     return null;
   };
 
+  // Projetado por trecho; início e fim são o começo do 1º e o fim do último.
   const rotaMapaProjetada = useMemo(
-    () => (snapValido && temRota ? projetarNoMapa(pontos, snapValido.limites, m.largura, m.altura) : null),
-    [snapValido, temRota, pontos, m.largura, m.altura],
+    () =>
+      snapValido && temRota
+        ? trechos.map((t) => projetarNoMapa(t, snapValido.limites, m.largura, m.altura))
+        : null,
+    [snapValido, temRota, trechos, m.largura, m.altura],
   );
   const caminhoMapa = useMemo(
     () => (rotaMapaProjetada ? pontosParaPathSvg(rotaMapaProjetada) : ''),
     [rotaMapaProjetada],
   );
+  const inicioMapa = rotaMapaProjetada?.[0]?.[0] ?? null;
+  const ultimoTrecho = rotaMapaProjetada?.[rotaMapaProjetada.length - 1];
+  const fimMapa = ultimoTrecho?.[ultimoTrecho.length - 1] ?? null;
   const caminhoFoto = useMemo(
-    () => (fundo === 'foto' && temRota ? rotaParaPathSvg(pontos, m.rotaLargura, m.rotaLargura, m.rotaBrancaHalo) : ''),
-    [fundo, temRota, pontos, m.rotaLargura, m.rotaBrancaHalo],
+    () => (fundo === 'foto' && temRota ? rotaParaPathSvg(trechos, m.rotaLargura, m.rotaLargura, m.rotaBrancaHalo) : ''),
+    [fundo, temRota, trechos, m.rotaLargura, m.rotaBrancaHalo],
   );
   const caminhoFallback = useMemo(
     () =>
       fundo === 'mapa' && falhou && temRota
-        ? rotaParaPathSvg(pontos, m.areaRotaMapa.largura, m.areaRotaMapa.altura, m.rotaVerdeHalo)
+        ? rotaParaPathSvg(trechos, m.areaRotaMapa.largura, m.areaRotaMapa.altura, m.rotaVerdeHalo)
         : '',
-    [fundo, falhou, temRota, pontos, m.areaRotaMapa.largura, m.areaRotaMapa.altura, m.rotaVerdeHalo],
+    [fundo, falhou, temRota, trechos, m.areaRotaMapa.largura, m.areaRotaMapa.altura, m.rotaVerdeHalo],
   );
 
   const rotaBranca =
@@ -222,8 +230,8 @@ const CardCompartilhar = forwardRef<View, Props>(function CardCompartilhar(
               altura={m.altura}
               variante="verde"
               medidas={m}
-              inicio={cortado ? null : rotaMapaProjetada[0]}
-              fim={rotaMapaProjetada[rotaMapaProjetada.length - 1]}
+              inicio={cortado ? null : inicioMapa}
+              fim={fimMapa}
             />
           </View>
         ) : null}
