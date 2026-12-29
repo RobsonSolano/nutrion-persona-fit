@@ -439,6 +439,8 @@ Tipo do app (`src/types/database.ts`, T01): `export type ExercisePublicRequestSt
 - CA-12: "A prévia mostra o par ligado e permite desfazer." Save aceita o par (T10).
 - CA-15: "QUANDO `workouts` vem vazio mas há `unparsed_segments`, ENTÃO abre a prévia vazia com os trechos crus (o professor monta à mão a partir deles), em vez do alerta genérico de hoje." "Vazio total → mantém a mensagem atual, com dica: 'Fotos nítidas, uma página por foto' / 'Se for PDF, atualize o app' (a segunda só na Fase B)."
 **Ler antes:**
+
+**Nota da onda 5 (T12) para esta tarefa:** em `LocalExercise`, `confidence` agora é a confiança da IA (alta/media/baixa) e a força do casamento com a base é `match_confidence`.
 - `src/components/coach/ImportWorkoutPreview.tsx` e `src/lib/importPreview.ts` + teste (estado depois da T10 e da T12: `toLocalWorkouts`, `buildSavePayload`, flags, `ImportExerciseMatch`).
 - `src/services/workoutImport.ts` (tipos já com `general_notes`, `unparsed_segments`, `notes`, `pair_key`, `pair_role` — T12; não editar).
 - `app/(coach)/import-workout.tsx` (`handleGenerate`: o alerta "Não consegui extrair" quando `workouts` vem vazio; a linha de cota da T07 — manter).
