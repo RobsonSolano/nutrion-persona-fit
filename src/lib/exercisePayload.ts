@@ -7,6 +7,7 @@ import { normalizeYouTubeUrl } from './youtubeUrl';
 import { foldText } from './text';
 import type {
   Exercise,
+  ExercisePublicRequestStatus,
   ExerciseVisibility,
   Modality,
 } from '@/types/database';
@@ -24,7 +25,13 @@ export type ExerciseFormValues = {
   visibility: ExerciseVisibility;
   videoUrl: string;
   requiresLowerLimbs: boolean;
+  /** Status do pedido do exercício em edição; ausente/null no cadastro. */
+  previousRequestStatus?: ExercisePublicRequestStatus | null;
 };
+
+export type ExerciseRequestBadgeInfo =
+  | { label: 'Em análise' }
+  | { label: 'Recusado'; note: string | null };
 
 export type ExerciseValidationError = {
   field: 'name' | 'groupId' | 'videoUrl';
@@ -41,6 +48,8 @@ export type ExerciseRowInsert = {
   video_url: string | null;
   image_urls: string[] | null;
   requires_lower_limbs: boolean;
+  /** Só vai para cancelar um pedido pendente; o resto o banco decide. */
+  public_request_status?: null;
 };
 
 /** Chave de comparação pro dedup: sem acento, sem caixa, espaço colapsado.
@@ -96,6 +105,49 @@ export function defaultRequiresLowerLimbs(groupSlug: string | null): boolean {
   return !GRUPOS_SEM_PERNA.has(groupSlug);
 }
 
+/** Selo do pedido de inclusão no catálogo. Aprovado não tem selo: o
+ *  formulário mostra uma faixa própria. */
+export function exerciseRequestBadge(
+  ex: Exercise | null | undefined,
+): ExerciseRequestBadgeInfo | null {
+  if (ex?.public_request_status === 'pendente') return { label: 'Em análise' };
+  if (ex?.public_request_status === 'recusado') {
+    return { label: 'Recusado', note: ex.public_review_note };
+  }
+  return null;
+}
+
+/** Opção marcada ao abrir o formulário. Pedido pendente é gravado como
+ *  exclusivo no banco, mas o professor escolheu "Público". */
+export function initialVisibility(
+  ex: Exercise | null | undefined,
+): ExerciseVisibility {
+  return ex?.public_request_status === 'pendente' || ex?.visibility === 'publico'
+    ? 'publico'
+    : 'exclusivo';
+}
+
+/** Exercício que não é do professor (ex.: aprovado, agora do catálogo). */
+export function isReadOnlyForCoach(
+  ex: Exercise | null | undefined,
+  userId: string | null | undefined,
+): boolean {
+  return !!ex && ex.owner_id !== userId;
+}
+
+/** Exercício do professor que entrou no catálogo. Aprovado perde o dono
+ *  (`owner_id`); `created_by` guarda quem criou. */
+export function isOwnApprovedExercise(
+  ex: Exercise,
+  userId: string | null | undefined,
+): boolean {
+  return (
+    !!userId &&
+    ex.created_by === userId &&
+    ex.public_request_status === 'aprovado'
+  );
+}
+
 export function validateExerciseForm(
   values: ExerciseFormValues,
 ): ExerciseValidationError[] {
@@ -134,6 +186,9 @@ export function buildExerciseRow(args: {
   imageUrls: string[];
 }): ExerciseRowInsert {
   const { values, ownerId, imageUrls } = args;
+  const cancelaPedido =
+    values.visibility === 'exclusivo' &&
+    values.previousRequestStatus === 'pendente';
   return {
     group_id: values.groupId,
     name: values.name.trim(),
@@ -146,5 +201,6 @@ export function buildExerciseRow(args: {
       : null,
     image_urls: imageUrls.length > 0 ? imageUrls : null,
     requires_lower_limbs: values.requiresLowerLimbs,
+    ...(cancelaPedido ? { public_request_status: null } : {}),
   };
 }
