@@ -1,0 +1,5 @@
+{
+  "model": "qwen/qwen3.8-27b",
+  "status": 429,
+  "body": "{\"error\":{\"message\":\"Request too large for model `qwen/qwen3.8-27b` in organization `org_01kpnxj9pve9da8fe33771h79z` service tier `on_demand` on output tokens per minute (OTPM): Limit 1000, Requested 2201. The request's expected output tokens exceed the enforced limit; reduce max_tokens (or the request's expected output) and try again. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing\",\"type\":\"tokens\",\"code\":\"rate_limit_exceeded\"}}\n"
+}

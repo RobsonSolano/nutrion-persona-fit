@@ -186,7 +186,7 @@ describe('buildImportPayload', () => {
   const texto = 'Aluno: ana-onda4@teste.local (11) 98765-4321\nSupino 3x12';
 
   it('não leva dado pessoal e põe max_tokens, temperatura e response_format', () => {
-    const p = buildImportPayload({ text: texto, images: [], responseFormat: IMPORT_RESPONSE_FORMAT });
+    const p = buildImportPayload({ text: texto, responseFormat: IMPORT_RESPONSE_FORMAT });
     const json = JSON.stringify(p.messages[1]);
     expect(json).not.toContain('ana-onda4');
     expect(json).not.toContain('98765-4321');
@@ -202,25 +202,22 @@ describe('buildImportPayload', () => {
   it('mascara antes de cortar no limite de texto', () => {
     const p = buildImportPayload({
       text: `${'x'.repeat(IMPORT_LIMITS.inputText - 8)} 98765-4321`,
-      images: [],
       responseFormat: { type: 'json_object' },
     });
     expect(p.messages[1].content as string).not.toContain('98765');
   });
 
-  it('leva as imagens na ordem da ficha, numeradas', () => {
-    const p = buildImportPayload({
-      text: '',
-      images: [{ base64: 'AAA' }, { base64: 'BBB', mime: 'image/png' }],
-      responseFormat: { type: 'json_object' },
-    });
-    const partes = p.messages[1].content as { type: string; text?: string; image_url?: { url: string } }[];
-    expect(partes.map((x) => x.image_url?.url ?? x.text).slice(1)).toEqual([
-      '[imagem 1]',
-      'data:image/jpeg;base64,AAA',
-      '[imagem 2]',
-      'data:image/png;base64,BBB',
-    ]);
+  it('com "os primeiros treinos", pede só esses e corta a saída neles', () => {
+    const p = buildImportPayload({ text: 'Treino A\nSupino 3x10', maxWorkouts: 5, responseFormat: { type: 'json_object' } });
+    expect(p.messages[1].content as string).toMatch(/apenas os 5 primeiros treinos/);
+    const sem = buildImportPayload({ text: 'Treino A', responseFormat: { type: 'json_object' } });
+    expect(sem.messages[1].content as string).not.toMatch(/primeiros/);
+
+    const seis = { workouts: ['A', 'B', 'C', 'D', 'E', 'F', 'G'].map((n) => treino(n, [exercicio('Supino')])) };
+    const r = processImportOutput(JSON.stringify(seis), base, COACH, { maxWorkouts: 5 });
+    if (!r.ok) throw new Error('esperava ok');
+    expect(r.body.workouts.map((w) => w.name)).toEqual(['A', 'B', 'C', 'D', 'E']);
+    expect(r.body.unparsed_segments).toEqual([]);
   });
 
   it('o padrão de visão é o qwen', () => {
@@ -235,8 +232,17 @@ describe('parseImportInput', () => {
     expect(parseImportInput({ text: '  oi  ', images: [img, img, img, img] })).toEqual({
       text: 'oi',
       images: [img, img, img],
+      maxWorkouts: null,
     });
-    expect(parseImportInput({})).toEqual({ text: '', images: [] });
+    expect(parseImportInput({})).toEqual({ text: '', images: [], maxWorkouts: null });
+  });
+
+  it('max_workouts vale entre 1 e o limite de treinos; fora disso é ignorado', () => {
+    expect(parseImportInput({ max_workouts: 5 })?.maxWorkouts).toBe(5);
+    expect(parseImportInput({ max_workouts: 0 })?.maxWorkouts).toBeNull();
+    expect(parseImportInput({ max_workouts: 2.5 })?.maxWorkouts).toBeNull();
+    expect(parseImportInput({ max_workouts: '5' })?.maxWorkouts).toBeNull();
+    expect(parseImportInput({ max_workouts: IMPORT_LIMITS.workouts + 1 })?.maxWorkouts).toBeNull();
   });
 
   it.each([

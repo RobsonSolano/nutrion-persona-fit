@@ -16,7 +16,7 @@ import type {
   UnparsedSegment,
 } from './importSchema.ts';
 
-export const IMPORT_PROMPT_VERSION = '2026-12-29.1';
+export const IMPORT_PROMPT_VERSION = '2026-12-29.2';
 
 export type FewShotExample = {
   titulo: string;
@@ -182,9 +182,12 @@ export const IMPORT_FEW_SHOT: FewShotExample[] = [
     titulo: 'Divisão A/B, uma página por treino',
     cobre: ['abc', 'um_por_pagina', 'observacoes'],
     entrada: [
-      '[imagem 1] TREINO A (subir carga toda semana)',
+      '--- imagem 1 ---',
+      'TREINO A (subir carga toda semana)',
       'Remada curvada 4x8 a 10',
-      '[imagem 2] TREINO B',
+      '',
+      '--- imagem 2 ---',
+      'TREINO B',
       'Cadeira flexora 3x12 intervalo 45s',
     ].join('\n'),
     saida: output([

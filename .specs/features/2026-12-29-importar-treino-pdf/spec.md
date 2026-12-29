@@ -234,15 +234,36 @@ Tudo desta fase vale para o que já existe (imagens e texto digitado). Nenhum m�
 - No caminho de texto (texto digitado agora; texto do PDF na Fase B), função pura mascara e-mail, telefone e CPF antes
   da chamada. Imagens vão como estão (não há OCR prévio) — registrado na política (pendência P-3).
 
+#### CA-18 — Foto em duas etapas e "Ficha muito grande" (decisão do dono, 2026-12-29)
+- Motivo: no plano grátis da Groq o `qwen/qwen3.8-27b` só gera 1.000 tokens de saída por minuto (OTPM) e a ficha
+  estruturada pede ~2.000 (429 real, `respostas-reais/03-imagem.erro.json`).
+- **Etapa 1 (visão):** cada imagem, na ordem, só é transcrita em texto simples (prompt curto, sem schema,
+  `max_tokens` 900; a ficha 3 gastou 254). Transcrições juntadas com `--- imagem N ---`. Entre imagens, a edge respeita
+  o OTPM pelo uso real da janela de 1 minuto: usa a sobra quando ela passa de 400 tokens, senão espera; 429 de janela
+  cheia espera o `retry-after` e tenta uma vez. Espera total máxima 65 s. Lógica em `_shared/importVision.ts`.
+- **Etapa 2 (texto):** a transcrição mascarada (`maskPersonalData`) segue o caminho de texto (few-shot + schema strict +
+  validação + casamento) no modelo de texto. Verificação real: entrada 4,8k / saída 3,3k tokens, ficha 3 certa.
+- **Ficha muito grande:** 413 `{ error: 'ficha_muito_grande', reason, pages, workouts_detected }` quando:
+  a página sai cortada com `max_tokens` cheio (`transcricao`), a espera entre imagens passaria de 65 s (`paginas`), a
+  Groq responde "Request too large"/413 (`limite_tokens`), o material passa de 4.000 caracteres (`entrada`, vale também
+  para texto colado) ou o JSON sai cortado (`saida`). Não conta na cota (grava `error`/`ficha_muito_grande`).
+- O app mostra "Ficha muito grande" com **"Importar os 5 primeiros treinos"** (refaz com `max_workouts: 5`: o prompt
+  pede só os 5 primeiros, a saída é cortada neles, e o que não cabe — página cortada, imagens além da espera, texto
+  além de 4.000 caracteres — vale até onde deu) e **"Enviar os treinos separados"** (explica: uma foto/página por
+  treino). A primeira opção some quando já foi tentada ou quando foram detectados 5 treinos ou menos.
+
 ## Fase B — PDF (build de loja 1.7.0)
 
 ### CA-20 — Escolher o PDF
 - Dependência nova: `expo-document-picker` (e o módulo do CA-24). Botão **"Importar PDF"** na tela de importação,
   visível só quando `requireOptionalNativeModule('ExpoDocumentPicker')` não é null (lição do STATE: `try/require` não
   protege módulo nativo ausente). A 1.6.0 não mostra o botão e segue com imagens/texto.
-- Tipo `application/pdf`, cópia para o cache. Limites: **1 PDF por importação, até 10 MB e 12 páginas**. Acima disso,
-  mensagem clara ("Envie no máximo 12 páginas; divida o PDF ou mande as páginas do treino como foto"). O campo de texto
-  continua valendo como complemento.
+- Tipo `application/pdf`, cópia para o cache. Limites: **1 PDF por importação, até 10 MB e 12 páginas**. Acima disso
+  (conferido no app, antes de enviar), o mesmo aviso **"Ficha muito grande"** do CA-18, com "Importar os 5 primeiros
+  treinos" (no PDF: manda só as páginas até o 5º treino, ou o texto cortado como no CA-18) e "Enviar os treinos
+  separados" (dividir o PDF ou mandar as páginas do treino como foto). O PDF que passa no app mas não cabe na IA
+  (texto acima do limite, saída cortada) recebe o mesmo 413 `ficha_muito_grande` da edge. O campo de texto continua
+  valendo como complemento.
 - PDF com senha → "PDF protegido por senha; exporte sem senha".
 
 ### CA-21 — Envio ao servidor
@@ -280,9 +301,10 @@ Tudo desta fase vale para o que já existe (imagens e texto digitado). Nenhum m�
 - **Primeiro passo da Fase B (portão):** verificar a compatibilidade do módulo com o Expo SDK 54 e a nova arquitetura
   num dev client (instala, renderiza as páginas da fixture 8 no Android e no iOS, sem crash no release). Se não
   funcionar, testar outro candidato; sem nenhum que sirva, entra o plano B abaixo e o dono é avisado.
-- As imagens seguem pelo caminho de visão que já existe, em lotes de 3 (limite do `qwen3.8-27b`), no máximo 6 páginas
-  (2 chamadas). O servidor junta os lotes (função pura `mergeBatches`: treino que continua na página seguinte — mesmo
-  nome ou sem título no início do lote — é concatenado). Conta como **uma** importação na cota.
+- As imagens seguem pelo caminho de visão em duas etapas do CA-18 (uma transcrição por página, respeitando o OTPM),
+  no máximo 6 páginas; o que não couber na espera vira "Ficha muito grande". As transcrições vão juntas (com o marcador
+  de página) para uma só estruturação, então treino que continua na página seguinte não precisa de `mergeBatches`.
+  Conta como **uma** importação na cota.
 - **Plano B** (se o módulo não servir): o servidor extrai a imagem JPEG embutida de cada página escaneada sem decodificar
   (stream `DCTDecode`, via `pdf-lib`), quando houver uma por página e ≤ 4 MB; outro formato (JBIG2, CCITT, Flate) →
   "Este PDF escaneado não é suportado; envie fotos das páginas". Plano B também pendente de verificação.

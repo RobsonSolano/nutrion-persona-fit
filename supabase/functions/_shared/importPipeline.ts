@@ -45,11 +45,14 @@ const IMAGE_MIMES = ['image/jpeg', 'image/png', 'image/webp'] as const;
 
 export type ImportImage = { base64: string; mime?: (typeof IMAGE_MIMES)[number] };
 
-/** Confere texto e imagens do corpo da requisição. `null` = corpo inválido. */
+/** Confere texto, imagens e `max_workouts` (pedido de "só os primeiros
+ *  treinos", vindo do aviso de ficha muito grande) do corpo da requisição.
+ *  `null` = corpo inválido. */
 export function parseImportInput(body: {
   text?: unknown;
   images?: unknown;
-}): { text: string; images: ImportImage[] } | null {
+  max_workouts?: unknown;
+}): { text: string; images: ImportImage[]; maxWorkouts: number | null } | null {
   const text = body.text ?? '';
   const images = body.images ?? [];
   if (typeof text !== 'string' || !Array.isArray(images)) return null;
@@ -61,20 +64,25 @@ export function parseImportInput(body: {
       img.base64.length > 0 &&
       (img.mime === undefined || IMAGE_MIMES.includes(img.mime)),
   );
-  return valid ? { text: text.trim(), images: used as ImportImage[] } : null;
+  const max = body.max_workouts;
+  const maxWorkouts =
+    Number.isInteger(max) && (max as number) >= 1 && (max as number) <= IMPORT_LIMITS.workouts
+      ? (max as number)
+      : null;
+  return valid ? { text: text.trim(), images: used as ImportImage[], maxWorkouts } : null;
 }
 
-type ContentPart = { type: 'text'; text: string } | { type: 'image_url'; image_url: { url: string } };
-
-/** Payload sem `model`: quem escolhe é a cadeia de `groqFetchWithFailover`.
- *  É o único caminho até a IA, então a máscara de dados pessoais mora aqui. */
+/** Payload da etapa de texto, sem `model`: quem escolhe é a cadeia de
+ *  `groqFetchWithFailover`. Foto chega aqui já transcrita (importVision.ts).
+ *  Todo texto passa por aqui antes da IA de estruturação, então a máscara de
+ *  dados pessoais mora aqui (e só aqui). */
 export function buildImportPayload({
   text,
-  images,
+  maxWorkouts = null,
   responseFormat,
 }: {
   text: string;
-  images: ImportImage[];
+  maxWorkouts?: number | null;
   responseFormat: object;
 }) {
   // Mascara antes de cortar: o corte no meio de um telefone o deixaria passar.
@@ -82,22 +90,14 @@ export function buildImportPayload({
     0,
     IMPORT_LIMITS.inputText,
   );
-  const request = material
-    ? `Extraia os treinos a partir do material abaixo:\n\n${material}`
-    : 'Extraia os treinos a partir das imagens anexadas.';
-
-  const parts: ContentPart[] = [{ type: 'text', text: request }];
-  images.forEach((img, i) => {
-    parts.push(
-      { type: 'text', text: `[imagem ${i + 1}]` },
-      { type: 'image_url', image_url: { url: `data:${img.mime ?? 'image/jpeg'};base64,${img.base64}` } },
-    );
-  });
+  const scope = maxWorkouts
+    ? `Extraia apenas os ${maxWorkouts} primeiros treinos, na ordem; ignore os demais (não os ponha em unparsed_segments)`
+    : 'Extraia os treinos';
 
   return {
     messages: [
       { role: 'system', content: buildImportSystemPrompt() },
-      { role: 'user', content: images.length ? parts : request },
+      { role: 'user', content: `${scope} a partir do material abaixo:\n\n${material}` },
     ],
     temperature: 0.2,
     max_tokens: IMPORT_MAX_TOKENS,
@@ -185,6 +185,7 @@ export function processImportOutput(
   content: string,
   catalog: CatalogItem[],
   coachId: string,
+  { maxWorkouts = null }: { maxWorkouts?: number | null } = {},
 ): { ok: true; body: ImportResponse } | { ok: false; reason: 'parse_failed' } {
   let raw: unknown;
   try {
@@ -193,18 +194,22 @@ export function processImportOutput(
     return { ok: false, reason: 'parse_failed' };
   }
 
-  const output = validateImportOutput(raw);
+  const validated = validateImportOutput(raw);
+  // O professor pediu só os primeiros: o resto some sem aviso.
+  const output = maxWorkouts
+    ? { ...validated, workouts: validated.workouts.slice(0, maxWorkouts) }
+    : validated;
   const matcher = buildMatcher(catalog, { coachId });
   /** Exercícios novos já vistos nesta importação, pela chave normalizada. */
   const newByKey = new Map<string, Pick<ResponseExercise, 'name' | 'group_slug' | 'suggested_group_slug'>>();
 
-  const { workouts: maxWorkouts, exercisesPerWorkout: maxExercises } = IMPORT_LIMITS;
+  const { workouts: workoutLimit, exercisesPerWorkout: maxExercises } = IMPORT_LIMITS;
   const warnings = overLimit(
-    output.workouts.slice(maxWorkouts).map((w, i) => w.name || `treino ${maxWorkouts + i + 1}`),
-    `passou do limite de ${maxWorkouts} treinos por importação`,
+    output.workouts.slice(workoutLimit).map((w, i) => w.name || `treino ${workoutLimit + i + 1}`),
+    `passou do limite de ${workoutLimit} treinos por importação`,
   );
 
-  const workouts = output.workouts.slice(0, maxWorkouts).map((w, index) => {
+  const workouts = output.workouts.slice(0, workoutLimit).map((w, index) => {
     const name = cut(w.name, IMPORT_LIMITS.workoutName) || `Treino ${String.fromCharCode(65 + index)}`;
     warnings.push(
       ...overLimit(

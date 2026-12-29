@@ -16,7 +16,7 @@ import {
   resolveBodyRestrictions,
   type BodyRestrictions,
 } from './bodyRestrictions.ts';
-import { groqFetchWithFailover, textModelChain } from './groqRetry.ts';
+import { groqFetchWithFailover, parseRetryAfter, textModelChain } from './groqRetry.ts';
 import {
   computeGoals,
   describeGoalAdjustment,
@@ -733,18 +733,6 @@ export type GeneratePlanError =
   | { kind: 'rate_limit'; retryAfterSeconds: number | null }
   | { kind: 'groq_api_error'; status: number; detail: string }
   | { kind: 'parse_failed'; raw: string };
-
-/** Extrai segundos de espera do header Retry-After (RFC 7231).
- *  Aceita formato em segundos (ex: "60") ou data HTTP. */
-export function parseRetryAfter(header: string | null): number | null {
-  if (!header) return null;
-  const asInt = Number(header);
-  if (Number.isFinite(asInt) && asInt > 0) return Math.ceil(asInt);
-  const asDate = Date.parse(header);
-  if (!Number.isFinite(asDate)) return null;
-  const diff = Math.ceil((asDate - Date.now()) / 1000);
-  return diff > 0 ? diff : null;
-}
 
 /**
  * Gera um plano completo via Groq. Pure function: não toca em RLS, não

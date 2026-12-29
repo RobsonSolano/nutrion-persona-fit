@@ -97,7 +97,7 @@ describe('buildImportSystemPrompt', () => {
     }
   });
 
-  // ~3.500 tokens (caracteres/4): as 3 imagens já custam 6.144.
+  // ~3.500 tokens (caracteres/4): a entrada real (fixture 3) deu 4,8k com o material.
   it('cabe no orçamento de tokens', () => {
     expect(prompt.length).toBeLessThanOrEqual(14000);
   });

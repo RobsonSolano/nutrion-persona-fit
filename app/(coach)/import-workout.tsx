@@ -22,6 +22,7 @@ import {
   AlertTriangle,
 } from 'lucide-react-native';
 import { Button, Card, Screen } from '@/components/ui';
+import ConfirmModal from '@/components/ui/ConfirmModal';
 import PaywallNotice from '@/components/ui/PaywallNotice';
 import { useAlert } from '@/components/GlobalAlertProvider';
 import { colors } from '@/lib/theme';
@@ -41,6 +42,14 @@ import type {
 } from '@/services/workoutImport';
 import ImportWorkoutPreview from '@/components/coach/ImportWorkoutPreview';
 import { hasPreviewContent } from '@/lib/importPreview';
+import {
+  FIRST_WORKOUTS,
+  FIRST_WORKOUTS_LABEL,
+  FichaMuitoGrandeError,
+  fichaMuitoGrandeAlert,
+  SEND_SEPARATELY_ALERT,
+  SEND_SEPARATELY_LABEL,
+} from '@/lib/importTooLarge';
 
 const MAX_IMAGES = 3;
 const TARGET_WIDTH = 1280;
@@ -73,6 +82,11 @@ export default function ImportWorkoutScreen() {
   const [images, setImages] = useState<LocalImage[]>([]);
   const [text, setText] = useState('');
   const [result, setResult] = useState<ImportResult | null>(null);
+  /** Aviso "Ficha muito grande" aberto; `firstTried` = o pedido já era o dos primeiros. */
+  const [tooLarge, setTooLarge] = useState<{
+    err: FichaMuitoGrandeError;
+    firstTried: boolean;
+  } | null>(null);
 
   async function pickImage(source: 'camera' | 'library') {
     if (images.length >= MAX_IMAGES) {
@@ -136,7 +150,7 @@ export default function ImportWorkoutScreen() {
     });
   }
 
-  async function handleGenerate() {
+  async function handleGenerate(maxWorkouts?: number) {
     if (aiCoachLocked) {
       openPaywall('coach_import_workout');
       return;
@@ -164,6 +178,7 @@ export default function ImportWorkoutScreen() {
         text: text.trim(),
         destination,
         studentId,
+        maxWorkouts,
       });
       // Sem treino mas com trechos crus, a prévia abre vazia.
       if (!hasPreviewContent(data)) {
@@ -188,9 +203,17 @@ export default function ImportWorkoutScreen() {
         showImportLimit(err.limit ?? importUsage.limit, err.tier);
         return;
       }
+      if (err instanceof FichaMuitoGrandeError) {
+        setTooLarge({ err, firstTried: maxWorkouts !== undefined });
+        return;
+      }
       alert.showError(err);
     }
   }
+
+  const tooLargeAlert = tooLarge
+    ? fichaMuitoGrandeAlert(tooLarge.err, tooLarge.firstTried)
+    : null;
 
   async function handleSave(workouts: SavedWorkout[]) {
     setPhase('saving');
@@ -221,7 +244,15 @@ export default function ImportWorkoutScreen() {
   }
 
   if (phase === 'extracting') {
-    return <FullScreen title="Lendo o material com IA…" />;
+    return (
+      <FullScreen
+        title={
+          images.length > 1
+            ? 'Lendo as imagens com IA… com várias fotos pode levar até 2 minutos.'
+            : 'Lendo o material com IA…'
+        }
+      />
+    );
   }
   if (phase === 'saving') {
     return <FullScreen title="Salvando treino…" />;
@@ -367,12 +398,43 @@ export default function ImportWorkoutScreen() {
 
         <Button
           label="Gerar treino com IA"
-          onPress={handleGenerate}
+          onPress={() => handleGenerate()}
           variant="primary"
           icon={<Sparkles size={16} color={colors.textInverse} />}
           disabled={images.length === 0 && text.trim().length === 0}
         />
       </ScrollView>
+
+      <ConfirmModal
+        visible={!!tooLargeAlert}
+        onClose={() => setTooLarge(null)}
+        title={tooLargeAlert?.title ?? ''}
+        message={tooLargeAlert?.message}
+        icon={<AlertTriangle size={26} color={colors.warn} />}
+        actions={[
+          ...(tooLargeAlert?.canFirst
+            ? [
+                {
+                  label: FIRST_WORKOUTS_LABEL,
+                  variant: 'primary' as const,
+                  onPress: () => {
+                    setTooLarge(null);
+                    void handleGenerate(FIRST_WORKOUTS);
+                  },
+                },
+              ]
+            : []),
+          {
+            label: SEND_SEPARATELY_LABEL,
+            variant: tooLargeAlert?.canFirst ? ('secondary' as const) : ('primary' as const),
+            onPress: () => {
+              setTooLarge(null);
+              alert.showAlert(SEND_SEPARATELY_ALERT);
+            },
+          },
+          { label: 'Cancelar', variant: 'ghost' as const, onPress: () => setTooLarge(null) },
+        ]}
+      />
     </Screen>
   );
 }

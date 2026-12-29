@@ -1,0 +1,14 @@
+{
+  "model": "qwen/qwen3.8-27b",
+  "finish_reason": "stop",
+  "usage": {
+    "queue_time": 1.4503699110000001,
+    "prompt_tokens": 1436,
+    "prompt_time": 0.177661774,
+    "completion_tokens": 254,
+    "completion_time": 1.135798369,
+    "total_tokens": 1690,
+    "total_time": 1.313460143
+  },
+  "content": "FICHA DE TREINO - HIPERTROFIA\nSEGUNDA - Peito e tríceps\nSupino reto com barra 4x10-8 descanso 90s\nBi-set 3x12: Supino inclinado com halteres + Crucifixo reto com halteres\nTríceps corda 3x12 drop set\nTríceps testa 3x10 cadência 3010\nQUARTA - Costas e bíceps\nPuxada frontal 4x10\nRemada baixa 3x8 rest-pause\nTri-set 3x15: Rosca direta com barra / Rosca martelo / Rosca concentrada\nRem??a cur??da 3x?? (mancha de tinta)\nSEXTA - Pernas e abdômen\nAgachamento livre 4x10 cadência 4010\nLeg press 45° 4x12 descanso 1min\nCadeira extensora 3x15 drop set\nPrancha 3x40\" (isometria)\nObs geral: aumentar a carga quando completar todas as repetições."
+}

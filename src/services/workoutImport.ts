@@ -2,6 +2,7 @@ import { supabase } from './supabase';
 import type { Modality, PairRole } from '@/types/database';
 import { needsUpgradeFromInvokeError } from '@/lib/needsUpgrade';
 import { dailyLimitFromInvokeError } from '@/lib/dailyLimit';
+import { fichaMuitoGrandeFromInvokeError } from '@/lib/importTooLarge';
 
 export type ImportImage = {
   base64: string;
@@ -79,6 +80,8 @@ export async function importWorkoutFromAi(params: {
   text: string;
   destination: 'aluno' | 'template';
   studentId?: string;
+  /** Só os primeiros N treinos (opção do aviso "Ficha muito grande"). */
+  maxWorkouts?: number;
 }): Promise<ImportResult> {
   const { data, error } = await supabase.functions.invoke<ImportResult>(
     'coach-import-workout-ai',
@@ -88,6 +91,7 @@ export async function importWorkoutFromAi(params: {
         text: params.text,
         destination: params.destination,
         student_id: params.studentId,
+        max_workouts: params.maxWorkouts,
       },
     },
   );
@@ -98,6 +102,9 @@ export async function importWorkoutFromAi(params: {
     // 429 da cota do plano (o 429 de rate_limit da IA segue como erro comum).
     const dl = await dailyLimitFromInvokeError(error);
     if (dl) throw dl;
+    // 413 da ficha que não coube: o app oferece os primeiros treinos ou enviar separado.
+    const tooLarge = await fichaMuitoGrandeFromInvokeError(error);
+    if (tooLarge) throw tooLarge;
     throw error;
   }
   if (!data) throw new Error('Resposta vazia ao importar treino.');

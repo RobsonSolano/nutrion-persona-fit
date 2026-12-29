@@ -1,8 +1,13 @@
 // NutriOn — Edge Function coach-import-workout-ai
 // Recebe até 3 imagens (base64) + texto livre descrevendo um ou mais
 // treinos e devolve JSON estruturado com os treinos extraídos, já casados com
-// o catálogo visível ao professor. A lógica de entrada e saída mora em
-// `_shared/importPipeline.ts` (testada); aqui só a orquestração.
+// o catálogo visível ao professor. Foto vai em duas etapas: o modelo de visão
+// só transcreve (cabe no limite de saída por minuto dele) e o de texto
+// estrutura. A lógica mora em `_shared/importPipeline.ts` e
+// `_shared/importVision.ts` (testadas); aqui só a orquestração.
+//
+// Ficha que não cabe → 413 `ficha_muito_grande` (não conta na cota) e o app
+// oferece importar só os primeiros treinos (`max_workouts`) ou enviar separado.
 //
 // NÃO persiste nada. O coach revisa e a edge `coach-save-imported-workout`
 // salva depois. Imagens são consumidas só em memória — nunca vão pra storage.
@@ -10,7 +15,13 @@
 
 import { serve } from 'std/http/server.ts';
 import { createClient } from '@supabase/supabase-js';
-import { DEFAULT_TEXT_MODEL, groqFetchWithFailover, textModelChain } from '../_shared/groqRetry.ts';
+import {
+  DEFAULT_TEXT_MODEL,
+  groqFetchWithFailover,
+  isRequestTooLarge,
+  parseRetryAfter,
+  textModelChain,
+} from '../_shared/groqRetry.ts';
 import {
   DEFAULT_VISION_MODEL,
   buildImportPayload,
@@ -22,6 +33,13 @@ import {
   usageOutcome,
 } from '../_shared/importPipeline.ts';
 import { IMPORT_RESPONSE_FORMAT } from '../_shared/importSchema.ts';
+import {
+  fichaMuitoGrandeBody,
+  joinTranscriptions,
+  prepareMaterial,
+  transcribeImages,
+  type TooLargeReason,
+} from '../_shared/importVision.ts';
 import { getAiCircuitState } from '../_shared/aiCircuit.ts';
 import { getEntitlement, needsUpgrade } from '../_shared/entitlement.ts';
 import { coachImportQuota } from '../_shared/aiQuota.ts';
@@ -45,6 +63,7 @@ const CORS = {
 type Body = {
   images?: unknown;
   text?: unknown;
+  max_workouts?: unknown;
   destination: 'aluno' | 'template';
   student_id?: string;
 };
@@ -98,7 +117,7 @@ serve(async (req: Request) => {
 
     const input = parseImportInput(body);
     if (!input) return json({ error: 'invalid_body' }, 400);
-    const { images, text } = input;
+    const { images, text, maxWorkouts } = input;
     if (images.length === 0 && !text) {
       return json(
         {
@@ -184,6 +203,75 @@ serve(async (req: Request) => {
       );
     }
 
+    const rateLimited = async (retryAfter: number) => {
+      await logEvent(supabaseService, caller.id, startedAt, {
+        status: 'error',
+        errorCode: 'rate_limit',
+      });
+      return new Response(
+        JSON.stringify({
+          error: 'rate_limit',
+          detail: `Muitas requisições. Aguarda ~${retryAfter}s.`,
+          retry_after_seconds: retryAfter,
+        }),
+        {
+          status: 429,
+          headers: {
+            ...CORS,
+            'Content-Type': 'application/json',
+            'Retry-After': String(retryAfter),
+          },
+        },
+      );
+    };
+    const imageCount = images.length;
+    let visionTokens = 0;
+    // Não conta na cota (só `success` conta) e o app mostra o aviso com opções.
+    const tooLarge = async (reason: TooLargeReason, material: string, tokens = visionTokens) => {
+      console.error('[coach-import-workout-ai] ficha muito grande:', reason);
+      await logEvent(supabaseService, caller.id, startedAt, {
+        status: 'error',
+        errorCode: 'ficha_muito_grande',
+        tokens: tokens || null,
+      });
+      return json(fichaMuitoGrandeBody({ reason, pages: imageCount, material }), 413);
+    };
+    const aiFailed = async (status: number) => {
+      await logEvent(supabaseService, caller.id, startedAt, {
+        status: 'error',
+        errorCode: `groq_${status}`,
+        tokens: visionTokens || null,
+      });
+      return json({ error: 'ai_failed' }, 502);
+    };
+
+    // Etapa 1 (só com foto): transcrever cada imagem no modelo de visão.
+    let combined = text;
+    if (imageCount > 0) {
+      const vision = await transcribeImages(images, maxWorkouts, {
+        call: async (payload) =>
+          (
+            await groqFetchWithFailover(GROQ_URL, GROQ_API_KEY, [VISION_MODEL], payload, {
+              logBody: false,
+            })
+          ).res,
+      });
+      visionTokens = vision.tokens;
+      if (!vision.ok) {
+        if (vision.error === 'ficha_muito_grande') {
+          return tooLarge(vision.reason, joinTranscriptions(vision.pages));
+        }
+        console.error('[coach-import-workout-ai] vision:', vision.error);
+        if (vision.error === 'rate_limit') return rateLimited(vision.retryAfterSeconds);
+        return aiFailed(vision.status);
+      }
+      combined = [text, joinTranscriptions(vision.pages)].filter(Boolean).join('\n\n');
+    }
+
+    const prepared = prepareMaterial(combined, maxWorkouts);
+    if (!prepared.ok) return tooLarge('entrada', combined);
+    const { material } = prepared;
+
     // Catálogo para o casamento. Filtro explícito de escopo: service role
     // IGNORA RLS, então a policy do banco não vale aqui. Sem isso, o exercício
     // exclusivo de um professor apareceria para outro. Ocultos ficam de fora.
@@ -208,13 +296,13 @@ serve(async (req: Request) => {
       if (data.length < CATALOG_PAGE) break;
     }
 
-    const models = images.length > 0 ? [VISION_MODEL] : textModelChain(TEXT_MODEL);
+    // Etapa 2: estruturar o texto no modelo de texto.
     const callGroq = async (responseFormat: object) => {
       const { res } = await groqFetchWithFailover(
         GROQ_URL,
         GROQ_API_KEY,
-        models,
-        buildImportPayload({ text, images, responseFormat }),
+        textModelChain(TEXT_MODEL),
+        buildImportPayload({ text: material, maxWorkouts, responseFormat }),
         { logBody: false },
       );
       const errText = res.ok ? '' : await res.text().catch(() => '');
@@ -232,41 +320,23 @@ serve(async (req: Request) => {
         groqRes.status,
         `corpo de ${errText.length} caracteres`,
       );
+      if (isRequestTooLarge(groqRes.status, errText)) return tooLarge('limite_tokens', material);
       if (groqRes.status === 429) {
-        const retryHeader = groqRes.headers.get('retry-after');
-        const retryAfter = parseRetryAfter(retryHeader) ?? 60;
-        await logEvent(supabaseService, caller.id, startedAt, {
-          status: 'error',
-          errorCode: 'rate_limit',
-        });
-        return new Response(
-          JSON.stringify({
-            error: 'rate_limit',
-            detail: `Muitas requisições. Aguarda ~${retryAfter}s.`,
-            retry_after_seconds: retryAfter,
-          }),
-          {
-            status: 429,
-            headers: {
-              ...CORS,
-              'Content-Type': 'application/json',
-              'Retry-After': String(retryAfter),
-            },
-          },
-        );
+        return rateLimited(parseRetryAfter(groqRes.headers.get('retry-after')) ?? 60);
       }
-      await logEvent(supabaseService, caller.id, startedAt, {
-        status: 'error',
-        errorCode: `groq_${groqRes.status}`,
-      });
-      return json({ error: 'ai_failed' }, 502);
+      return aiFailed(groqRes.status);
     }
 
     const groqJson = await groqRes.json();
     const content = groqJson.choices?.[0]?.message?.content ?? '';
-    const tokens = groqJson.usage?.total_tokens ?? null;
+    const tokens = visionTokens + (groqJson.usage?.total_tokens ?? 0) || null;
 
-    const result = processImportOutput(content, catalog, caller.id);
+    // JSON cortado no max_tokens: a ficha rende mais saída do que cabe.
+    if (groqJson.choices?.[0]?.finish_reason === 'length') {
+      return tooLarge('saida', material, tokens ?? 0);
+    }
+
+    const result = processImportOutput(content, catalog, caller.id, { maxWorkouts });
     if (!result.ok) {
       console.error(
         '[coach-import-workout-ai] parse error:',
@@ -305,17 +375,6 @@ serve(async (req: Request) => {
 // =====================================================================
 // Helpers
 // =====================================================================
-function parseRetryAfter(header: string | null): number | null {
-  if (!header) return null;
-  const n = Number(header);
-  if (Number.isFinite(n)) return Math.ceil(n);
-  const ts = Date.parse(header);
-  if (Number.isFinite(ts)) {
-    return Math.max(1, Math.ceil((ts - Date.now()) / 1000));
-  }
-  return null;
-}
-
 async function logEvent(
   supabase: ReturnType<typeof createClient>,
   userId: string,

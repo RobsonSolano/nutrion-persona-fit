@@ -51,12 +51,35 @@ export function isModelGone(bodyText: string): boolean {
   return code === 'model_not_found' || code === 'model_decommissioned';
 }
 
-function groqErrorCode(bodyText: string): string | undefined {
+function groqError(bodyText: string): { code?: string; message?: string } {
   try {
-    return JSON.parse(bodyText)?.error?.code;
+    return JSON.parse(bodyText)?.error ?? {};
   } catch {
-    return undefined;
+    return {};
   }
+}
+
+function groqErrorCode(bodyText: string): string | undefined {
+  return groqError(bodyText).code;
+}
+
+/** 429 "Request too large" (o pedido sozinho passa do limite por minuto do
+ *  modelo: esperar não adianta) ou 413. O 429 de janela cheia ("try again in
+ *  Xs") não é. */
+export function isRequestTooLarge(status: number, bodyText: string): boolean {
+  if (status === 413) return true;
+  return status === 429 && /request too large/i.test(String(groqError(bodyText).message ?? ''));
+}
+
+/** Retry-After em segundos (número ou data HTTP); null se ausente/inválido. */
+export function parseRetryAfter(header: string | null): number | null {
+  if (!header) return null;
+  const asInt = Number(header);
+  if (Number.isFinite(asInt) && asInt > 0) return Math.ceil(asInt);
+  const asDate = Date.parse(header);
+  if (!Number.isFinite(asDate)) return null;
+  const diff = Math.ceil((asDate - Date.now()) / 1000);
+  return diff > 0 ? diff : null;
 }
 
 /**
