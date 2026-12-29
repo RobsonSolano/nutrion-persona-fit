@@ -28,6 +28,8 @@ import { colors } from '@/lib/theme';
 import { readFileAsBase64 } from '@/lib/uploadFile';
 import { handleNeedsUpgrade, openPaywall } from '@/lib/paywall';
 import { useAiCoachLocked } from '@/hooks/useEntitlement';
+import { useDailyCoachImportUsage } from '@/hooks/useAiUsage';
+import { coachImportLimitAlert, DailyLimitError } from '@/lib/dailyLimit';
 import {
   useImportWorkoutAi,
   useSaveImportedWorkout,
@@ -64,6 +66,7 @@ export default function ImportWorkoutScreen() {
   const importMutation = useImportWorkoutAi();
   const saveMutation = useSaveImportedWorkout();
   const aiCoachLocked = useAiCoachLocked();
+  const importUsage = useDailyCoachImportUsage(!aiCoachLocked);
 
   const [phase, setPhase] = useState<Phase>('setup');
   const [images, setImages] = useState<LocalImage[]>([]);
@@ -121,6 +124,17 @@ export default function ImportWorkoutScreen() {
     setImages((prev) => prev.filter((_, i) => i !== idx));
   }
 
+  function showImportLimit(limit: number, tier: string | null) {
+    const options = coachImportLimitAlert(limit, tier);
+    alert.showAlert({
+      ...options,
+      onConfirm:
+        'confirmLabel' in options
+          ? () => openPaywall('coach_import_workout')
+          : undefined,
+    });
+  }
+
   async function handleGenerate() {
     if (aiCoachLocked) {
       openPaywall('coach_import_workout');
@@ -131,6 +145,11 @@ export default function ImportWorkoutScreen() {
         'Falta conteúdo',
         'Envie pelo menos uma imagem ou descreva o treino.',
       );
+      return;
+    }
+    // Cota já esgotada: avisa sem chamar a edge. Limite 0 fica com o 402 do servidor.
+    if (importUsage.limit > 0 && importUsage.limitReached) {
+      showImportLimit(importUsage.limit, importUsage.tier);
       return;
     }
     setPhase('extracting');
@@ -161,6 +180,12 @@ export default function ImportWorkoutScreen() {
       setPhase('setup');
       // Gating do billing-core: 402 needs_upgrade → paywall.
       if (handleNeedsUpgrade(err)) return;
+      // Cota diária do plano: 429 daily_limit.
+      if (err instanceof DailyLimitError) {
+        void importUsage.refetch();
+        showImportLimit(err.limit ?? importUsage.limit, err.tier);
+        return;
+      }
       alert.showError(err);
     }
   }
@@ -327,6 +352,15 @@ export default function ImportWorkoutScreen() {
             title="Importar treino por IA é Pro"
             description="Extraia treinos de fotos e textos automaticamente. Assine pra desbloquear. Toque pra ver os planos."
           />
+        )}
+
+        {!aiCoachLocked && importUsage.limit > 0 && importUsage.data !== undefined && (
+          <Text
+            testID="import-cota-hoje"
+            className="text-text-muted text-[12px] text-center"
+          >
+            Importações hoje: {importUsage.used} de {importUsage.limit}
+          </Text>
         )}
 
         <Button

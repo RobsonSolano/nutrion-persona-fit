@@ -5,7 +5,12 @@ import {
   type AiFeature,
 } from '@/services/aiUsage';
 import { queryKeys, todayKey } from '@/lib/queryKeys';
-import { dailyAiQuota, quotaState, type AiQuota } from '@/lib/aiQuota';
+import {
+  coachImportQuota,
+  dailyAiQuota,
+  quotaState,
+  type AiQuota,
+} from '@/lib/aiQuota';
 import { useAuth } from './useAuth';
 import { useEntitlement } from './useEntitlement';
 
@@ -50,4 +55,18 @@ export function useDailyWorkoutUsage(enabled: boolean) {
   const q = useDailyUsage('workout_generate', { successOnly: true, enabled });
   const used = q.data ?? 0;
   return { ...q, used, ...useAiQuotaState('workout', used) };
+}
+
+/** Importações de treino entregues hoje + limite do plano do professor. Usa o
+ *  `tier` do entitlement (não o `own_tier` das outras cotas). */
+export function useDailyCoachImportUsage(enabled: boolean) {
+  const q = useDailyUsage('coach_import_workout', { successOnly: true, enabled });
+  const { data: ent } = useEntitlement();
+  const used = q.data ?? 0;
+  return {
+    ...q,
+    used,
+    tier: ent?.tier ?? null,
+    ...quotaState(used, coachImportQuota(ent?.tier), !!ent),
+  };
 }

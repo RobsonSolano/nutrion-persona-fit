@@ -1,6 +1,7 @@
 import { supabase } from './supabase';
 import type { Modality } from '@/types/database';
 import { needsUpgradeFromInvokeError } from '@/lib/needsUpgrade';
+import { dailyLimitFromInvokeError } from '@/lib/dailyLimit';
 
 export type ImportImage = {
   base64: string;
@@ -52,6 +53,9 @@ export async function importWorkoutFromAi(params: {
     // Gating do billing-core: o invoke engole o body em 402 — lê via context.
     const nu = await needsUpgradeFromInvokeError(error);
     if (nu) throw nu;
+    // 429 da cota do plano (o 429 de rate_limit da IA segue como erro comum).
+    const dl = await dailyLimitFromInvokeError(error);
+    if (dl) throw dl;
     throw error;
   }
   if (!data) throw new Error('Resposta vazia ao importar treino.');
