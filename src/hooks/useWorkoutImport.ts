@@ -6,6 +6,7 @@ import {
 } from '@/services/workoutImport';
 import { queryKeys, todayKey } from '@/lib/queryKeys';
 import { useAuth } from './useAuth';
+import { studentDetailKey } from './useStudents';
 
 export function useImportWorkoutAi() {
   const qc = useQueryClient();
@@ -35,7 +36,7 @@ export function useSaveImportedWorkout() {
     onSuccess: (_data, vars) => {
       if (vars.destination === 'aluno' && vars.studentId) {
         void qc.invalidateQueries({
-          queryKey: ['student-detail', vars.studentId],
+          queryKey: studentDetailKey(vars.studentId),
         });
         void qc.invalidateQueries({
           queryKey: queryKeys.routines(vars.studentId),
