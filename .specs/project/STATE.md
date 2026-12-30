@@ -1841,3 +1841,8 @@ privacidade OK. Casamento de nomes passou a preferir a variação padrão (supin
 Pendente: política de privacidade (PDF enviado à IA e não guardado); prebuild para o binário virar 1.7.0; builds e envio às
 lojas com o roteiro `lancamento-1.7.0.md`; deploy da edge coach-import-workout-ai (aceita o app 1.6.0); escaneado de 3+
 páginas tende a "Ficha muito grande" no plano grátis do Groq (avaliar Dev Tier).
+- **30/12:** feature mergeada; release `1.37.0` (app **1.7.0**) na main com tag. Builds de produção no EAS: Android
+  versionCode 12 (0ebb153c-d829-41e0-8e2c-d5e9145427a4) e iOS (7a437510-10e2-41cf-a7b3-3f3c7c72faa3). Edge
+  coach-import-workout-ai publicada (aceita o app 1.6.0; casamento de nomes melhor já vale para a foto). Envio às lojas
+  só depois da política de privacidade. ATENÇÃO: a develop agora está em 1.7.0 — OTA para quem está na 1.6.0 só a partir
+  de um commit com version 1.6.0 (ex.: branch a partir de f2ca9b0..antes do merge da Fase B).
