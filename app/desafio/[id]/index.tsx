@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Inbox, Pencil, Plus, Settings, UserPlus } from 'lucide-react-native';
+import { ArrowLeft, Inbox, Pencil, Plus, Settings, ShieldAlert, UserPlus } from 'lucide-react-native';
 import { Button, Card, Screen, SegmentedControl } from '@/components/ui';
 import { useAlert } from '@/components/GlobalAlertProvider';
 import CapaDesafioRemota from '@/components/desafios/CapaDesafioRemota';
@@ -24,6 +24,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useDesafio } from '@/hooks/useDesafioDetalhe';
 import { useGuardaDesafios } from '@/hooks/useGuardaDesafios';
 import { rotuloPeriodoDesafio } from '@/lib/challengePeriods';
+import { denunciasARevisar } from '@/lib/desafioDenunciasTela';
 import { ehDesafioNaoEncontrado, mensagemDesafio } from '@/lib/desafiosErro';
 import { pendentesAcessivel } from '@/lib/desafioTextos';
 import { friendlyMessage } from '@/lib/friendlyError';
@@ -46,12 +47,15 @@ function Atalho({
   onPress,
   testID,
   contagem,
+  metade,
 }: {
   rotulo: string;
   icone: React.ReactNode;
   onPress: () => void;
   testID: string;
   contagem?: number;
+  /** Com quatro atalhos não cabe uma linha só: dois por linha. */
+  metade?: boolean;
 }) {
   return (
     <Pressable
@@ -59,6 +63,7 @@ function Atalho({
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={contagem ? `${rotulo}, ${pendentesAcessivel(contagem)}` : rotulo}
+      style={metade ? { flexBasis: '40%' } : undefined}
       className="flex-1 flex-row items-center justify-center gap-1.5 rounded-2xl border border-border bg-surface-raised py-2.5 active:opacity-70"
     >
       {icone}
@@ -133,6 +138,8 @@ export default function DesafioDetalheScreen() {
   const d = desafio.data;
   const rotaDe = (sufixo: string) => `/desafio/${desafioId}/${sufixo}` as Href;
   const ehDono = d?.my_role === 'owner';
+  const denuncias = denunciasARevisar(d);
+  const emGrade = denuncias > 0;
 
   return (
     <Screen variant="hero" edges={['top', 'bottom']}>
@@ -240,26 +247,39 @@ export default function DesafioDetalheScreen() {
               </View>
             )}
 
-            <View className="flex-row gap-2">
+            <View className="flex-row flex-wrap gap-2">
               {ehDono && (
                 <>
                   <Atalho
                     testID="desafio-atalho-convidar"
+                    metade={emGrade}
                     rotulo="Convidar"
                     icone={<UserPlus size={14} color={colors.accent} />}
                     onPress={() => router.push(rotaDe('convite'))}
                   />
                   <Atalho
                     testID="desafio-atalho-pedidos"
+                    metade={emGrade}
                     rotulo="Pedidos"
                     contagem={d.pending_requests}
                     icone={<Inbox size={14} color={colors.accent} />}
                     onPress={() => router.push(rotaDe('pedidos'))}
                   />
+                  {denuncias > 0 && (
+                    <Atalho
+                      testID="desafio-atalho-denuncias"
+                      metade={emGrade}
+                      rotulo="Denúncias"
+                      contagem={denuncias}
+                      icone={<ShieldAlert size={14} color={colors.accent} />}
+                      onPress={() => router.push(rotaDe('denuncias'))}
+                    />
+                  )}
                 </>
               )}
               <Atalho
                 testID="desafio-atalho-ajustes"
+                metade={emGrade}
                 rotulo="Ajustes"
                 icone={<Settings size={14} color={colors.accent} />}
                 onPress={() => router.push(rotaDe('ajustes'))}
