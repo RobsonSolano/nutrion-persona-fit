@@ -4,6 +4,7 @@
 export const TIPOS_PUSH_DESAFIOS = [
   'challenge_join_request',
   'challenge_join_approved',
+  'challenge_content_reported',
 ] as const;
 
 export type TipoPushDesafio = (typeof TIPOS_PUSH_DESAFIOS)[number];
@@ -43,6 +44,33 @@ export function textoAprovado(nomeDesafio: string): {
     title: 'Você entrou no desafio',
     body: `Seu pedido para entrar no ${nomeCurto(nomeDesafio)} foi aprovado.`,
   };
+}
+
+export function textoConteudoDenunciado(nomeDesafio: string): {
+  title: string;
+  body: string;
+} {
+  return {
+    title: 'Denúncia no desafio',
+    body: `Um lançamento no ${nomeCurto(nomeDesafio)} foi ocultado por denúncias. Toque para revisar.`,
+  };
+}
+
+/**
+ * O organizador só é avisado de lançamento ocultado, que não é dele, e a
+ * pedido de quem denunciou. `lancamento` é null quando não existe no desafio.
+ */
+export function podeAvisarDenuncia({
+  lancamento,
+  donoId,
+  chamadorDenunciou,
+}: {
+  lancamento: { user_id: string; hidden_at: string | null } | null;
+  donoId: string;
+  chamadorDenunciou: boolean;
+}): boolean {
+  if (!lancamento?.hidden_at) return false;
+  return lancamento.user_id !== donoId && chamadorDenunciou;
 }
 
 /** Só depois de 30 min do último envio (data inválida não bloqueia). */

@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   JANELA_PEDIDO_MIN,
+  podeAvisarDenuncia,
   podeEnviarPedido,
   textoAprovado,
+  textoConteudoDenunciado,
   textoPedidoEntrada,
   TIPOS_PUSH_DESAFIOS,
 } from './pushDesafios.ts';
@@ -48,6 +50,53 @@ describe('textoAprovado', () => {
   });
 });
 
+describe('textoConteudoDenunciado', () => {
+  it('monta título e corpo', () => {
+    expect(textoConteudoDenunciado('IncubersFit')).toEqual({
+      title: 'Denúncia no desafio',
+      body: 'Um lançamento no IncubersFit foi ocultado por denúncias. Toque para revisar.',
+    });
+  });
+
+  it('nome longo é encurtado como nos outros', () => {
+    const { body } = textoConteudoDenunciado('X'.repeat(300));
+    expect(body).toContain(`no ${'X'.repeat(49)}… foi ocultado`);
+  });
+});
+
+describe('podeAvisarDenuncia', () => {
+  const ok = {
+    lancamento: { user_id: 'autor', hidden_at: '2026-12-30T10:00:00Z' },
+    donoId: 'dono',
+    chamadorDenunciou: true,
+  };
+
+  it('oculto, autor que não é o dono e chamador que denunciou', () => {
+    expect(podeAvisarDenuncia(ok)).toBe(true);
+  });
+
+  it('lançamento inexistente no desafio não pode', () => {
+    expect(podeAvisarDenuncia({ ...ok, lancamento: null })).toBe(false);
+  });
+
+  it('lançamento visível (sem hidden_at) não pode', () => {
+    expect(
+      podeAvisarDenuncia({
+        ...ok,
+        lancamento: { user_id: 'autor', hidden_at: null },
+      }),
+    ).toBe(false);
+  });
+
+  it('lançamento do próprio organizador não pode', () => {
+    expect(podeAvisarDenuncia({ ...ok, donoId: 'autor' })).toBe(false);
+  });
+
+  it('chamador sem denúncia não pode', () => {
+    expect(podeAvisarDenuncia({ ...ok, chamadorDenunciou: false })).toBe(false);
+  });
+});
+
 describe('podeEnviarPedido', () => {
   const agora = new Date('2026-12-20T12:00:00Z');
 
@@ -77,8 +126,9 @@ describe('podeEnviarPedido', () => {
 });
 
 describe('TIPOS_PUSH_DESAFIOS', () => {
-  it('lista os dois tipos transacionais', () => {
+  it('lista os tipos transacionais', () => {
     expect([...TIPOS_PUSH_DESAFIOS].sort()).toEqual([
+      'challenge_content_reported',
       'challenge_join_approved',
       'challenge_join_request',
     ]);

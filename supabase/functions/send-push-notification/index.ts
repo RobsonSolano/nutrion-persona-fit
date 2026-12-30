@@ -8,7 +8,9 @@
 //   challenge_join_request  — pedido de entrada em Desafio → push pro dono
 //                             (máx. 1 por desafio a cada 30 min)
 //   challenge_join_approved — dono aprovou → push pro solicitante
-// Os dois de Desafios são transacionais: sem IA, fora do teto de IA e sem
+//   challenge_content_reported — lançamento ocultado por denúncias → push pro
+//                             dono (uma vez só por lançamento)
+// Os de Desafios são transacionais: sem IA, fora do teto de IA e sem
 // hora silenciosa.
 //
 // Free tier do Expo Push é gratuito e ilimitado pra esse volume.
@@ -18,8 +20,10 @@ import { createClient } from '@supabase/supabase-js';
 import { sendExpoPush } from '../_shared/expoPush.ts';
 import {
   ehTipoPushDesafio,
+  podeAvisarDenuncia,
   podeEnviarPedido,
   textoAprovado,
+  textoConteudoDenunciado,
   textoPedidoEntrada,
   type TipoPushDesafio,
 } from '../_shared/pushDesafios.ts';
@@ -43,6 +47,7 @@ type Body = {
   request_id?: string;
   challenge_id?: string;
   user_id?: string;
+  entry_id?: string;
 };
 
 serve(async (req: Request) => {
@@ -80,6 +85,10 @@ serve(async (req: Request) => {
     const body = (await req.json().catch(() => null)) as Body | null;
     if (!body?.event) {
       return json({ error: 'invalid_body', detail: 'event obrigatório.' }, 400);
+    }
+
+    if (body.event === 'challenge_content_reported') {
+      return await handleDenuncia(supabaseService, caller.id, body);
     }
 
     if (ehTipoPushDesafio(body.event)) {
@@ -161,7 +170,7 @@ async function handleDesafio(
   // deno-lint-ignore no-explicit-any
   supa: any,
   callerId: string,
-  tipo: TipoPushDesafio,
+  tipo: Exclude<TipoPushDesafio, 'challenge_content_reported'>,
   body: Body,
 ): Promise<Response> {
   const challengeId = body.challenge_id;
@@ -219,27 +228,10 @@ async function handleDesafio(
   }
 
   const data = { event: tipo, challenge_id: challengeId };
-  const registrar = (
-    extra: Record<string, unknown>,
-  ) =>
-    supa.from('push_history').insert({
-      user_id: recipientId,
-      type: tipo,
-      title: texto.title,
-      body: texto.body,
-      data,
-      ai_generated: false,
-      ...extra,
-    });
+  const registrar = criarRegistro(supa, recipientId, tipo, texto, data);
 
   // Opt-out do destinatário.
-  const { data: pref } = await supa
-    .from('push_preferences')
-    .select('enabled')
-    .eq('user_id', recipientId)
-    .eq('type', tipo)
-    .maybeSingle();
-  if (pref?.enabled === false) {
+  if (await desligouTipo(supa, recipientId, tipo)) {
     await registrar({ status: 'skipped', skip_reason: 'opted_out' });
     return json({ ok: true, status: 'skipped', reason: 'opted_out' });
   }
@@ -262,6 +254,148 @@ async function handleDesafio(
     }
   }
 
+  return await enviar(supa, recipientId, texto, data, registrar);
+}
+
+// Ocultação automática por denúncias → push ao organizador, uma vez só por
+// lançamento. challenge_reports não tem policy: leitura só com service_role.
+async function handleDenuncia(
+  // deno-lint-ignore no-explicit-any
+  supa: any,
+  callerId: string,
+  body: Body,
+): Promise<Response> {
+  const tipo = 'challenge_content_reported';
+  const challengeId = body.challenge_id;
+  const entryId = body.entry_id;
+  if (
+    !challengeId || !UUID_RE.test(challengeId) ||
+    !entryId || !UUID_RE.test(entryId)
+  ) {
+    return json(
+      { error: 'invalid_body', detail: 'challenge_id ou entry_id inválido.' },
+      400,
+    );
+  }
+
+  const [
+    { data: desafio, error: desafioErr },
+    { data: lancamento, error: lancamentoErr },
+    { data: denuncia, error: denunciaErr },
+  ] = await Promise.all([
+    supa
+      .from('challenges')
+      .select('id, name, owner_id')
+      .eq('id', challengeId)
+      .maybeSingle(),
+    supa
+      .from('challenge_entries')
+      .select('id, user_id, hidden_at')
+      .eq('id', entryId)
+      .eq('challenge_id', challengeId)
+      .maybeSingle(),
+    supa
+      .from('challenge_reports')
+      .select('id')
+      .eq('target', 'entry')
+      .eq('entry_id', entryId)
+      .eq('reporter_id', callerId)
+      .maybeSingle(),
+  ]);
+  if (desafioErr) throw new Error(desafioErr.message);
+  if (!desafio) return json({ error: 'challenge_not_found' }, 404);
+  if (lancamentoErr) throw new Error(lancamentoErr.message);
+  if (denunciaErr) throw new Error(denunciaErr.message);
+
+  const permitido = podeAvisarDenuncia({
+    lancamento,
+    donoId: desafio.owner_id,
+    chamadorDenunciou: !!denuncia,
+  });
+  if (!permitido) return json({ error: 'forbidden' }, 403);
+
+  const recipientId: string = desafio.owner_id;
+  const texto = textoConteudoDenunciado(desafio.name);
+  // Ids como o banco devolve: a busca de repetido compara texto.
+  const data = {
+    event: tipo,
+    challenge_id: desafio.id,
+    entry_id: lancamento.id,
+  };
+  const registrar = criarRegistro(supa, recipientId, tipo, texto, data);
+
+  const { data: anteriores, error: anterioresErr } = await supa
+    .from('push_history')
+    .select('sent_at')
+    .eq('user_id', recipientId)
+    .eq('type', tipo)
+    .eq('data->>entry_id', lancamento.id)
+    .limit(1);
+  if (anterioresErr) throw new Error(anterioresErr.message);
+  if (anteriores?.length) {
+    await registrar({ status: 'skipped', skip_reason: 'duplicate' });
+    return json({ ok: true, status: 'skipped', reason: 'duplicate' });
+  }
+
+  if (await desligouTipo(supa, recipientId, tipo)) {
+    await registrar({ status: 'skipped', skip_reason: 'opted_out' });
+    return json({ ok: true, status: 'skipped', reason: 'opted_out' });
+  }
+
+  return await enviar(supa, recipientId, texto, data, registrar);
+}
+
+type Texto = { title: string; body: string };
+type Registrar = (extra: Record<string, unknown>) => Promise<void>;
+
+// Uma falha no histórico não muda a resposta, mas precisa aparecer no log.
+function criarRegistro(
+  // deno-lint-ignore no-explicit-any
+  supa: any,
+  recipientId: string,
+  tipo: TipoPushDesafio,
+  texto: Texto,
+  data: Record<string, unknown>,
+): Registrar {
+  return async (extra) => {
+    const { error } = await supa.from('push_history').insert({
+      user_id: recipientId,
+      type: tipo,
+      title: texto.title,
+      body: texto.body,
+      data,
+      ai_generated: false,
+      ...extra,
+    });
+    if (error) {
+      console.error('[send-push-notification] push_history:', tipo, error);
+    }
+  };
+}
+
+async function desligouTipo(
+  // deno-lint-ignore no-explicit-any
+  supa: any,
+  userId: string,
+  tipo: TipoPushDesafio,
+): Promise<boolean> {
+  const { data: pref } = await supa
+    .from('push_preferences')
+    .select('enabled')
+    .eq('user_id', userId)
+    .eq('type', tipo)
+    .maybeSingle();
+  return pref?.enabled === false;
+}
+
+async function enviar(
+  // deno-lint-ignore no-explicit-any
+  supa: any,
+  recipientId: string,
+  texto: Texto,
+  data: Record<string, unknown>,
+  registrar: Registrar,
+): Promise<Response> {
   const result = await sendExpoPush(supa, recipientId, { ...texto, data });
   if (!result.ok) {
     await registrar({
