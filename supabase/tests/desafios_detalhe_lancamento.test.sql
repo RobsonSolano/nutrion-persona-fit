@@ -285,7 +285,9 @@ begin
   assert (select array_agg(k order by k) from jsonb_object_keys(v) k) = (select array_agg(k order by k) from unnest(array[
     'entry_id', 'challenge_id', 'timezone', 'user_id', 'full_name', 'avatar_url', 'title', 'local_day',
     'started_at', 'total_minutes', 'points_raw', 'photo_path', 'photo_taken_at', 'photo_original_name',
-    'created_at', 'updated_at', 'data_foto_diferente', 'is_mine', 'pode_editar', 'activities', 'pontos']) k),
+    'created_at', 'updated_at', 'data_foto_diferente', 'is_mine', 'pode_editar', 'activities', 'pontos',
+    -- Moderação (20261231120000).
+    'moderacao', 'pode_denunciar', 'foto_removida']) k),
     'chaves do contrato: ' || v;
   assert v ->> 'entry_id' = public._t_e(10)::text and v ->> 'challenge_id' = public._t_c(3)::text
      and v ->> 'user_id' = public._t_u(2)::text and v ->> 'timezone' = 'America/Sao_Paulo'
