@@ -88,12 +88,15 @@ export async function importWorkoutFromAi(params: {
   studentId?: string;
   /** Só os primeiros N treinos (opção do aviso "Ficha muito grande"). */
   maxWorkouts?: number;
+  /** PDF em base64; com ele as imagens não vão (a edge recusa os dois juntos). */
+  pdf?: { base64: string; name: string };
 }): Promise<ImportResult> {
   const { data, error } = await supabase.functions.invoke<ImportResult>(
     'coach-import-workout-ai',
     {
       body: {
-        images: params.images,
+        images: params.pdf ? [] : params.images,
+        pdf: params.pdf,
         text: params.text,
         destination: params.destination,
         student_id: params.studentId,
