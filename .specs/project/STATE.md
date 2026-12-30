@@ -1846,3 +1846,20 @@ páginas tende a "Ficha muito grande" no plano grátis do Groq (avaliar Dev Tier
   coach-import-workout-ai publicada (aceita o app 1.6.0; casamento de nomes melhor já vale para a foto). Envio às lojas
   só depois da política de privacidade. ATENÇÃO: a develop agora está em 1.7.0 — OTA para quem está na 1.6.0 só a partir
   de um commit com version 1.6.0 (ex.: branch a partir de f2ca9b0..antes do merge da Fase B).
+
+## Desafios — moderação (resto da Fase 2) pronta na develop (2026-12-31)
+
+Plano `tasks-moderacao.md` (T40–T47, 3 ondas ~2,8 M tokens + polimento). Denunciar com motivo (some para quem denunciou),
+ocultação com 2 denunciantes distintos (pontos contam), tela "Denúncias" do organizador (manter/remover foto/remover
+participante/banir; remover/banir = "Removido pela moderação" definitivo), bloquear usuário no app (lançamento e ranking),
+denúncia de capa (trava a troca), selo/chip "N para revisar" por item, push ao organizador, fila do admin e bloqueio só nos
+Desafios (`desafios_bloqueados`). Teste no emulador com Supabase local: 12 testes SQL ALL PASS, fluxos a–g OK.
+Painel: fila de moderação na branch `feature/desafios-moderacao` do repo painel (mais `feature/desafios-lista` e
+`feature/exercicios-aprovacao`) — deploy bloqueado pela Vercel (e-mail do autor).
+
+### Para liberar os Desafios a todos (ordem)
+1. Lojas aprovarem a 1.7.0 (a develop está em 1.7.0; a moderação sai por OTA para a 1.7.0).
+2. Migrations 20261231120000/130000/140000 + deploy de send-push-notification; OTA 1.7.0 com a moderação.
+3. Dev: política de privacidade/termos (fotos, conteúdo de usuários, PDF), classificação etária Apple, questionário de
+   conteúdo e Data safety da Play; painel publicado (fila de moderação) após verificar o e-mail na Vercel.
+4. `update app_config set desafios_liberado = true` + anúncio.
