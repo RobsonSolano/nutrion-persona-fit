@@ -267,7 +267,7 @@ export async function renderPdfPages(uri: string, pages: number[]): Promise<Arra
 **Notas:** A edge só entende `pdf` depois da T19 (onda 3); até lá, testar só a escolha e os limites. Número de páginas vem do módulo `PdfPages` (T25, mesma onda): num dev build ainda sem ele, `pages` fica null e o card e o limite de páginas só são conferidos depois que a T25 instalar o dev build novo (combinar com o chat principal o uso do emulador). PDF com senha: se `getPdfPageCount` devolver `'protegido'`, mostrar já `{ title: 'PDF protegido', message: 'PDF protegido por senha; exporte sem senha.', type: 'warning' }` e não anexar; o caminho garantido é o 422 da edge (T19). Não mexer em `ImportWorkoutPreview.tsx` (T21), na edge, em `modules/` nem no `package.json` (T25 nesta onda).
 
 ### T25 — Módulo nativo próprio: páginas de PDF em imagem (PDFKit/PdfRenderer)
-**Onda:** 2 · **Visual:** sim · **Depende de:** T15a (só o último passo de conferência lê a fixture 08 da T16) · **Status:** pendente
+**Onda:** 3 · **Visual:** sim · **Depende de:** T15a (só o último passo de conferência lê a fixture 08 da T16) · **Status:** pendente
 **O quê:** Troca o `react-native-pdf-to-image` por um módulo Expo local em `modules/pdf-pages` que conta e renderiza páginas de PDF em JPEG com o renderizador do sistema (iOS PDFKit; Android `android.graphics.pdf.PdfRenderer`), respeitando a rotação da página, gravando no cache e devolvendo erros tipados. API: **Contrato → Módulo `PdfPages`**. Sem dependência npm nova. É a única dona do `package.json` e do lockfile na onda 2.
 **Arquivos:** `modules/pdf-pages/expo-module.config.json`, `modules/pdf-pages/ios/PdfPages.podspec`, `modules/pdf-pages/ios/PdfPagesModule.swift`, `modules/pdf-pages/android/build.gradle`, `modules/pdf-pages/android/src/main/AndroidManifest.xml` (se o Gradle pedir), `modules/pdf-pages/android/src/main/java/expo/modules/pdfpages/PdfPagesModule.kt`, `package.json`, `package-lock.json`, `.specs/features/2026-12-29-importar-treino-pdf/spike-fase-b-nativo.md`
 **Da spec:**
@@ -305,6 +305,8 @@ export async function renderPdfPages(uri: string, pages: number[]): Promise<Arra
 - Decisão 7: "**O PDF nunca é gravado.** Vai no corpo da requisição, é processado em memória e descartado."
 - Contrato: corpo, respostas novas, limites, `max_workouts` com PDF, tipos do serviço.
 **Ler antes:**
+
+**Ajustes da onda 2 (T18) — fazem parte desta tarefa:** pôr testID nos elementos novos do card do PDF escolhido em `app/(coach)/import-workout.tsx` (nome, páginas, tamanho, aviso); e, por privacidade (CA-26), `gcTime: 0` na mutação de importação em `src/hooks/useWorkoutImport.ts` para o react-query não guardar as variáveis (com o base64 do PDF) por 5 min.
 - `supabase/functions/coach-import-workout-ai/index.ts` inteiro (ordem: auth → papel → gating → corpo/`parseImportInput` → aluno → **cota** → circuit breaker → visão → `prepareMaterial` → catálogo → texto com fallback `json_object` → `processImportOutput` → `logEvent`; os helpers `tooLarge`, `aiFailed`, `rateLimited`; logs só com código/tamanho).
 - `supabase/functions/_shared/importPipeline.ts` (`parseImportInput`, `IMPORT_LIMITS.inputText`, `buildImportPayload` — a máscara já mora nele —, `processImportOutput(content, catalog, coachId, { maxWorkouts, material })`, `usageOutcome`).
 - `supabase/functions/_shared/importVision.ts` (`prepareMaterial`, `fichaMuitoGrandeBody({ reason, pages, material })`, tipo `TooLargeReason` — **não editar**: a T21 mexe nele nesta onda; use `'entrada'` e `'paginas'`).
@@ -338,6 +340,8 @@ export async function renderPdfPages(uri: string, pages: number[]): Promise<Arra
 - CA-24: "As transcrições vão juntas (com o marcador de página) para uma só estruturação, então treino que continua na página seguinte não precisa de `mergeBatches`."
 - CA-10: `workouts[].source_pages[]` e `unparsed_segments[].page` fazem parte do schema.
 **Ler antes:**
+
+**Ajuste da onda 2 (T17) — faz parte desta tarefa:** fixar nos testes os itens reais das fixtures (a conferência da T17 foi manual e só das 2 primeiras páginas); incluir os limites conhecidos da T17 como casos documentados (tabela só de texto com a 2ª coluna no meio; título atravessando o vão das colunas).
 - `tests/fixtures/treino-pdf/0N-*/itens.json` e `esperado.json` (T16) e `supabase/functions/_shared/fixtures/importPaths.ts` (`FICHAS`).
 - `supabase/functions/_shared/pdfLayout.ts` + `pdfLayout.test.ts` (T17: API e constantes de tolerância).
 - `supabase/functions/_shared/importPrompt.ts` (constante `RULES`: a linha "source_pages e page: número da imagem, a partir de 1; em texto puro, [] e null."; `IMPORT_PROMPT_VERSION`; exemplo com `--- imagem 1 ---` nas linhas ~185–210) + `importPrompt.test.ts` (teto de 14.000 caracteres, etiquetas de `cobre`) + `importPipeline.test.ts` (o teste que passa cada exemplo pelo validador — tem de continuar verde).
@@ -439,6 +443,8 @@ export async function renderPdfPages(uri: string, pages: number[]): Promise<Arra
 - CA-24: "uma transcrição por página" no modelo de visão.
 - CA-17 / Decisão 8: dados pessoais do aluno não entram na saída; texto mascarado antes de ir ao provedor.
 **Ler antes:**
+
+**Nota da onda 2 (T16):** os esperado.json novos usam `unparsed_segments` e `dados_pessoais_ficticios` (e trazem `name`, `source_pages`, `notas_chave`); os das fixtures 03 e 06 seguem com `unparsed`/`forbidden` — o leitor comum das fixtures deve aceitar os dois formatos.
 - `supabase/functions/_shared/importLive.test.ts` inteiro (o padrão a imitar: `describe.skipIf(!process.env.IMPORT_LIVE)`, função `chamar(caso, model, payload)` com **um** `fetch` por caso via `groqBody`, sem `groqFetchWithFailover`, gravação da resposta crua antes de qualquer `expect`, `.erro.json` em falha, comando de execução no topo).
 - `supabase/functions/_shared/importRespostasReais.test.ts` (offline com `skipIf(!existsSync(...))`, tolerância documentada, uso de `processImportOutput` com o catálogo-amostra).
 - `supabase/functions/_shared/importPdf.ts` (T19/T20: `extractPdfPages`, `planPdfImport`, `mergePdfMaterial`), `pdfLayout.ts` (T17/T21), `importVision.ts` (`buildTranscriptionPayload`, `VISION_MAX_TOKENS`, `joinTranscriptions(pages, labels)`, `prepareMaterial`), `importPipeline.ts` (`buildImportPayload`, `processImportOutput`, `DEFAULT_VISION_MODEL`), `groqRetry.ts` (`groqBody`, `DEFAULT_TEXT_MODEL`), `importSchema.ts` (`IMPORT_RESPONSE_FORMAT`).
