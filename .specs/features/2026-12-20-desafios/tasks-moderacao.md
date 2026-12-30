@@ -335,6 +335,8 @@ autor_bloqueado boolean  -- autor em desafios_bloqueados
 - DS-70 (lista compacta, já pronta): "Lançamento sem foto (antigo ou com a foto apagada no fim do desafio): a miniatura mostra o ícone da primeira atividade."
 - Contrato deste arquivo: "Quem vê o quê", `challenge_feed_v3` e `challenge_entry_detail` na tabela de funções, e "App" (T41, T42, T43).
 **Ler antes:**
+
+**Nota da onda 1 (T41/T42) para esta tarefa:** depois de `report_content`, quando a resposta trouxer `avisar_organizador = true`, chamar `notificarConteudoDenunciado` (T42). Formatos da T41: `confirmacaoAcao` devolve `{ rotulo, titulo, mensagem }`; `ConfirmarBloqueio` usa "essa pessoa" com nome vazio. A T40 também apertou as policies diretas de `challenge_entries`/`challenge_entry_activities` (texto oculto não sai por select direto).
 - `app/desafio/[id]/lancamento/[entryId].tsx` (tela inteira: `Foto`, `Conteudo`, o efeito `falhou` que volta com erro quando o lançamento some — use o mesmo `saindo.current` ao bloquear para não mostrar erro depois de voltar; `AcoesDoLancamento` só com `pode_editar`).
 - `src/components/desafios/detalhe/ItemAtividade.tsx` (linha compacta e `Miniatura`) e `src/components/desafios/detalhe/AbaAtividades.tsx` (não muda: só consome `useFeedDesafio`).
 - `src/services/desafioDetalhe.ts` (`listarFeedV2`: trocar a RPC para `challenge_feed_v3`, mesmos parâmetros).
