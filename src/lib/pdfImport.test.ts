@@ -17,7 +17,7 @@ import {
 } from './pdfImport';
 import { FichaMuitoGrandeError, fichaMuitoGrandeAlert } from './importTooLarge';
 
-const MB = 1024 * 1024;
+const MB = 1_000_000;
 
 describe('limites', () => {
   it('iguais aos do contrato', () => {
@@ -40,11 +40,12 @@ describe('limites', () => {
 
 describe('formatPdfSize', () => {
   it('KB abaixo de 1 MB, MB com vírgula acima', () => {
-    expect(formatPdfSize(820 * 1024)).toBe('820 KB');
+    expect(formatPdfSize(820_000)).toBe('820 KB');
     expect(formatPdfSize(2.4 * MB)).toBe('2,4 MB');
     expect(formatPdfSize(MB)).toBe('1,0 MB');
     expect(formatPdfSize(10)).toBe('1 KB');
     expect(formatPdfSize(MB - 1)).toBe('1,0 MB');
+    expect(formatPdfSize(11_025_675)).toBe('11,0 MB');
   });
 });
 

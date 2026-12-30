@@ -10,7 +10,7 @@ import { joinPdfPages, type PdfLayoutPage, type RawPdfPage, type RawPdfTextItem 
 
 /** Espelho no app em `src/lib/pdfImport.ts`: manter iguais. */
 export const PDF_LIMITS = {
-  maxBytes: 10 * 1024 * 1024,
+  maxBytes: 10_000_000,
   maxPages: 12,
   maxScannedPages: 6,
   maxText: 40000,

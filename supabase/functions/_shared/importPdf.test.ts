@@ -33,7 +33,7 @@ async function extrair(pasta: string) {
 describe('PDF_LIMITS', () => {
   it('iguais aos do contrato', () => {
     expect(PDF_LIMITS).toEqual({
-      maxBytes: 10 * 1024 * 1024,
+      maxBytes: 10_000_000,
       maxPages: 12,
       maxScannedPages: 6,
       maxText: 40000,

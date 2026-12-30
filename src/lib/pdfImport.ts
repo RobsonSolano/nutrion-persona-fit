@@ -3,12 +3,12 @@
 import { virgula } from './cardioFormat';
 import { FIRST_WORKOUTS, fichaMuitoGrandeAlert, type FichaMuitoGrandeError } from './importTooLarge';
 
-export const PDF_MAX_BYTES = 10 * 1024 * 1024;
+/** MB decimal (1.000.000 bytes), igual ao que o celular mostra no arquivo. */
+const MB = 1_000_000;
+export const PDF_MAX_MB = 10;
+export const PDF_MAX_BYTES = PDF_MAX_MB * MB;
 export const PDF_MAX_PAGES = 12;
 export const PDF_MAX_SCANNED_PAGES = 6;
-
-const MB = 1024 * 1024;
-export const PDF_MAX_MB = PDF_MAX_BYTES / MB;
 
 export const PDF_PROTECTED_ALERT = {
   title: 'PDF protegido',
@@ -83,8 +83,8 @@ export function checkPdfLimits({
 }
 
 export function formatPdfSize(bytes: number): string {
-  const kb = Math.max(1, Math.round(bytes / 1024));
-  return kb < 1024 ? `${kb} KB` : `${virgula(bytes / MB, 1)} MB`;
+  const kb = Math.max(1, Math.round(bytes / 1000));
+  return kb < 1000 ? `${kb} KB` : `${virgula(bytes / MB, 1)} MB`;
 }
 
 /** `canRender`: o app consegue mandar as primeiras páginas como imagem. */
