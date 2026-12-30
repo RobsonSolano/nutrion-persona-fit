@@ -1,0 +1,279 @@
+{
+ "arquivo": "03-dias-semana/ficha.pdf",
+ "total_pages": 1,
+ "pages": [
+  {
+   "page": 1,
+   "width": 595,
+   "height": 842,
+   "items": [
+    {
+     "str": "FICHA DE TREINO - HIPERTROFIA",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      782
+     ],
+     "width": 178.68400000000008,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Aluno: Caio Fictício Andrade | 29 anos | 78 kg",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      764
+     ],
+     "width": 222.8039000000001,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Tel (11) 90000-4321 | caio.ficticio@exemplo.com",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      746
+     ],
+     "width": 237.0027,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "SEGUNDA - Peito e tríceps",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      710
+     ],
+     "width": 133.8865,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Supino reto com barra 4x10-8 descanso 90s",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      692
+     ],
+     "width": 216.46900000000002,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Bi-set 3x12: Supino inclinado com halteres + Crucifixo reto com halteres",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      674
+     ],
+     "width": 351.2652000000003,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Tríceps corda 3x12 drop set",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      656
+     ],
+     "width": 136.56060000000002,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Tríceps testa 3x10 cadência 3010",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      638
+     ],
+     "width": 164.70300000000003,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "QUARTA - Costas e bíceps",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      602
+     ],
+     "width": 132.8822,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Puxada frontal 4x10",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      584
+     ],
+     "width": 97.84720000000003,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Remada baixa 3x8 rest-pause",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      566
+     ],
+     "width": 146.75320000000005,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Tri-set 3x15: Rosca direta com barra / Rosca martelo / Rosca concentrada",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      548
+     ],
+     "width": 362.1420000000003,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Rem??a cur??da 3x?? (mancha de tinta)",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      530
+     ],
+     "width": 199.95800000000006,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "SEXTA - Pernas e abdômen",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      494
+     ],
+     "width": 137.38340000000005,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Agachamento livre 4x10 cadência 4010",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      476
+     ],
+     "width": 192.63640000000004,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Leg press 45° 4x12 descanso 1min",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      458
+     ],
+     "width": 171.95530000000005,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Cadeira extensora 3x15 drop set",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      440
+     ],
+     "width": 159.6056,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Prancha 3x40\" (isometria)",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      422
+     ],
+     "width": 126.79480000000004,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Obs geral: aumentar a carga quando completar todas as repetições.",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      386
+     ],
+     "width": 332.6510000000004,
+     "height": 11,
+     "hasEOL": false
+    }
+   ]
+  }
+ ]
+}

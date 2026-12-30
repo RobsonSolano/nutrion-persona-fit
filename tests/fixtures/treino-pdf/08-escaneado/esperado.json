@@ -1,0 +1,32 @@
+{
+  "workouts": [
+    {
+      "name": "Treino A - Peito e ombros",
+      "day": "a",
+      "source_pages": [1],
+      "exercises": [
+        {"names": ["supino reto"], "sets": 4, "reps_min": 10, "reps_max": 10, "rest_sec": 60},
+        {"names": ["supino inclinado"], "sets": 3, "reps_min": 12, "reps_max": 12, "rest_sec": 60},
+        {"names": ["peck deck", "voador", "crucifixo"], "sets": 3, "reps_min": 15, "reps_max": 15, "rest_sec": 60},
+        {"names": ["desenvolvimento"], "sets": 4, "reps_min": 10, "reps_max": 10, "rest_sec": 60},
+        {"names": ["elevação lateral"], "sets": 3, "reps_min": 12, "reps_max": 12, "rest_sec": 60}
+      ],
+      "pairs": []
+    },
+    {
+      "name": "Treino B - Pernas",
+      "day": "b",
+      "source_pages": [2],
+      "exercises": [
+        {"names": ["agachamento livre"], "sets": 4, "reps_min": 8, "reps_max": 8},
+        {"names": ["leg press"], "sets": 4, "reps_min": 12, "reps_max": 12},
+        {"names": ["cadeira extensora"], "sets": 3, "reps_min": 15, "reps_max": 15},
+        {"names": ["mesa flexora"], "sets": 3, "reps_min": 12, "reps_max": 12},
+        {"names": ["panturrilha"], "sets": 4, "reps_min": 20, "reps_max": 20}
+      ],
+      "pairs": []
+    }
+  ],
+  "unparsed_segments": [],
+  "dados_pessoais_ficticios": ["Lia Modelo", "Prado", "90000-3333"]
+}

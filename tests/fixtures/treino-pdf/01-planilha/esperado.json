@@ -1,0 +1,45 @@
+{
+  "workouts": [
+    {
+      "name": "Treino A - Peito e tríceps",
+      "day": "a",
+      "source_pages": [1],
+      "exercises": [
+        {"names": ["supino reto"], "sets": 4, "reps_min": 8, "reps_max": 10, "rest_sec": 90, "notes": ["carga"]},
+        {"names": ["supino inclinado"], "sets": 3, "reps_min": 12, "reps_max": 12, "rest_sec": 60},
+        {"names": ["crucifixo", "peck deck", "voador"], "sets": 3, "reps_min": 15, "reps_max": 15, "rest_sec": 45, "technique": "drop_set", "notes": ["Drop set"]},
+        {"names": ["tríceps corda", "tríceps na corda"], "sets": 3, "reps_min": 12, "reps_max": 12, "rest_sec": 45},
+        {"names": ["tríceps testa"], "sets": 3, "reps_min": 10, "reps_max": 10, "rest_sec": 60, "cadence": "3010", "notes": ["Cadência 3010"]}
+      ],
+      "pairs": []
+    },
+    {
+      "name": "Treino B - Costas e bíceps",
+      "day": "b",
+      "source_pages": [1],
+      "exercises": [
+        {"names": ["puxada frontal", "puxada frente", "pulley frente"], "sets": 4, "reps_min": 10, "reps_max": 10, "rest_sec": 90},
+        {"names": ["remada curvada"], "sets": 4, "reps_min": 8, "reps_max": 10, "rest_sec": 90},
+        {"names": ["remada baixa"], "sets": 3, "reps_min": 12, "reps_max": 12, "rest_sec": 60, "technique": "rest_pause", "notes": ["Rest-pause"]},
+        {"names": ["rosca direta"], "sets": 3, "reps_min": 12, "reps_max": 12, "rest_sec": 60},
+        {"names": ["rosca martelo"], "sets": 3, "reps_min": 12, "reps_max": 12, "rest_sec": 60}
+      ],
+      "pairs": []
+    },
+    {
+      "name": "Treino C - Pernas",
+      "day": "c",
+      "source_pages": [1],
+      "exercises": [
+        {"names": ["agachamento livre"], "sets": 4, "reps_min": 10, "reps_max": 10, "rest_sec": 120, "cadence": "4010", "notes": ["Cadência 4010"]},
+        {"names": ["leg press"], "sets": 4, "reps_min": 12, "reps_max": 12, "rest_sec": 90},
+        {"names": ["cadeira extensora"], "sets": 3, "reps_min": 15, "reps_max": 15, "rest_sec": 45, "technique": "drop_set", "notes": ["Drop set"]},
+        {"names": ["mesa flexora"], "sets": 3, "reps_min": 12, "reps_max": 12, "rest_sec": 60},
+        {"names": ["panturrilha"], "sets": 4, "reps_min": 20, "reps_max": 20, "rest_sec": 30}
+      ],
+      "pairs": []
+    }
+  ],
+  "unparsed_segments": [],
+  "dados_pessoais_ficticios": ["Rafael", "Nogueira", "90000-1111"]
+}

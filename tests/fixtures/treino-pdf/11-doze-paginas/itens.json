@@ -1,0 +1,4850 @@
+{
+ "arquivo": "11-doze-paginas/ficha.pdf",
+ "total_pages": 12,
+ "pages": [
+  {
+   "page": 1,
+   "width": 595,
+   "height": 842,
+   "items": [
+    {
+     "str": "Programa longo - bloco 1",
+     "transform": [
+      16,
+      0,
+      0,
+      16,
+      40,
+      792
+     ],
+     "width": 192.89920000000006,
+     "height": 16,
+     "hasEOL": true
+    },
+    {
+     "str": "Treino A - Peito e tríceps",
+     "transform": [
+      13,
+      0,
+      0,
+      13,
+      40,
+      752
+     ],
+     "width": 151.4773,
+     "height": 13,
+     "hasEOL": true
+    },
+    {
+     "str": "Exercício",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      728
+     ],
+     "width": 48.92360000000001,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      88.92360000000002,
+      728
+     ],
+     "width": 14.643309090909089,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "Séries",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      250,
+      728
+     ],
+     "width": 33.02640000000004,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      283.02639999999997,
+      728
+     ],
+     "width": 1.997600000000003,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "Reps",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      305,
+      728
+     ],
+     "width": 26.901600000000045,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      331.90160000000003,
+      728
+     ],
+     "width": 3.918036363636361,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "Descanso",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      375,
+      728
+     ],
+     "width": 51.979400000000105,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      426.97940000000006,
+      728
+     ],
+     "width": 2.092781818181813,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "Obs.",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      450,
+      728
+     ],
+     "width": 24.44639999999995,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": "",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      708
+     ],
+     "width": 0,
+     "height": 0,
+     "hasEOL": true
+    },
+    {
+     "str": "Supino reto com barra",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      708
+     ],
+     "width": 108.83620000000002,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      148.83620000000008,
+      708
+     ],
+     "width": 9.196709090909083,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "4",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      250,
+      708
+     ],
+     "width": 6.1160000000000005,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      256.116,
+      708
+     ],
+     "width": 4.444000000000002,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "10-8",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      305,
+      708
+     ],
+     "width": 22.01540000000003,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      327.0154,
+      708
+     ],
+     "width": 4.362236363636364,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "90s",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      375,
+      708
+     ],
+     "width": 17.73640000000003,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      392.7364,
+      708
+     ],
+     "width": 5.205781818181818,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "Subir a carga",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      450,
+      708
+     ],
+     "width": 65.42580000000005,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Supino inclinado halteres",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      688
+     ],
+     "width": 122.92500000000004,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      162.92500000000004,
+      688
+     ],
+     "width": 7.9159090909090875,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "3",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      250,
+      688
+     ],
+     "width": 6.1160000000000005,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      256.116,
+      688
+     ],
+     "width": 4.444000000000002,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "12",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      305,
+      688
+     ],
+     "width": 12.234200000000016,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      317.2342,
+      688
+     ],
+     "width": 5.251436363636365,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "60s",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      375,
+      688
+     ],
+     "width": 17.73640000000003,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Crucifixo na máquina",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      668
+     ],
+     "width": 103.33180000000003,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      143.33180000000004,
+      668
+     ],
+     "width": 9.697109090909088,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "3",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      250,
+      668
+     ],
+     "width": 6.1160000000000005,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      256.116,
+      668
+     ],
+     "width": 4.444000000000002,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "15",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      305,
+      668
+     ],
+     "width": 12.234200000000016,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      317.2342,
+      668
+     ],
+     "width": 5.251436363636365,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "45s",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      375,
+      668
+     ],
+     "width": 17.73640000000003,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      392.7364,
+      668
+     ],
+     "width": 5.205781818181818,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "Drop set",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      450,
+      668
+     ],
+     "width": 41.575600000000044,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Tríceps corda",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      648
+     ],
+     "width": 66.84260000000002,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      106.84260000000002,
+      648
+     ],
+     "width": 13.01430909090909,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "3",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      250,
+      648
+     ],
+     "width": 6.1160000000000005,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      256.116,
+      648
+     ],
+     "width": 4.444000000000002,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "12",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      305,
+      648
+     ],
+     "width": 12.234200000000016,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      317.2342,
+      648
+     ],
+     "width": 5.251436363636365,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "45s",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      375,
+      648
+     ],
+     "width": 17.73640000000003,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Tríceps testa",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      628
+     ],
+     "width": 63.173,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      103.17300000000003,
+      628
+     ],
+     "width": 13.347909090909088,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "3",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      250,
+      628
+     ],
+     "width": 6.1160000000000005,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      256.116,
+      628
+     ],
+     "width": 4.444000000000002,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "10",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      305,
+      628
+     ],
+     "width": 12.234200000000016,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      317.2342,
+      628
+     ],
+     "width": 5.251436363636365,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "60s",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      375,
+      628
+     ],
+     "width": 17.73640000000003,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      392.7364,
+      628
+     ],
+     "width": 5.205781818181818,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "Cadência 3010",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      450,
+      628
+     ],
+     "width": 74.00580000000014,
+     "height": 11,
+     "hasEOL": false
+    }
+   ]
+  },
+  {
+   "page": 2,
+   "width": 595,
+   "height": 842,
+   "items": [
+    {
+     "str": "Programa longo - bloco 2",
+     "transform": [
+      16,
+      0,
+      0,
+      16,
+      40,
+      792
+     ],
+     "width": 192.89920000000006,
+     "height": 16,
+     "hasEOL": true
+    },
+    {
+     "str": "Segunda - peito e tríceps",
+     "transform": [
+      13,
+      0,
+      0,
+      13,
+      40,
+      752
+     ],
+     "width": 154.58040000000003,
+     "height": 13,
+     "hasEOL": false
+    },
+    {
+     "str": "",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      734
+     ],
+     "width": 0,
+     "height": 0,
+     "hasEOL": true
+    },
+    {
+     "str": "Segunda — peito e tríceps: supino reto 4x10-8, supino inclinado com halteres 3x12,",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      734
+     ],
+     "width": 408.4894000000004,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "crucifixo reto 3x15 e tríceps na polia 3x12. Descansar 60s entre as séries.",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      716
+     ],
+     "width": 360.7516000000004,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "No supino reto, segurar a descida e não tirar o quadril do banco.",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      698
+     ],
+     "width": 314.32060000000035,
+     "height": 11,
+     "hasEOL": false
+    }
+   ]
+  },
+  {
+   "page": 3,
+   "width": 595,
+   "height": 842,
+   "items": [
+    {
+     "str": "Programa longo - bloco 3",
+     "transform": [
+      16,
+      0,
+      0,
+      16,
+      40,
+      792
+     ],
+     "width": 192.89920000000006,
+     "height": 16,
+     "hasEOL": true
+    },
+    {
+     "str": "Treino B - Costas e bíceps",
+     "transform": [
+      13,
+      0,
+      0,
+      13,
+      40,
+      752
+     ],
+     "width": 162.5494000000001,
+     "height": 13,
+     "hasEOL": true
+    },
+    {
+     "str": "Exercício",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      728
+     ],
+     "width": 48.92360000000001,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      88.92360000000002,
+      728
+     ],
+     "width": 14.643309090909089,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "Séries",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      250,
+      728
+     ],
+     "width": 33.02640000000004,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      283.02639999999997,
+      728
+     ],
+     "width": 1.997600000000003,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "Reps",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      305,
+      728
+     ],
+     "width": 26.901600000000045,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      331.90160000000003,
+      728
+     ],
+     "width": 3.918036363636361,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "Descanso",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      375,
+      728
+     ],
+     "width": 51.979400000000105,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      426.97940000000006,
+      728
+     ],
+     "width": 2.092781818181813,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "Obs.",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      450,
+      728
+     ],
+     "width": 24.44639999999995,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": "",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      708
+     ],
+     "width": 0,
+     "height": 0,
+     "hasEOL": true
+    },
+    {
+     "str": "Puxada frontal",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      708
+     ],
+     "width": 70.93680000000002,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      110.93680000000003,
+      708
+     ],
+     "width": 12.642109090909088,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "4",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      250,
+      708
+     ],
+     "width": 6.1160000000000005,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      256.116,
+      708
+     ],
+     "width": 4.444000000000002,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "10",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      305,
+      708
+     ],
+     "width": 12.234200000000016,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      317.2342,
+      708
+     ],
+     "width": 5.251436363636365,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "90s",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      375,
+      708
+     ],
+     "width": 17.73640000000003,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Remada curvada",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      688
+     ],
+     "width": 83.76940000000003,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      123.76940000000002,
+      688
+     ],
+     "width": 11.475509090909089,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "4",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      250,
+      688
+     ],
+     "width": 6.1160000000000005,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      256.116,
+      688
+     ],
+     "width": 4.444000000000002,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "8-10",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      305,
+      688
+     ],
+     "width": 22.01540000000003,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      327.0154,
+      688
+     ],
+     "width": 4.362236363636364,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "90s",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      375,
+      688
+     ],
+     "width": 17.73640000000003,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Remada baixa",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      668
+     ],
+     "width": 70.93240000000003,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      110.93240000000003,
+      668
+     ],
+     "width": 12.642509090909089,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "3",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      250,
+      668
+     ],
+     "width": 6.1160000000000005,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      256.116,
+      668
+     ],
+     "width": 4.444000000000002,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "12",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      305,
+      668
+     ],
+     "width": 12.234200000000016,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      317.2342,
+      668
+     ],
+     "width": 5.251436363636365,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "60s",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      375,
+      668
+     ],
+     "width": 17.73640000000003,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      392.7364,
+      668
+     ],
+     "width": 5.205781818181818,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "Rest-pause",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      450,
+      668
+     ],
+     "width": 56.25180000000006,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Rosca direta",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      648
+     ],
+     "width": 61.75180000000002,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      101.75180000000002,
+      648
+     ],
+     "width": 13.47710909090909,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "3",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      250,
+      648
+     ],
+     "width": 6.1160000000000005,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      256.116,
+      648
+     ],
+     "width": 4.444000000000002,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "12",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      305,
+      648
+     ],
+     "width": 12.234200000000016,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      317.2342,
+      648
+     ],
+     "width": 5.251436363636365,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "60s",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      375,
+      648
+     ],
+     "width": 17.73640000000003,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Rosca martelo",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      628
+     ],
+     "width": 70.91480000000004,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      110.91480000000001,
+      628
+     ],
+     "width": 12.64410909090909,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "3",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      250,
+      628
+     ],
+     "width": 6.1160000000000005,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      256.116,
+      628
+     ],
+     "width": 4.444000000000002,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "12",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      305,
+      628
+     ],
+     "width": 12.234200000000016,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      317.2342,
+      628
+     ],
+     "width": 5.251436363636365,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "60s",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      375,
+      628
+     ],
+     "width": 17.73640000000003,
+     "height": 11,
+     "hasEOL": false
+    }
+   ]
+  },
+  {
+   "page": 4,
+   "width": 595,
+   "height": 842,
+   "items": [
+    {
+     "str": "Programa longo - bloco 4",
+     "transform": [
+      16,
+      0,
+      0,
+      16,
+      40,
+      792
+     ],
+     "width": 192.89920000000006,
+     "height": 16,
+     "hasEOL": true
+    },
+    {
+     "str": "Quarta - costas e bíceps",
+     "transform": [
+      13,
+      0,
+      0,
+      13,
+      40,
+      752
+     ],
+     "width": 150.28000000000011,
+     "height": 13,
+     "hasEOL": false
+    },
+    {
+     "str": "",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      734
+     ],
+     "width": 0,
+     "height": 0,
+     "hasEOL": true
+    },
+    {
+     "str": "Quarta — costas e bíceps: puxada frontal 4x10, remada unilateral 3x12,",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      734
+     ],
+     "width": 350.99240000000054,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "pulldown com corda 3x15 e rosca direta 3x10. Descansar 90s na puxada.",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      716
+     ],
+     "width": 358.3382000000005,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Manter o peito aberto nas remadas.",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      698
+     ],
+     "width": 174.2730000000001,
+     "height": 11,
+     "hasEOL": false
+    }
+   ]
+  },
+  {
+   "page": 5,
+   "width": 595,
+   "height": 842,
+   "items": [
+    {
+     "str": "Programa longo - bloco 5",
+     "transform": [
+      16,
+      0,
+      0,
+      16,
+      40,
+      792
+     ],
+     "width": 192.89920000000006,
+     "height": 16,
+     "hasEOL": true
+    },
+    {
+     "str": "Treino C - Pernas",
+     "transform": [
+      13,
+      0,
+      0,
+      13,
+      40,
+      752
+     ],
+     "width": 106.92500000000001,
+     "height": 13,
+     "hasEOL": true
+    },
+    {
+     "str": "Exercício",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      728
+     ],
+     "width": 48.92360000000001,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      88.92360000000002,
+      728
+     ],
+     "width": 14.643309090909089,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "Séries",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      250,
+      728
+     ],
+     "width": 33.02640000000004,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      283.02639999999997,
+      728
+     ],
+     "width": 1.997600000000003,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "Reps",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      305,
+      728
+     ],
+     "width": 26.901600000000045,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      331.90160000000003,
+      728
+     ],
+     "width": 3.918036363636361,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "Descanso",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      375,
+      728
+     ],
+     "width": 51.979400000000105,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      426.97940000000006,
+      728
+     ],
+     "width": 2.092781818181813,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "Obs.",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      450,
+      728
+     ],
+     "width": 24.44639999999995,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": "",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      708
+     ],
+     "width": 0,
+     "height": 0,
+     "hasEOL": true
+    },
+    {
+     "str": "Agachamento livre",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      708
+     ],
+     "width": 91.10640000000004,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      131.10640000000004,
+      708
+     ],
+     "width": 10.808509090909087,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "4",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      250,
+      708
+     ],
+     "width": 6.1160000000000005,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      256.116,
+      708
+     ],
+     "width": 4.444000000000002,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "10",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      305,
+      708
+     ],
+     "width": 12.234200000000016,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      317.2342,
+      708
+     ],
+     "width": 5.251436363636365,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "120s",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      375,
+      708
+     ],
+     "width": 23.85460000000005,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      398.8546,
+      708
+     ],
+     "width": 4.649581818181818,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "Cadência 4010",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      450,
+      708
+     ],
+     "width": 74.00580000000014,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Leg press 45°",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      688
+     ],
+     "width": 68.00200000000002,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      108.00200000000002,
+      688
+     ],
+     "width": 12.90890909090909,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "4",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      250,
+      688
+     ],
+     "width": 6.1160000000000005,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      256.116,
+      688
+     ],
+     "width": 4.444000000000002,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "12",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      305,
+      688
+     ],
+     "width": 12.234200000000016,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      317.2342,
+      688
+     ],
+     "width": 5.251436363636365,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "90s",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      375,
+      688
+     ],
+     "width": 17.73640000000003,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Cadeira extensora",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      668
+     ],
+     "width": 89.88760000000003,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      129.88760000000002,
+      668
+     ],
+     "width": 10.919309090909088,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "3",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      250,
+      668
+     ],
+     "width": 6.1160000000000005,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      256.116,
+      668
+     ],
+     "width": 4.444000000000002,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "15",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      305,
+      668
+     ],
+     "width": 12.234200000000016,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      317.2342,
+      668
+     ],
+     "width": 5.251436363636365,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "45s",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      375,
+      668
+     ],
+     "width": 17.73640000000003,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      392.7364,
+      668
+     ],
+     "width": 5.205781818181818,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "Drop set",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      450,
+      668
+     ],
+     "width": 41.575600000000044,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Mesa flexora",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      648
+     ],
+     "width": 62.97060000000002,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      102.9706,
+      648
+     ],
+     "width": 13.366309090909091,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "3",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      250,
+      648
+     ],
+     "width": 6.1160000000000005,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      256.116,
+      648
+     ],
+     "width": 4.444000000000002,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "12",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      305,
+      648
+     ],
+     "width": 12.234200000000016,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      317.2342,
+      648
+     ],
+     "width": 5.251436363636365,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "60s",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      375,
+      648
+     ],
+     "width": 17.73640000000003,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Panturrilha em pé",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      628
+     ],
+     "width": 86.82520000000004,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      126.82520000000001,
+      628
+     ],
+     "width": 11.19770909090909,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "4",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      250,
+      628
+     ],
+     "width": 6.1160000000000005,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      256.116,
+      628
+     ],
+     "width": 4.444000000000002,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "20",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      305,
+      628
+     ],
+     "width": 12.234200000000016,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      317.2342,
+      628
+     ],
+     "width": 5.251436363636365,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "30s",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      375,
+      628
+     ],
+     "width": 17.73640000000003,
+     "height": 11,
+     "hasEOL": false
+    }
+   ]
+  },
+  {
+   "page": 6,
+   "width": 595,
+   "height": 842,
+   "items": [
+    {
+     "str": "Programa longo - bloco 6",
+     "transform": [
+      16,
+      0,
+      0,
+      16,
+      40,
+      792
+     ],
+     "width": 192.89920000000006,
+     "height": 16,
+     "hasEOL": true
+    },
+    {
+     "str": "Sexta - pernas",
+     "transform": [
+      13,
+      0,
+      0,
+      13,
+      40,
+      752
+     ],
+     "width": 88.87320000000001,
+     "height": 13,
+     "hasEOL": false
+    },
+    {
+     "str": "",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      734
+     ],
+     "width": 0,
+     "height": 0,
+     "hasEOL": true
+    },
+    {
+     "str": "Sexta — pernas: agachamento livre 4x8, leg press 45° 4x12, stiff 3x10 e",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      734
+     ],
+     "width": 352.1320000000002,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "panturrilha sentado 4x20. Aquecer os joelhos antes de começar.",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      716
+     ],
+     "width": 313.1172000000003,
+     "height": 11,
+     "hasEOL": false
+    }
+   ]
+  },
+  {
+   "page": 7,
+   "width": 595,
+   "height": 842,
+   "items": [
+    {
+     "str": "Programa longo - bloco 7",
+     "transform": [
+      16,
+      0,
+      0,
+      16,
+      40,
+      792
+     ],
+     "width": 192.89920000000006,
+     "height": 16,
+     "hasEOL": true
+    },
+    {
+     "str": "Treino A - Peito e tríceps",
+     "transform": [
+      13,
+      0,
+      0,
+      13,
+      40,
+      752
+     ],
+     "width": 151.4773,
+     "height": 13,
+     "hasEOL": true
+    },
+    {
+     "str": "Exercício",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      728
+     ],
+     "width": 48.92360000000001,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      88.92360000000002,
+      728
+     ],
+     "width": 14.643309090909089,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "Séries",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      250,
+      728
+     ],
+     "width": 33.02640000000004,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      283.02639999999997,
+      728
+     ],
+     "width": 1.997600000000003,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "Reps",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      305,
+      728
+     ],
+     "width": 26.901600000000045,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      331.90160000000003,
+      728
+     ],
+     "width": 3.918036363636361,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "Descanso",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      375,
+      728
+     ],
+     "width": 51.979400000000105,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      426.97940000000006,
+      728
+     ],
+     "width": 2.092781818181813,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "Obs.",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      450,
+      728
+     ],
+     "width": 24.44639999999995,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": "",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      708
+     ],
+     "width": 0,
+     "height": 0,
+     "hasEOL": true
+    },
+    {
+     "str": "Supino reto com barra",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      708
+     ],
+     "width": 108.83620000000002,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      148.83620000000008,
+      708
+     ],
+     "width": 9.196709090909083,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "4",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      250,
+      708
+     ],
+     "width": 6.1160000000000005,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      256.116,
+      708
+     ],
+     "width": 4.444000000000002,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "10-8",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      305,
+      708
+     ],
+     "width": 22.01540000000003,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      327.0154,
+      708
+     ],
+     "width": 4.362236363636364,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "90s",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      375,
+      708
+     ],
+     "width": 17.73640000000003,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      392.7364,
+      708
+     ],
+     "width": 5.205781818181818,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "Subir a carga",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      450,
+      708
+     ],
+     "width": 65.42580000000005,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Supino inclinado halteres",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      688
+     ],
+     "width": 122.92500000000004,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      162.92500000000004,
+      688
+     ],
+     "width": 7.9159090909090875,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "3",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      250,
+      688
+     ],
+     "width": 6.1160000000000005,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      256.116,
+      688
+     ],
+     "width": 4.444000000000002,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "12",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      305,
+      688
+     ],
+     "width": 12.234200000000016,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      317.2342,
+      688
+     ],
+     "width": 5.251436363636365,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "60s",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      375,
+      688
+     ],
+     "width": 17.73640000000003,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Crucifixo na máquina",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      668
+     ],
+     "width": 103.33180000000003,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      143.33180000000004,
+      668
+     ],
+     "width": 9.697109090909088,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "3",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      250,
+      668
+     ],
+     "width": 6.1160000000000005,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      256.116,
+      668
+     ],
+     "width": 4.444000000000002,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "15",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      305,
+      668
+     ],
+     "width": 12.234200000000016,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      317.2342,
+      668
+     ],
+     "width": 5.251436363636365,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "45s",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      375,
+      668
+     ],
+     "width": 17.73640000000003,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      392.7364,
+      668
+     ],
+     "width": 5.205781818181818,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "Drop set",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      450,
+      668
+     ],
+     "width": 41.575600000000044,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Tríceps corda",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      648
+     ],
+     "width": 66.84260000000002,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      106.84260000000002,
+      648
+     ],
+     "width": 13.01430909090909,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "3",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      250,
+      648
+     ],
+     "width": 6.1160000000000005,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      256.116,
+      648
+     ],
+     "width": 4.444000000000002,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "12",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      305,
+      648
+     ],
+     "width": 12.234200000000016,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      317.2342,
+      648
+     ],
+     "width": 5.251436363636365,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "45s",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      375,
+      648
+     ],
+     "width": 17.73640000000003,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Tríceps testa",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      628
+     ],
+     "width": 63.173,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      103.17300000000003,
+      628
+     ],
+     "width": 13.347909090909088,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "3",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      250,
+      628
+     ],
+     "width": 6.1160000000000005,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      256.116,
+      628
+     ],
+     "width": 4.444000000000002,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "10",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      305,
+      628
+     ],
+     "width": 12.234200000000016,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      317.2342,
+      628
+     ],
+     "width": 5.251436363636365,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "60s",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      375,
+      628
+     ],
+     "width": 17.73640000000003,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      392.7364,
+      628
+     ],
+     "width": 5.205781818181818,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "Cadência 3010",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      450,
+      628
+     ],
+     "width": 74.00580000000014,
+     "height": 11,
+     "hasEOL": false
+    }
+   ]
+  },
+  {
+   "page": 8,
+   "width": 595,
+   "height": 842,
+   "items": [
+    {
+     "str": "Programa longo - bloco 8",
+     "transform": [
+      16,
+      0,
+      0,
+      16,
+      40,
+      792
+     ],
+     "width": 192.89920000000006,
+     "height": 16,
+     "hasEOL": true
+    },
+    {
+     "str": "Segunda - peito e tríceps",
+     "transform": [
+      13,
+      0,
+      0,
+      13,
+      40,
+      752
+     ],
+     "width": 154.58040000000003,
+     "height": 13,
+     "hasEOL": false
+    },
+    {
+     "str": "",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      734
+     ],
+     "width": 0,
+     "height": 0,
+     "hasEOL": true
+    },
+    {
+     "str": "Segunda — peito e tríceps: supino reto 4x10-8, supino inclinado com halteres 3x12,",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      734
+     ],
+     "width": 408.4894000000004,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "crucifixo reto 3x15 e tríceps na polia 3x12. Descansar 60s entre as séries.",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      716
+     ],
+     "width": 360.7516000000004,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "No supino reto, segurar a descida e não tirar o quadril do banco.",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      698
+     ],
+     "width": 314.32060000000035,
+     "height": 11,
+     "hasEOL": false
+    }
+   ]
+  },
+  {
+   "page": 9,
+   "width": 595,
+   "height": 842,
+   "items": [
+    {
+     "str": "Programa longo - bloco 9",
+     "transform": [
+      16,
+      0,
+      0,
+      16,
+      40,
+      792
+     ],
+     "width": 192.89920000000006,
+     "height": 16,
+     "hasEOL": true
+    },
+    {
+     "str": "Treino B - Costas e bíceps",
+     "transform": [
+      13,
+      0,
+      0,
+      13,
+      40,
+      752
+     ],
+     "width": 162.5494000000001,
+     "height": 13,
+     "hasEOL": true
+    },
+    {
+     "str": "Exercício",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      728
+     ],
+     "width": 48.92360000000001,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      88.92360000000002,
+      728
+     ],
+     "width": 14.643309090909089,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "Séries",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      250,
+      728
+     ],
+     "width": 33.02640000000004,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      283.02639999999997,
+      728
+     ],
+     "width": 1.997600000000003,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "Reps",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      305,
+      728
+     ],
+     "width": 26.901600000000045,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      331.90160000000003,
+      728
+     ],
+     "width": 3.918036363636361,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "Descanso",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      375,
+      728
+     ],
+     "width": 51.979400000000105,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      426.97940000000006,
+      728
+     ],
+     "width": 2.092781818181813,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "Obs.",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      450,
+      728
+     ],
+     "width": 24.44639999999995,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": "",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      708
+     ],
+     "width": 0,
+     "height": 0,
+     "hasEOL": true
+    },
+    {
+     "str": "Puxada frontal",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      708
+     ],
+     "width": 70.93680000000002,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      110.93680000000003,
+      708
+     ],
+     "width": 12.642109090909088,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "4",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      250,
+      708
+     ],
+     "width": 6.1160000000000005,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      256.116,
+      708
+     ],
+     "width": 4.444000000000002,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "10",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      305,
+      708
+     ],
+     "width": 12.234200000000016,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      317.2342,
+      708
+     ],
+     "width": 5.251436363636365,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "90s",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      375,
+      708
+     ],
+     "width": 17.73640000000003,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Remada curvada",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      688
+     ],
+     "width": 83.76940000000003,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      123.76940000000002,
+      688
+     ],
+     "width": 11.475509090909089,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "4",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      250,
+      688
+     ],
+     "width": 6.1160000000000005,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      256.116,
+      688
+     ],
+     "width": 4.444000000000002,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "8-10",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      305,
+      688
+     ],
+     "width": 22.01540000000003,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      327.0154,
+      688
+     ],
+     "width": 4.362236363636364,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "90s",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      375,
+      688
+     ],
+     "width": 17.73640000000003,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Remada baixa",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      668
+     ],
+     "width": 70.93240000000003,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      110.93240000000003,
+      668
+     ],
+     "width": 12.642509090909089,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "3",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      250,
+      668
+     ],
+     "width": 6.1160000000000005,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      256.116,
+      668
+     ],
+     "width": 4.444000000000002,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "12",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      305,
+      668
+     ],
+     "width": 12.234200000000016,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      317.2342,
+      668
+     ],
+     "width": 5.251436363636365,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "60s",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      375,
+      668
+     ],
+     "width": 17.73640000000003,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      392.7364,
+      668
+     ],
+     "width": 5.205781818181818,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "Rest-pause",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      450,
+      668
+     ],
+     "width": 56.25180000000006,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Rosca direta",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      648
+     ],
+     "width": 61.75180000000002,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      101.75180000000002,
+      648
+     ],
+     "width": 13.47710909090909,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "3",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      250,
+      648
+     ],
+     "width": 6.1160000000000005,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      256.116,
+      648
+     ],
+     "width": 4.444000000000002,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "12",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      305,
+      648
+     ],
+     "width": 12.234200000000016,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      317.2342,
+      648
+     ],
+     "width": 5.251436363636365,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "60s",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      375,
+      648
+     ],
+     "width": 17.73640000000003,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Rosca martelo",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      628
+     ],
+     "width": 70.91480000000004,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      110.91480000000001,
+      628
+     ],
+     "width": 12.64410909090909,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "3",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      250,
+      628
+     ],
+     "width": 6.1160000000000005,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      256.116,
+      628
+     ],
+     "width": 4.444000000000002,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "12",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      305,
+      628
+     ],
+     "width": 12.234200000000016,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      317.2342,
+      628
+     ],
+     "width": 5.251436363636365,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "60s",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      375,
+      628
+     ],
+     "width": 17.73640000000003,
+     "height": 11,
+     "hasEOL": false
+    }
+   ]
+  },
+  {
+   "page": 10,
+   "width": 595,
+   "height": 842,
+   "items": [
+    {
+     "str": "Programa longo - bloco 10",
+     "transform": [
+      16,
+      0,
+      0,
+      16,
+      40,
+      792
+     ],
+     "width": 201.79840000000007,
+     "height": 16,
+     "hasEOL": true
+    },
+    {
+     "str": "Quarta - costas e bíceps",
+     "transform": [
+      13,
+      0,
+      0,
+      13,
+      40,
+      752
+     ],
+     "width": 150.28000000000011,
+     "height": 13,
+     "hasEOL": false
+    },
+    {
+     "str": "",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      734
+     ],
+     "width": 0,
+     "height": 0,
+     "hasEOL": true
+    },
+    {
+     "str": "Quarta — costas e bíceps: puxada frontal 4x10, remada unilateral 3x12,",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      734
+     ],
+     "width": 350.99240000000054,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "pulldown com corda 3x15 e rosca direta 3x10. Descansar 90s na puxada.",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      716
+     ],
+     "width": 358.3382000000005,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Manter o peito aberto nas remadas.",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      698
+     ],
+     "width": 174.2730000000001,
+     "height": 11,
+     "hasEOL": false
+    }
+   ]
+  },
+  {
+   "page": 11,
+   "width": 595,
+   "height": 842,
+   "items": [
+    {
+     "str": "Programa longo - bloco 11",
+     "transform": [
+      16,
+      0,
+      0,
+      16,
+      40,
+      792
+     ],
+     "width": 200.92320000000007,
+     "height": 16,
+     "hasEOL": true
+    },
+    {
+     "str": "Treino C - Pernas",
+     "transform": [
+      13,
+      0,
+      0,
+      13,
+      40,
+      752
+     ],
+     "width": 106.92500000000001,
+     "height": 13,
+     "hasEOL": true
+    },
+    {
+     "str": "Exercício",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      728
+     ],
+     "width": 48.92360000000001,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      88.92360000000002,
+      728
+     ],
+     "width": 14.643309090909089,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "Séries",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      250,
+      728
+     ],
+     "width": 33.02640000000004,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      283.02639999999997,
+      728
+     ],
+     "width": 1.997600000000003,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "Reps",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      305,
+      728
+     ],
+     "width": 26.901600000000045,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      331.90160000000003,
+      728
+     ],
+     "width": 3.918036363636361,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "Descanso",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      375,
+      728
+     ],
+     "width": 51.979400000000105,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      426.97940000000006,
+      728
+     ],
+     "width": 2.092781818181813,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "Obs.",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      450,
+      728
+     ],
+     "width": 24.44639999999995,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": "",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      708
+     ],
+     "width": 0,
+     "height": 0,
+     "hasEOL": true
+    },
+    {
+     "str": "Agachamento livre",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      708
+     ],
+     "width": 91.10640000000004,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      131.10640000000004,
+      708
+     ],
+     "width": 10.808509090909087,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "4",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      250,
+      708
+     ],
+     "width": 6.1160000000000005,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      256.116,
+      708
+     ],
+     "width": 4.444000000000002,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "10",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      305,
+      708
+     ],
+     "width": 12.234200000000016,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      317.2342,
+      708
+     ],
+     "width": 5.251436363636365,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "120s",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      375,
+      708
+     ],
+     "width": 23.85460000000005,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      398.8546,
+      708
+     ],
+     "width": 4.649581818181818,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "Cadência 4010",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      450,
+      708
+     ],
+     "width": 74.00580000000014,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Leg press 45°",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      688
+     ],
+     "width": 68.00200000000002,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      108.00200000000002,
+      688
+     ],
+     "width": 12.90890909090909,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "4",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      250,
+      688
+     ],
+     "width": 6.1160000000000005,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      256.116,
+      688
+     ],
+     "width": 4.444000000000002,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "12",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      305,
+      688
+     ],
+     "width": 12.234200000000016,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      317.2342,
+      688
+     ],
+     "width": 5.251436363636365,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "90s",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      375,
+      688
+     ],
+     "width": 17.73640000000003,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Cadeira extensora",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      668
+     ],
+     "width": 89.88760000000003,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      129.88760000000002,
+      668
+     ],
+     "width": 10.919309090909088,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "3",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      250,
+      668
+     ],
+     "width": 6.1160000000000005,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      256.116,
+      668
+     ],
+     "width": 4.444000000000002,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "15",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      305,
+      668
+     ],
+     "width": 12.234200000000016,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      317.2342,
+      668
+     ],
+     "width": 5.251436363636365,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "45s",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      375,
+      668
+     ],
+     "width": 17.73640000000003,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      392.7364,
+      668
+     ],
+     "width": 5.205781818181818,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "Drop set",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      450,
+      668
+     ],
+     "width": 41.575600000000044,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Mesa flexora",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      648
+     ],
+     "width": 62.97060000000002,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      102.9706,
+      648
+     ],
+     "width": 13.366309090909091,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "3",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      250,
+      648
+     ],
+     "width": 6.1160000000000005,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      256.116,
+      648
+     ],
+     "width": 4.444000000000002,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "12",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      305,
+      648
+     ],
+     "width": 12.234200000000016,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      317.2342,
+      648
+     ],
+     "width": 5.251436363636365,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "60s",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      375,
+      648
+     ],
+     "width": 17.73640000000003,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Panturrilha em pé",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      628
+     ],
+     "width": 86.82520000000004,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      126.82520000000001,
+      628
+     ],
+     "width": 11.19770909090909,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "4",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      250,
+      628
+     ],
+     "width": 6.1160000000000005,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      256.116,
+      628
+     ],
+     "width": 4.444000000000002,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "20",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      305,
+      628
+     ],
+     "width": 12.234200000000016,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      317.2342,
+      628
+     ],
+     "width": 5.251436363636365,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "30s",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      375,
+      628
+     ],
+     "width": 17.73640000000003,
+     "height": 11,
+     "hasEOL": false
+    }
+   ]
+  },
+  {
+   "page": 12,
+   "width": 595,
+   "height": 842,
+   "items": [
+    {
+     "str": "Programa longo - bloco 12",
+     "transform": [
+      16,
+      0,
+      0,
+      16,
+      40,
+      792
+     ],
+     "width": 201.79840000000007,
+     "height": 16,
+     "hasEOL": true
+    },
+    {
+     "str": "Sexta - pernas",
+     "transform": [
+      13,
+      0,
+      0,
+      13,
+      40,
+      752
+     ],
+     "width": 88.87320000000001,
+     "height": 13,
+     "hasEOL": false
+    },
+    {
+     "str": "",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      734
+     ],
+     "width": 0,
+     "height": 0,
+     "hasEOL": true
+    },
+    {
+     "str": "Sexta — pernas: agachamento livre 4x8, leg press 45° 4x12, stiff 3x10 e",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      734
+     ],
+     "width": 352.1320000000002,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "panturrilha sentado 4x20. Aquecer os joelhos antes de começar.",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      716
+     ],
+     "width": 313.1172000000003,
+     "height": 11,
+     "hasEOL": false
+    }
+   ]
+  }
+ ]
+}
