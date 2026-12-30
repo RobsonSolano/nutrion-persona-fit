@@ -43,6 +43,16 @@ const MENSAGENS: Record<string, MensagemDesafio> = {
   lancamento_atividade_outro_dia: { title: 'Atividades', message: 'Todas as atividades precisam ser no mesmo dia do lançamento.' },
   desafio_capa_sem_arquivo: { title: 'Capa', message: 'Não encontramos a foto enviada. Tente de novo.' },
   desafio_midia_falhou: { title: 'Fotos do desafio', message: 'Não deu para apagar as fotos do desafio agora. Tente de novo.' },
+  denuncia_invalida: { title: 'Denúncia', message: 'Não é possível denunciar este conteúdo.' },
+  denuncia_duplicada: { title: 'Denúncia', message: 'Você já denunciou este conteúdo.' },
+  denuncia_motivo_invalido: { title: 'Denúncia', message: 'Escolha um motivo para a denúncia.' },
+  denuncia_detalhe_invalido: { title: 'Denúncia', message: 'Conte o que aconteceu em até 200 caracteres.' },
+  bloqueio_invalido: { title: 'Bloquear', message: 'Não é possível bloquear esta pessoa.' },
+  lancamento_em_moderacao: { title: 'Moderação', message: 'Este lançamento está em moderação e não pode ser editado nem removido.' },
+  capa_em_moderacao: { title: 'Capa', message: 'A capa recebeu denúncias e não pode ser trocada até a revisão.' },
+  denuncia_nao_encontrada: { title: 'Denúncias', message: 'Esta denúncia já foi resolvida.' },
+  denuncia_acao_invalida: { title: 'Denúncias', message: 'Essa ação não vale para este conteúdo.' },
+  desafios_bloqueado: { title: 'Desafios', message: 'Sua conta não pode criar nem entrar em desafios.' },
 };
 
 export const CODIGOS_DESAFIO: string[] = Object.keys(MENSAGENS);
