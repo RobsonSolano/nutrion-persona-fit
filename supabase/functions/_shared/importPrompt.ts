@@ -16,7 +16,7 @@ import type {
   UnparsedSegment,
 } from './importSchema.ts';
 
-export const IMPORT_PROMPT_VERSION = '2026-12-29.2';
+export const IMPORT_PROMPT_VERSION = '2026-12-30.1';
 
 export type FewShotExample = {
   titulo: string;
@@ -182,11 +182,11 @@ export const IMPORT_FEW_SHOT: FewShotExample[] = [
     titulo: 'Divisão A/B, uma página por treino',
     cobre: ['abc', 'um_por_pagina', 'observacoes'],
     entrada: [
-      '--- imagem 1 ---',
+      '--- Página 1 ---',
       'TREINO A (subir carga toda semana)',
       'Remada curvada 4x8 a 10',
       '',
-      '--- imagem 2 ---',
+      '--- Página 2 ---',
       'TREINO B',
       'Cadeira flexora 3x12 intervalo 45s',
     ].join('\n'),
@@ -313,7 +313,7 @@ Regras gerais:
 - name_raw é o nome como está na ficha; name é o nome normalizado, sem abreviação.
 - source_text é o trecho cru do exercício; reps_text é a prescrição como escrita.
 - Trecho ilegível ou ambíguo vai para unparsed_segments com o texto literal e o motivo. Sem treino legível, workouts fica [].
-- source_pages e page: número da imagem, a partir de 1; em texto puro, [] e null.
+- source_pages e page: número da página do PDF (marcador '--- Página N ---') ou da imagem ('--- imagem N ---'), a partir de 1; em texto puro, [] e null.
 - general_notes: orientações da ficha inteira. notes do treino ou do exercício: observações do professor para ele.
 - confidence: alta se leu com clareza, media se interpretou, baixa se está em dúvida.
 

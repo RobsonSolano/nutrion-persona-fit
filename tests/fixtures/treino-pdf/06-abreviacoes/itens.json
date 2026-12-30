@@ -1,0 +1,167 @@
+{
+ "arquivo": "06-abreviacoes/ficha.pdf",
+ "total_pages": 1,
+ "pages": [
+  {
+   "page": 1,
+   "width": 595,
+   "height": 842,
+   "items": [
+    {
+     "str": "aluna: Bia Fictícia - (21) 98888-0000 - bia.ficticia@exemplo.com",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      782
+     ],
+     "width": 312.5969000000003,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "TREINO A",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      746
+     ],
+     "width": 51.34689999999999,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "pulldown 4x12",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      728
+     ],
+     "width": 70.33180000000003,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "remada cav. 3x10",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      710
+     ],
+     "width": 86.62610000000004,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "supino inc. HBC 4x8 a 10 1'30\"",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      692
+     ],
+     "width": 151.54590000000005,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "rosca alt. HBC 3xF",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      674
+     ],
+     "width": 92.30540000000005,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "TREINO B",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      638
+     ],
+     "width": 51.9486,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "leg 45 4x15 desc 1'30\"",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      620
+     ],
+     "width": 110.59070000000003,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "extensora 3x12",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      602
+     ],
+     "width": 75.21800000000002,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "mesa flex. 3x12",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      584
+     ],
+     "width": 77.03740000000003,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "desenv. HBC 3x10",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      566
+     ],
+     "width": 90.90730000000002,
+     "height": 11,
+     "hasEOL": false
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,21 @@
+{
+  "workouts": [
+    {
+      "name": "Treino A - Corpo inteiro",
+      "day": "a",
+      "source_pages": [1],
+      "exercises": [
+        {"names": ["esteira", "caminhada"], "duration_sec": 480, "is_warmup": true, "is_cardio": true},
+        {"names": ["mobilidade de ombro"], "sets": 2, "reps_min": 15, "reps_max": 15, "is_warmup": true},
+        {"names": ["agachamento"], "sets": 3, "reps_min": 12, "reps_max": 12, "rest_sec": 60},
+        {"names": ["supino"], "sets": 3, "reps_min": 12, "reps_max": 12, "rest_sec": 60},
+        {"names": ["remada"], "sets": 3, "reps_min": 12, "reps_max": 12, "rest_sec": 60},
+        {"names": ["bicicleta", "bike"], "duration_sec": 1200, "is_cardio": true}
+      ],
+      "pairs": []
+    }
+  ],
+  "notas_chave": ["Beber água", "3 vezes por semana"],
+  "unparsed_segments": ["Ab???"],
+  "dados_pessoais_ficticios": []
+}

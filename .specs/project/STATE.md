@@ -1828,3 +1828,16 @@ Spec `.specs/features/2026-12-29-importar-treino-pdf/` (Fase A = T01–T14, 6 on
   `schema_migrations`; nunca `migration repair` sem entender a origem.
 - Pendente: Fase B (PDF, módulo nativo, versão de loja); voltar do Android com teclado aberto sai da importação;
   edges que usam _shared/groqRetry.ts/plan-generator.ts seguem com a versão antiga até o próximo deploy delas.
+
+## Importação de treino — Fase B (PDF, versão 1.7.0) pronta na branch (2026-12-30)
+
+Branch `feature/importar-treino-pdf-fase-b` (não mergeada: a develop segue em 1.6.0 para OTAs até as lojas aprovarem a 1.7.0).
+Plano `tasks-fase-b.md` (T15a–T25, 5 ondas ~5,5 M tokens). Spike: unpdf 1.8.1 (fixo) na edge, modo base64 aprovado (PDF até
+10 MB), expo-document-picker; renderizador = **módulo Expo próprio** `modules/pdf-pages` (PDFKit/PdfRenderer, respeita
+rotação) por decisão do dono (D6) no lugar do react-native-pdf-to-image. Verificação real: PDF com texto (sem erros vs
+esperado) e página escaneada (92 tokens). Máscara agora tira o nome do aluno das linhas "Aluno:/Nome:" (CA-17).
+Teste ponta a ponta no emulador (3 chamadas): PDF com texto, escaneado, limites (12 páginas, 10 MB, senha, corrompido) e
+privacidade OK. Casamento de nomes passou a preferir a variação padrão (supino reto → barra).
+Pendente: política de privacidade (PDF enviado à IA e não guardado); prebuild para o binário virar 1.7.0; builds e envio às
+lojas com o roteiro `lancamento-1.7.0.md`; deploy da edge coach-import-workout-ai (aceita o app 1.6.0); escaneado de 3+
+páginas tende a "Ficha muito grande" no plano grátis do Groq (avaliar Dev Tier).

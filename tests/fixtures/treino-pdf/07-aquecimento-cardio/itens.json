@@ -1,0 +1,265 @@
+{
+ "arquivo": "07-aquecimento-cardio/ficha.pdf",
+ "total_pages": 1,
+ "pages": [
+  {
+   "page": 1,
+   "width": 595,
+   "height": 842,
+   "items": [
+    {
+     "str": "Treino A - Corpo inteiro",
+     "transform": [
+      13,
+      0,
+      0,
+      13,
+      40,
+      782
+     ],
+     "width": 144.2181,
+     "height": 13,
+     "hasEOL": false
+    },
+    {
+     "str": "",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      746
+     ],
+     "width": 0,
+     "height": 0,
+     "hasEOL": true
+    },
+    {
+     "str": "Aquecimento:",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      746
+     ],
+     "width": 67.26720000000002,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Esteira 8 min em ritmo leve",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      728
+     ],
+     "width": 133.26280000000003,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Mobilidade de ombros 2x15",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      710
+     ],
+     "width": 135.14160000000004,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Musculação:",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      674
+     ],
+     "width": 61.75620000000002,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Agachamento goblet 3x12",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      656
+     ],
+     "width": 127.82000000000005,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Supino na máquina 3x12",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      638
+     ],
+     "width": 121.70840000000007,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Remada sentada 3x12",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      620
+     ],
+     "width": 110.69080000000002,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Ab??? in??? 3x?? (borrado)",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      602
+     ],
+     "width": 136.99180000000004,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Cárdio:",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      566
+     ],
+     "width": 35.464000000000006,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Bicicleta ergométrica 20 min",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      548
+     ],
+     "width": 138.1688,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": "",
+     "transform": [
+      13,
+      0,
+      0,
+      13,
+      40,
+      512
+     ],
+     "width": 0,
+     "height": 0,
+     "hasEOL": true
+    },
+    {
+     "str": "Observações gerais",
+     "transform": [
+      13,
+      0,
+      0,
+      13,
+      40,
+      512
+     ],
+     "width": 123.5208,
+     "height": 13,
+     "hasEOL": false
+    },
+    {
+     "str": "",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      494
+     ],
+     "width": 0,
+     "height": 0,
+     "hasEOL": true
+    },
+    {
+     "str": "Beber água durante o treino.",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      494
+     ],
+     "width": 140.05420000000004,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Descansar 60s entre as séries.",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      476
+     ],
+     "width": 151.63280000000003,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Treinar 3 vezes por semana.",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      458
+     ],
+     "width": 139.61200000000005,
+     "height": 11,
+     "hasEOL": false
+    }
+   ]
+  }
+ ]
+}

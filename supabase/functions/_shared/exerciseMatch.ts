@@ -5,11 +5,13 @@
 // =====================================================================
 import {
   ABBREVIATIONS,
+  DEFAULT_VARIATIONS,
   DISCRIMINANTS,
   EQUIPMENT_WORDS,
   QUALIFIER_WORDS,
   STOPWORDS,
   SYNONYMS,
+  UNCOMMON_EQUIPMENT,
 } from './exerciseSynonyms.ts';
 
 export type CatalogItem = {
@@ -46,6 +48,8 @@ export const CANDIDATE_FLOOR = 0.3;
 const SAME_EQUIPMENT = 0.95;
 const UNKNOWN_ITEM_EQUIPMENT = 0.9;
 const AMBIGUOUS_EQUIPMENT = 0.8;
+/** Acima das outras variações do mesmo nome, mas ainda medium: o professor confere. */
+const DEFAULT_VARIATION = 0.82;
 const OTHER_EQUIPMENT = 0.7;
 /** Teto quando uma palavra que muda o exercício só aparece em um dos nomes. */
 const DISCRIMINANT_CAP = 0.55;
@@ -90,6 +94,7 @@ const RULES = SYNONYMS.map((s) => ({
 })).sort((a, b) => b.from.length - a.from.length);
 
 const DISCRIMINANT_SET = new Set(DISCRIMINANTS.flatMap(baseTokens));
+const UNCOMMON = new Set(UNCOMMON_EQUIPMENT);
 
 const startsAt = (tokens: string[], part: string[], i: number) =>
   part.every((t, k) => tokens[i + k] === t);
@@ -184,6 +189,14 @@ function dice(a: Map<string, number>, b: Map<string, number>): number {
   return (2 * inter) / total;
 }
 
+// Por miolo do nome digitado → chave normalizada do item padrão.
+const DEFAULT_KEYS = new Map(
+  Object.entries(DEFAULT_VARIATIONS).map(([from, to]) => [
+    sortedKey(baseTokens(from)),
+    normalizeExerciseName(to),
+  ]),
+);
+
 const intersects = (a: Set<string>, b: Set<string>) => [...a].some((x) => b.has(x));
 
 function similarity(query: Parsed, item: Parsed, ambiguous: boolean): number {
@@ -214,7 +227,8 @@ const isShouting = (name: string) => name === name.toUpperCase();
 export function buildMatcher(catalogo: CatalogItem[], opts: { coachId: string }) {
   const entries = catalogo.flatMap((item) => {
     const parsed = parse(item.name, item.equipment);
-    return parsed ? [{ item, parsed, shouting: isShouting(item.name) }] : [];
+    const key = normalizeExerciseName(item.name);
+    return parsed ? [{ item, parsed, key, shouting: isShouting(item.name) }] : [];
   });
 
   // Miolos que existem com mais de um equipamento ("supino reto" com barra, halter...).
@@ -230,11 +244,19 @@ export function buildMatcher(catalogo: CatalogItem[], opts: { coachId: string })
 
   function rank(query: Parsed, groupSlug: string | null | undefined) {
     const ambiguous = (variants.get(query.coreKey)?.size ?? 0) > 1;
+    const generic = query.equipment.size === 0;
+    const standard = generic ? DEFAULT_KEYS.get(query.coreKey) : undefined;
+    // Há o que preferir: várias variações, ou um padrão presente no catálogo.
+    const choosing = generic && (ambiguous || entries.some((e) => e.key === standard));
     return entries
-      .map(({ item, parsed, shouting }) => {
+      .map(({ item, parsed, key, shouting }) => {
         let score = similarity(query, parsed, ambiguous);
-        if (groupSlug && item.group_slug && groupSlug !== item.group_slug) score -= GROUP_PENALTY;
         const literal = parsed.literal === query.literal;
+        if (key === standard) score = Math.max(score, DEFAULT_VARIATION);
+        else if (choosing && !literal && [...parsed.equipment].some((e) => UNCOMMON.has(e))) {
+          score = Math.min(score, DISCRIMINANT_CAP);
+        }
+        if (groupSlug && item.group_slug && groupSlug !== item.group_slug) score -= GROUP_PENALTY;
         return { item, score, shouting, literal, rewritten: parsed.rewritten };
       })
       .filter((r) => r.score >= CANDIDATE_FLOOR)

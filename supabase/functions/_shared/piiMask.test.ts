@@ -71,6 +71,45 @@ describe('maskPersonalData', () => {
     expect(maskPersonalData(texto)).toBe(texto);
   });
 
+  it.each([
+    ['Aluno: João da Silva', 'Aluno: [aluno]'],
+    ['Aluna: Lia Modelo Prado - (41) 90000-3333', 'Aluna: [aluno] - [telefone]'],
+    ['ALUNA : MARIA DE SOUZA', 'ALUNA : [aluno]'],
+    ['aluna: bia fictícia - x', 'aluna: [aluno] - x'],
+    ['Aluno(a): Ana-Clara D’Ávila', 'Aluno(a): [aluno]'],
+    ['Nome - Pedro Souza', 'Nome - [aluno]'],
+    ['Nome do aluno: Pedro Souza', 'Nome do aluno: [aluno]'],
+    ['Nome completo:Pedro S. Souza', 'Nome completo:[aluno]'],
+    ['Paciente– Carla Dias', 'Paciente– [aluno]'],
+    ['**Cliente:** Carla Dias', '**Cliente:** [aluno]'],
+    ['Atleta: | Rui Costa | 29 anos', 'Atleta: | [aluno] | 29 anos'],
+    ['Aluno: Caio Andrade Idade: 29', 'Aluno: [aluno] Idade: 29'],
+    ['Aluno: Caio Andrade Treino A', 'Aluno: [aluno] Treino A'],
+    ['Ficha do aluno: Caio, 29 anos', 'Ficha do aluno: [aluno], 29 anos'],
+    [
+      'Treino A - Peito\nAluna: Lia Prado\nSupino reto 4x10',
+      'Treino A - Peito\nAluna: [aluno]\nSupino reto 4x10',
+    ],
+  ])('troca o nome do aluno em %j', (entrada, saida) => {
+    expect(maskPersonalData(entrada)).toBe(saida);
+  });
+
+  it.each([
+    'Treino A - Peito e ombros',
+    'Supino reto 4x10',
+    'Nome: Supino reto 4x10',
+    'Nome: Treino A',
+    'Aluno:\nSupino reto 4x10',
+    'Orientar o aluno: manter a postura',
+    'O aluno - se sentir dor - deve parar',
+    'Observação para o cliente: descansar 60s',
+    'Exercício bom para o atleta-amador: remada',
+    'Prof.: Marcos Lima - CREF 012345-G/PR',
+    'Personal: Marcos Lima',
+  ])('não mexe em %j', (texto) => {
+    expect(maskPersonalData(texto)).toBe(texto);
+  });
+
   it('texto vazio continua vazio', () => {
     expect(maskPersonalData('')).toBe('');
   });

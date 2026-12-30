@@ -96,7 +96,28 @@ export const EQUIPMENT_WORDS: Record<string, string> = {
   smith: 'smith',
   kettlebell: 'kettlebell',
   elastico: 'elastico',
+  trx: 'suspensao',
+  fita: 'suspensao',
   w: 'barra', // barra W
+};
+
+/** Só valem quando a ficha os escreve: com outras variações, não se presumem. */
+export const UNCOMMON_EQUIPMENT = ['elastico', 'cabo', 'smith', 'kettlebell', 'suspensao'];
+
+/** Nome sem equipamento → nome no catálogo da variação mais comum da família. */
+export const DEFAULT_VARIATIONS: Record<string, string> = {
+  'supino reto': 'Supino reto (barra)',
+  'supino inclinado': 'Supino inclinado (barra)',
+  'supino declinado': 'Supino declinado (barra)',
+  desenvolvimento: 'Desenvolvimento (halteres)',
+  'desenvolvimento militar': 'Desenvolvimento militar em pé (barra)',
+  'rosca direta': 'Rosca direta (barra)',
+  'triceps testa': 'Tríceps testa (barra)',
+  'remada curvada': 'Remada curvada (barra)',
+  agachamento: 'Agachamento livre (barra)',
+  'levantamento terra': 'Levantamento terra (barra)',
+  stiff: 'Stiff (barra)',
+  'elevacao lateral': 'Elevação lateral (halteres)',
 };
 
 /** Além do equipamento, acompanham um sinônimo de nome inteiro sem descaracterizá-lo. */

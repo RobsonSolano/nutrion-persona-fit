@@ -50,6 +50,8 @@ export type LocalWorkout = {
   group_slug: string | null;
   /** Descrição do treino salvo (observações da ficha). */
   description: string | null;
+  /** Páginas do PDF (ou imagens) de onde o treino saiu. */
+  source_pages: number[];
   exercises: LocalExercise[];
 };
 
@@ -70,6 +72,7 @@ export function newLocalWorkout(
     modality: 'musculacao',
     group_slug: null,
     description,
+    source_pages: [],
     exercises: [],
   };
 }
@@ -81,6 +84,7 @@ export function toLocalWorkouts(result: ImportResult): LocalWorkout[] {
     modality: w.modality ?? 'musculacao',
     group_slug: w.group_slug ?? null,
     description: w.notes?.trim() || null,
+    source_pages: w.source_pages ?? [],
     exercises: (w.exercises ?? []).map((ex, ei) => ({
       id: `w-${wi}-e-${ei}`,
       name: (ex.matched_exercise_id && ex.matched_name) || ex.name,
@@ -102,6 +106,18 @@ export function toLocalWorkouts(result: ImportResult): LocalWorkout[] {
       pair_role: ex.pair_role ?? null,
     })),
   }));
+}
+
+/** "página 2", "páginas 2 e 3", "páginas 2 a 4"; null sem página. */
+export function sourcePagesLabel(pages: number[]): string | null {
+  const sorted = [...new Set(pages)].sort((a, b) => a - b);
+  if (sorted.length === 0) return null;
+  if (sorted.length === 1) return `página ${sorted[0]}`;
+  const last = sorted[sorted.length - 1];
+  if (sorted.length > 2 && last - sorted[0] === sorted.length - 1) {
+    return `páginas ${sorted[0]} a ${last}`;
+  }
+  return `páginas ${sorted.slice(0, -1).join(', ')} e ${last}`;
 }
 
 /** Chaves com exatamente um principal e um conjunto. */

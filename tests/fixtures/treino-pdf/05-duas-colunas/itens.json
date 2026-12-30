@@ -1,0 +1,265 @@
+{
+ "arquivo": "05-duas-colunas/ficha.pdf",
+ "total_pages": 1,
+ "pages": [
+  {
+   "page": 1,
+   "width": 595,
+   "height": 842,
+   "items": [
+    {
+     "str": "Ficha em duas colunas",
+     "transform": [
+      16,
+      0,
+      0,
+      16,
+      40,
+      792
+     ],
+     "width": 176.00000000000006,
+     "height": 16,
+     "hasEOL": true
+    },
+    {
+     "str": "Treino A",
+     "transform": [
+      13,
+      0,
+      0,
+      13,
+      40,
+      742
+     ],
+     "width": 51.55019999999999,
+     "height": 13,
+     "hasEOL": false
+    },
+    {
+     "str": "",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      720
+     ],
+     "width": 0,
+     "height": 0,
+     "hasEOL": true
+    },
+    {
+     "str": "Supino reto 4x10",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      720
+     ],
+     "width": 83.17320000000002,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Supino inclinado 3x12",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      698
+     ],
+     "width": 107.64160000000007,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Crucifixo 3x15",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      676
+     ],
+     "width": 69.69600000000003,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Desenvolvimento 4x10",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      654
+     ],
+     "width": 111.28700000000005,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Elevação lateral 3x15",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      632
+     ],
+     "width": 105.17980000000006,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Tríceps pulley 3x12",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      610
+     ],
+     "width": 94.97840000000004,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": "",
+     "transform": [
+      13,
+      0,
+      0,
+      13,
+      320,
+      742
+     ],
+     "width": 0,
+     "height": 0,
+     "hasEOL": true
+    },
+    {
+     "str": "Treino B",
+     "transform": [
+      13,
+      0,
+      0,
+      13,
+      320,
+      742
+     ],
+     "width": 52.031199999999856,
+     "height": 13,
+     "hasEOL": false
+    },
+    {
+     "str": "",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      320,
+      720
+     ],
+     "width": 0,
+     "height": 0,
+     "hasEOL": true
+    },
+    {
+     "str": "Puxada frontal 4x10",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      320,
+      720
+     ],
+     "width": 97.84720000000007,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Remada baixa 3x12",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      320,
+      698
+     ],
+     "width": 97.84280000000012,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Remada cavalinho 3x10",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      320,
+      676
+     ],
+     "width": 118.02340000000014,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Rosca direta 4x10",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      320,
+      654
+     ],
+     "width": 88.6622000000001,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Rosca martelo 3x12",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      320,
+      632
+     ],
+     "width": 97.82520000000008,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Encolhimento 3x15",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      320,
+      610
+     ],
+     "width": 93.56160000000013,
+     "height": 11,
+     "hasEOL": false
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,125 @@
+{
+ "arquivo": "09-sem-treino/ficha.pdf",
+ "total_pages": 1,
+ "pages": [
+  {
+   "page": 1,
+   "width": 595,
+   "height": 842,
+   "items": [
+    {
+     "str": "Cardápio da semana",
+     "transform": [
+      13,
+      0,
+      0,
+      13,
+      40,
+      782
+     ],
+     "width": 127.19720000000002,
+     "height": 13,
+     "hasEOL": false
+    },
+    {
+     "str": "",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      738
+     ],
+     "width": 0,
+     "height": 0,
+     "hasEOL": true
+    },
+    {
+     "str": "Café da manhã: pão integral, ovos mexidos e mamão.",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      738
+     ],
+     "width": 264.1562000000001,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Lanche da manhã: iogurte natural com aveia.",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      716
+     ],
+     "width": 220.76340000000002,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Almoço: arroz, feijão, frango grelhado e salada.",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      694
+     ],
+     "width": 231.14520000000013,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Lanche da tarde: banana e castanhas.",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      672
+     ],
+     "width": 187.76780000000005,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Jantar: sopa de legumes com carne desfiada.",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      650
+     ],
+     "width": 222.58280000000008,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Ceia: chá de camomila.",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      628
+     ],
+     "width": 114.94780000000002,
+     "height": 11,
+     "hasEOL": false
+    }
+   ]
+  }
+ ]
+}

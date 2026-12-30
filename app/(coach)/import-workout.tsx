@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -15,6 +15,7 @@ import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 import {
   ArrowLeft,
   Camera,
+  FileText,
   Image as ImageIcon,
   Plus,
   Sparkles,
@@ -35,10 +36,12 @@ import {
   useImportWorkoutAi,
   useSaveImportedWorkout,
 } from '@/hooks/useWorkoutImport';
-import type {
-  ImportImage,
-  ImportResult,
-  SavedWorkout,
+import {
+  isNeedsPageImages,
+  type ImportImage,
+  type ImportResult,
+  type NeedsPageImages,
+  type SavedWorkout,
 } from '@/services/workoutImport';
 import ImportWorkoutPreview from '@/components/coach/ImportWorkoutPreview';
 import { hasPreviewContent, savedImportMessage } from '@/lib/importPreview';
@@ -49,18 +52,51 @@ import {
   fichaMuitoGrandeAlert,
   SEND_SEPARATELY_ALERT,
   SEND_SEPARATELY_LABEL,
+  SEND_SEPARATELY_PDF_ALERT,
 } from '@/lib/importTooLarge';
+import {
+  checkPdfLimits,
+  firstPagesToRender,
+  formatPdfSize,
+  keepPdfSourcePages,
+  noWorkoutsMessage,
+  pdfErrorAlert,
+  pdfLimitAlert,
+  PdfImportError,
+  pdfTooLargeAlert,
+  PDF_MAX_BYTES,
+  PDF_MAX_MB,
+  PDF_MAX_PAGES,
+  PDF_OPEN_ERROR_ALERT,
+  PDF_PROTECTED_ALERT,
+  PDF_SCANNED_ALERT,
+} from '@/lib/pdfImport';
+import {
+  deleteCacheFiles,
+  getPdfPageCount,
+  pdfImportAvailable,
+  pdfRenderAvailable,
+  pickPdf,
+  renderPdfPages,
+  type PickedPdf,
+} from '@/lib/pdfNative';
 
 const MAX_IMAGES = 3;
 const TARGET_WIDTH = 1280;
 
 type Phase = 'setup' | 'extracting' | 'preview' | 'saving';
 
+/** Etapa do PDF escaneado; null = envio comum. */
+type ScanStep = 'convertendo' | 'lendo' | null;
+
 type LocalImage = {
   uri: string;
   base64: string;
   mime: 'image/jpeg' | 'image/png' | 'image/webp';
 };
+
+/** Só o caminho no cache: o base64 é lido na hora do envio e não fica em estado. */
+type LocalPdf = PickedPdf & { pages: number | null };
 
 export default function ImportWorkoutScreen() {
   const router = useRouter();
@@ -82,11 +118,82 @@ export default function ImportWorkoutScreen() {
   const [images, setImages] = useState<LocalImage[]>([]);
   const [text, setText] = useState('');
   const [result, setResult] = useState<ImportResult | null>(null);
-  /** Aviso "Ficha muito grande" aberto; `firstTried` = o pedido já era o dos primeiros. */
+  const [scanStep, setScanStep] = useState<ScanStep>(null);
+  /** Aviso "Ficha muito grande" aberto. */
   const [tooLarge, setTooLarge] = useState<{
-    err: FichaMuitoGrandeError;
-    firstTried: boolean;
+    title: string;
+    message: string;
+    canFirst: boolean;
+    isPdf: boolean;
+    /** Fechar sem importar os primeiros remove o PDF anexado. */
+    discardPdf: boolean;
   } | null>(null);
+  const [pdf, setPdf] = useState<LocalPdf | null>(null);
+  const pdfRef = useRef<LocalPdf | null>(null);
+  const pickingPdf = useRef(false);
+  const mounted = useRef(true);
+  /** JPEGs das páginas gerados no cache, ainda não apagados. */
+  const pageFiles = useRef<string[]>([]);
+  const pdfAvailable = pdfImportAvailable();
+
+  // O cache do PDF não sobrevive à tela (CA-26).
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      if (pdfRef.current) void deleteCacheFiles([pdfRef.current.uri]);
+      void deleteCacheFiles(pageFiles.current);
+    };
+  }, []);
+
+  /** Troca ou remove o PDF anexado, apagando o arquivo anterior do cache. */
+  function replacePdf(next: LocalPdf | null) {
+    const prev = pdfRef.current;
+    if (prev && prev.uri !== next?.uri) void deleteCacheFiles([prev.uri]);
+    pdfRef.current = next;
+    setPdf(next);
+  }
+
+  async function handlePickPdf() {
+    if (pickingPdf.current) return;
+    pickingPdf.current = true;
+    try {
+      const picked = await pickPdf();
+      if (!picked) return;
+      const count = await getPdfPageCount(picked.uri);
+      if (!mounted.current) {
+        void deleteCacheFiles([picked.uri]);
+        return;
+      }
+      if (count === 'protegido') {
+        void deleteCacheFiles([picked.uri]);
+        alert.showAlert(PDF_PROTECTED_ALERT);
+        return;
+      }
+      const next: LocalPdf = { ...picked, pages: count };
+      const check = checkPdfLimits(next);
+      if (!check.ok) {
+        const content = pdfLimitAlert(check.reason, next, {
+          canRender: pdfRenderAvailable(),
+        });
+        // Só fica anexado se der para importar os primeiros treinos.
+        if (content.canFirst) replacePdf(next);
+        else void deleteCacheFiles([next.uri]);
+        setTooLarge({ ...content, isPdf: true, discardPdf: content.canFirst });
+        return;
+      }
+      replacePdf(next);
+    } catch {
+      alert.showAlert(PDF_OPEN_ERROR_ALERT);
+    } finally {
+      pickingPdf.current = false;
+    }
+  }
+
+  function closeTooLarge() {
+    if (tooLarge?.discardPdf) replacePdf(null);
+    setTooLarge(null);
+  }
 
   async function pickImage(source: 'camera' | 'library') {
     if (images.length >= MAX_IMAGES) {
@@ -150,12 +257,31 @@ export default function ImportWorkoutScreen() {
     });
   }
 
-  async function handleGenerate(maxWorkouts?: number) {
+  /** Converte as páginas em imagem. null = falhou (já avisou) ou a tela saiu. */
+  async function renderPages(uri: string, pages: number[]) {
+    setScanStep('convertendo');
+    try {
+      const rendered = await renderPdfPages(uri, pages);
+      pageFiles.current = rendered.map((p) => p.uri);
+      // Saiu da tela no meio da conversão: não envia (o `finally` apaga).
+      return mounted.current ? rendered : null;
+    } catch (err) {
+      // Mensagem fixa: o erro nativo não vai para a tela.
+      if (mounted.current) {
+        const protegido = (err as { code?: unknown } | null)?.code === 'ERR_PDF_PASSWORD';
+        alert.showAlert(protegido ? PDF_PROTECTED_ALERT : PDF_OPEN_ERROR_ALERT);
+      }
+      return null;
+    }
+  }
+
+  async function handleGenerate(requested?: number) {
     if (aiCoachLocked) {
       openPaywall('coach_import_workout');
       return;
     }
-    if (images.length === 0 && text.trim().length === 0) {
+    const sendingPdf = pdfRef.current;
+    if (!sendingPdf && images.length === 0 && text.trim().length === 0) {
       Alert.alert(
         'Falta conteúdo',
         'Envie pelo menos uma imagem ou descreva o treino.',
@@ -167,31 +293,105 @@ export default function ImportWorkoutScreen() {
       showImportLimit(importUsage.limit, importUsage.tier);
       return;
     }
+    // PDF acima de 10 MB não sobe inteiro: só os primeiros treinos, em imagem.
+    const oversized = !!sendingPdf && sendingPdf.size > PDF_MAX_BYTES;
+    const maxWorkouts = oversized ? FIRST_WORKOUTS : requested;
+    setScanStep(null);
     setPhase('extracting');
+    // O PDF só fica anexado se ainda der para reenviar com os primeiros treinos.
+    let keepPdf = false;
     try {
-      const apiImages: ImportImage[] = images.map((i) => ({
-        base64: i.base64,
-        mime: i.mime,
-      }));
-      const data = await importMutation.mutateAsync({
-        images: apiImages,
+      const common = {
         text: text.trim(),
         destination,
         studentId,
         maxWorkouts,
-      });
+      } as const;
+      /** Envia as páginas do PDF como imagem. null = não deu (já tratado). */
+      const sendPages = async (
+        uri: string,
+        pages: number[],
+        pdfPagesText: { page: number; text: string }[],
+        pdfTotalPages: number,
+      ) => {
+        const rendered = await renderPages(uri, pages);
+        if (!rendered) return null;
+        setScanStep('lendo');
+        return importMutation.mutateAsync({
+          ...common,
+          images: [],
+          pageImages: rendered.map((p) => ({
+            base64: p.base64,
+            mime: 'image/jpeg' as const,
+            page: p.page,
+          })),
+          pdfPagesText,
+          pdfTotalPages,
+        });
+      };
+
+      let data: ImportResult | NeedsPageImages | null;
+      if (sendingPdf && oversized) {
+        const total = sendingPdf.pages;
+        if (total === null) {
+          setPhase('setup');
+          alert.showAlert(PDF_OPEN_ERROR_ALERT);
+          return;
+        }
+        data = await sendPages(sendingPdf.uri, firstPagesToRender(total), [], total);
+      } else {
+        let pdfPayload: { base64: string; name: string } | undefined;
+        if (sendingPdf) {
+          try {
+            pdfPayload = {
+              base64: await readFileAsBase64(sendingPdf.uri),
+              name: sendingPdf.name,
+            };
+          } catch {
+            setPhase('setup');
+            alert.showAlert(PDF_OPEN_ERROR_ALERT);
+            return;
+          }
+        }
+        const apiImages: ImportImage[] = images.map((i) => ({
+          base64: i.base64,
+          mime: i.mime,
+        }));
+        data = await importMutation.mutateAsync({
+          ...common,
+          images: apiImages,
+          pdf: pdfPayload,
+        });
+        if (sendingPdf && isNeedsPageImages(data)) {
+          if (!pdfRenderAvailable()) {
+            setPhase('setup');
+            alert.showAlert(PDF_SCANNED_ALERT);
+            return;
+          }
+          data = await sendPages(
+            sendingPdf.uri,
+            data.needs_page_images,
+            data.pdf_pages_text,
+            data.pdf_total_pages,
+          );
+        }
+      }
+      // O 2º envio nunca pede páginas de novo.
+      if (!data || isNeedsPageImages(data)) {
+        setPhase('setup');
+        return;
+      }
       // Sem treino mas com trechos crus, a prévia abre vazia.
       if (!hasPreviewContent(data)) {
         setPhase('setup');
         alert.showAlert({
           title: 'Não consegui extrair',
-          message:
-            'A IA não encontrou treinos no material enviado. Tente com imagens mais nítidas ou descrição mais detalhada. Fotos nítidas, uma página por foto.',
+          message: noWorkoutsMessage(pdfAvailable),
           type: 'warning',
         });
         return;
       }
-      setResult(data);
+      setResult(keepPdfSourcePages(data, !!sendingPdf));
       setPhase('preview');
     } catch (err) {
       setPhase('setup');
@@ -204,16 +404,36 @@ export default function ImportWorkoutScreen() {
         return;
       }
       if (err instanceof FichaMuitoGrandeError) {
-        setTooLarge({ err, firstTried: maxWorkouts !== undefined });
+        const firstTried = maxWorkouts !== undefined;
+        const content = sendingPdf
+          ? pdfTooLargeAlert(err, {
+              firstTried,
+              pdf: sendingPdf,
+              canRender: pdfRenderAvailable(),
+            })
+          : fichaMuitoGrandeAlert(err, firstTried);
+        keepPdf = content.canFirst;
+        setTooLarge({ ...content, isPdf: !!sendingPdf, discardPdf: !!sendingPdf });
+        return;
+      }
+      if (err instanceof PdfImportError) {
+        alert.showAlert(pdfErrorAlert(err.kind));
         return;
       }
       alert.showError(err);
+    } finally {
+      // Terminou (sucesso ou erro): apaga os arquivos do cache e solta o base64
+      // guardado pela mutação.
+      if (pageFiles.current.length > 0) {
+        void deleteCacheFiles(pageFiles.current);
+        pageFiles.current = [];
+      }
+      if (sendingPdf) {
+        importMutation.reset();
+        if (!keepPdf) replacePdf(null);
+      }
     }
   }
-
-  const tooLargeAlert = tooLarge
-    ? fichaMuitoGrandeAlert(tooLarge.err, tooLarge.firstTried)
-    : null;
 
   async function handleSave(workouts: SavedWorkout[]) {
     setPhase('saving');
@@ -243,7 +463,13 @@ export default function ImportWorkoutScreen() {
     return (
       <FullScreen
         title={
-          images.length > 1
+          scanStep === 'convertendo'
+            ? 'Convertendo as páginas escaneadas…'
+            : scanStep === 'lendo'
+            ? 'Lendo as páginas com IA… pode levar até 2 minutos.'
+            : pdf
+            ? 'Lendo o PDF com IA…'
+            : images.length > 1
             ? 'Lendo as imagens com IA… com várias fotos pode levar até 2 minutos.'
             : 'Lendo o material com IA…'
         }
@@ -306,47 +532,102 @@ export default function ImportWorkoutScreen() {
           </View>
         </Card>
 
-        <Card padding="md">
-          <Text className="text-text-dim text-[11px] uppercase tracking-widest mb-3">
-            Imagens (até {MAX_IMAGES})
-          </Text>
-          <View className="flex-row flex-wrap gap-2">
-            {images.map((img, i) => (
-              <View
-                key={img.uri}
-                className="rounded-2xl overflow-hidden border border-border bg-surface-muted"
-                style={{ width: 92, height: 92 }}
-              >
-                <Image
-                  source={{ uri: img.uri }}
-                  style={{ width: '100%', height: '100%' }}
-                  resizeMode="cover"
-                />
-                <Pressable
-                  onPress={() => removeImage(i)}
-                  hitSlop={6}
-                  className="absolute top-1 right-1 h-7 w-7 rounded-full bg-bg-deep/80 items-center justify-center border border-border"
+        {!pdf && (
+          <Card padding="md">
+            <Text className="text-text-dim text-[11px] uppercase tracking-widest mb-3">
+              Imagens (até {MAX_IMAGES})
+            </Text>
+            <View className="flex-row flex-wrap gap-2">
+              {images.map((img, i) => (
+                <View
+                  key={img.uri}
+                  className="rounded-2xl overflow-hidden border border-border bg-surface-muted"
+                  style={{ width: 92, height: 92 }}
                 >
-                  <Trash2 size={12} color={colors.danger} />
-                </Pressable>
+                  <Image
+                    source={{ uri: img.uri }}
+                    style={{ width: '100%', height: '100%' }}
+                    resizeMode="cover"
+                  />
+                  <Pressable
+                    onPress={() => removeImage(i)}
+                    hitSlop={6}
+                    className="absolute top-1 right-1 h-7 w-7 rounded-full bg-bg-deep/80 items-center justify-center border border-border"
+                  >
+                    <Trash2 size={12} color={colors.danger} />
+                  </Pressable>
+                </View>
+              ))}
+              {images.length < MAX_IMAGES && (
+                <View className="flex-row gap-2">
+                  <AddTile
+                    icon={<Camera size={16} color={colors.accent} />}
+                    label="Câmera"
+                    onPress={() => pickImage('camera')}
+                  />
+                  <AddTile
+                    icon={<ImageIcon size={16} color={colors.accent} />}
+                    label="Galeria"
+                    onPress={() => pickImage('library')}
+                  />
+                </View>
+              )}
+            </View>
+          </Card>
+        )}
+
+        {pdf && (
+          <Card padding="md">
+            <Text
+              testID="import-pdf-aviso"
+              className="text-text-dim text-[11px] uppercase tracking-widest mb-3"
+            >
+              PDF (até {PDF_MAX_MB} MB e {PDF_MAX_PAGES} páginas)
+            </Text>
+            <View className="flex-row items-center gap-3 rounded-2xl border border-border bg-surface-muted p-3">
+              <FileText size={20} color={colors.accent} />
+              <View className="flex-1">
+                <Text
+                  testID="import-pdf-nome"
+                  className="text-text text-sm font-semibold"
+                  numberOfLines={2}
+                >
+                  {pdf.name}
+                </Text>
+                <View className="flex-row mt-0.5">
+                  <Text testID="import-pdf-tamanho" className="text-text-dim text-[12px]">
+                    {formatPdfSize(pdf.size)}
+                  </Text>
+                  {pdf.pages !== null && (
+                    <Text testID="import-pdf-paginas" className="text-text-dim text-[12px]">
+                      {` · ${pdf.pages} ${pdf.pages === 1 ? 'página' : 'páginas'}`}
+                    </Text>
+                  )}
+                </View>
               </View>
-            ))}
-            {images.length < MAX_IMAGES && (
-              <View className="flex-row gap-2">
-                <AddTile
-                  icon={<Camera size={16} color={colors.accent} />}
-                  label="Câmera"
-                  onPress={() => pickImage('camera')}
-                />
-                <AddTile
-                  icon={<ImageIcon size={16} color={colors.accent} />}
-                  label="Galeria"
-                  onPress={() => pickImage('library')}
-                />
-              </View>
-            )}
-          </View>
-        </Card>
+              <Pressable
+                testID="import-pdf-remover"
+                accessibilityRole="button"
+                accessibilityLabel="Remover PDF"
+                onPress={() => replacePdf(null)}
+                hitSlop={8}
+                className="h-9 w-9 rounded-full bg-bg-deep/80 items-center justify-center border border-border active:opacity-70"
+              >
+                <Trash2 size={14} color={colors.danger} />
+              </Pressable>
+            </View>
+          </Card>
+        )}
+
+        {pdfAvailable && images.length === 0 && (
+          <Button
+            testID="import-pdf"
+            label="Importar PDF"
+            onPress={handlePickPdf}
+            variant="secondary"
+            icon={<FileText size={16} color={colors.accent} />}
+          />
+        )}
 
         <Card padding="md">
           <Text className="text-text-dim text-[11px] uppercase tracking-widest mb-3">
@@ -397,18 +678,18 @@ export default function ImportWorkoutScreen() {
           onPress={() => handleGenerate()}
           variant="primary"
           icon={<Sparkles size={16} color={colors.textInverse} />}
-          disabled={images.length === 0 && text.trim().length === 0}
+          disabled={!pdf && images.length === 0 && text.trim().length === 0}
         />
       </ScrollView>
 
       <ConfirmModal
-        visible={!!tooLargeAlert}
-        onClose={() => setTooLarge(null)}
-        title={tooLargeAlert?.title ?? ''}
-        message={tooLargeAlert?.message}
+        visible={!!tooLarge}
+        onClose={closeTooLarge}
+        title={tooLarge?.title ?? ''}
+        message={tooLarge?.message}
         icon={<AlertTriangle size={26} color={colors.warn} />}
         actions={[
-          ...(tooLargeAlert?.canFirst
+          ...(tooLarge?.canFirst
             ? [
                 {
                   label: FIRST_WORKOUTS_LABEL,
@@ -422,13 +703,15 @@ export default function ImportWorkoutScreen() {
             : []),
           {
             label: SEND_SEPARATELY_LABEL,
-            variant: tooLargeAlert?.canFirst ? ('secondary' as const) : ('primary' as const),
+            variant: tooLarge?.canFirst ? ('secondary' as const) : ('primary' as const),
             onPress: () => {
-              setTooLarge(null);
-              alert.showAlert(SEND_SEPARATELY_ALERT);
+              closeTooLarge();
+              alert.showAlert(
+                tooLarge?.isPdf ? SEND_SEPARATELY_PDF_ALERT : SEND_SEPARATELY_ALERT,
+              );
             },
           },
-          { label: 'Cancelar', variant: 'ghost' as const, onPress: () => setTooLarge(null) },
+          { label: 'Cancelar', variant: 'ghost' as const, onPress: closeTooLarge },
         ]}
       />
     </Screen>

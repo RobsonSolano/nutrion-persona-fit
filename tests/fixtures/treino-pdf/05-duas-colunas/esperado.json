@@ -1,0 +1,34 @@
+{
+  "workouts": [
+    {
+      "name": "Treino A",
+      "day": "a",
+      "source_pages": [1],
+      "exercises": [
+        {"names": ["supino reto"], "sets": 4, "reps_min": 10, "reps_max": 10},
+        {"names": ["supino inclinado"], "sets": 3, "reps_min": 12, "reps_max": 12},
+        {"names": ["crucifixo"], "sets": 3, "reps_min": 15, "reps_max": 15},
+        {"names": ["desenvolvimento"], "sets": 4, "reps_min": 10, "reps_max": 10},
+        {"names": ["elevação lateral"], "sets": 3, "reps_min": 15, "reps_max": 15},
+        {"names": ["tríceps pulley", "tríceps na polia", "tríceps polia"], "sets": 3, "reps_min": 12, "reps_max": 12}
+      ],
+      "pairs": []
+    },
+    {
+      "name": "Treino B",
+      "day": "b",
+      "source_pages": [1],
+      "exercises": [
+        {"names": ["puxada frontal", "puxada frente", "pulley frente"], "sets": 4, "reps_min": 10, "reps_max": 10},
+        {"names": ["remada baixa"], "sets": 3, "reps_min": 12, "reps_max": 12},
+        {"names": ["remada cavalinho"], "sets": 3, "reps_min": 10, "reps_max": 10},
+        {"names": ["rosca direta"], "sets": 4, "reps_min": 10, "reps_max": 10},
+        {"names": ["rosca martelo"], "sets": 3, "reps_min": 12, "reps_max": 12},
+        {"names": ["encolhimento"], "sets": 3, "reps_min": 15, "reps_max": 15}
+      ],
+      "pairs": []
+    }
+  ],
+  "unparsed_segments": [],
+  "dados_pessoais_ficticios": []
+}

@@ -50,9 +50,13 @@ export const SEND_SEPARATELY_LABEL = 'Enviar os treinos separados';
 /** Texto do aviso e se cabe a opção dos primeiros treinos. `firstTried`: o pedido que falhou já era o dos
  *  primeiros treinos, então só resta mandar separado. Com 5 treinos ou menos
  *  detectados, "os 5 primeiros" seria a ficha inteira e não aparece. */
-export function fichaMuitoGrandeAlert(err: FichaMuitoGrandeError, firstTried: boolean) {
+export function fichaMuitoGrandeAlert(
+  err: FichaMuitoGrandeError,
+  firstTried: boolean,
+  source: 'imagens' | 'pdf' = 'imagens',
+) {
   const n = err.workoutsDetected;
-  const where = err.pages && err.pages > 1 ? ` em ${err.pages} imagens` : '';
+  const where = err.pages && err.pages > 1 ? ` em ${err.pages} ${source === 'pdf' ? 'páginas' : 'imagens'}` : '';
   const what = n
     ? `Encontrei ${n} treinos${where}, mais do que a IA consegue ler de uma vez.`
     : 'A ficha passou do tamanho que a IA consegue ler de uma vez.';
@@ -73,5 +77,12 @@ export const SEND_SEPARATELY_ALERT = {
   title: 'Envie os treinos separados',
   message:
     'Mande uma foto (ou página) por treino, ou cole um treino por vez no campo de texto. Cada envio com resultado conta como uma importação do dia.',
+  type: 'info',
+} as const;
+
+export const SEND_SEPARATELY_PDF_ALERT = {
+  title: 'Envie os treinos separados',
+  message:
+    'Divida o PDF em partes menores ou mande as páginas de cada treino como foto. Cada envio com resultado conta como uma importação do dia.',
   type: 'info',
 } as const;

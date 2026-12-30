@@ -40,6 +40,7 @@ import {
   newLocalExercise,
   newLocalWorkout,
   setAllNewVisibility,
+  sourcePagesLabel,
   swapToExisting,
   toLocalWorkouts,
   toSegments,
@@ -391,6 +392,7 @@ function WorkoutBlock({
   disabled: boolean;
 }) {
   const cards = agruparConjuntos(workout.exercises);
+  const pageLabel = sourcePagesLabel(workout.source_pages);
   const renderExercise = (ex: LocalExercise) => (
     <ExerciseBlock
       key={ex.id}
@@ -434,6 +436,12 @@ function WorkoutBlock({
           <Trash2 size={14} color={colors.danger} />
         </Pressable>
       </View>
+
+      {pageLabel && (
+        <Text testID="import-treino-pagina" className="text-text-muted text-[11px] ml-9 -mt-2 mb-3">
+          {pageLabel}
+        </Text>
+      )}
 
       <Text className="text-text-dim text-[11px] uppercase tracking-widest mb-2">
         Descrição

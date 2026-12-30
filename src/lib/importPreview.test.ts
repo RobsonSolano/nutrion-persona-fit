@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, it, expect } from 'vitest';
 import type { ImportedExercise, ImportResult } from '@/services/workoutImport';
 import {
@@ -21,6 +23,7 @@ import {
   toSegments,
   unpairExercise,
   newLocalWorkout,
+  sourcePagesLabel,
 } from './importPreview';
 
 const exercicio = (patch: Partial<LocalExercise> = {}): LocalExercise => ({
@@ -47,6 +50,7 @@ const treino = (exercises: LocalExercise[], patch: Partial<LocalWorkout> = {}): 
   modality: 'musculacao',
   group_slug: 'legs',
   description: null,
+  source_pages: [],
   exercises,
   ...patch,
 });
@@ -195,7 +199,7 @@ describe('commonNewVisibility', () => {
     matched_exercise_id: matched,
   });
   const treinos = (...exercises: ReturnType<typeof exercicio>[]) => [
-    { id: 'w-0', name: 'Treino A', modality: 'musculacao' as const, group_slug: null, description: null, exercises },
+    { id: 'w-0', name: 'Treino A', modality: 'musculacao' as const, group_slug: null, description: null, source_pages: [], exercises },
   ];
 
   it('devolve a escolha quando todos os novos concordam, ignorando os já casados', () => {
@@ -471,6 +475,7 @@ describe('trechos que a IA não entendeu', () => {
       modality: 'musculacao',
       group_slug: null,
       description: null,
+      source_pages: [],
       exercises: [],
     });
   });
@@ -562,5 +567,48 @@ describe('segmentTargetId', () => {
     expect(segmentTargetId(list, seg)).toBe('w-2');
     expect(segmentTargetId(list, { ...seg, workout_index: 9 }, 'w-9')).toBe('w-2');
     expect(segmentTargetId([], seg)).toBeUndefined();
+  });
+});
+
+describe('página de origem do treino', () => {
+  const comPaginas = (source_pages?: number[]): ImportResult => ({
+    workouts: [{ name: 'A', modality: 'musculacao', group_slug: null, source_pages, exercises: [] }],
+  });
+
+  it('vem da resposta; sem o campo ou em treino novo, fica vazia', () => {
+    expect(toLocalWorkouts(comPaginas([2]))[0].source_pages).toEqual([2]);
+    expect(toLocalWorkouts(comPaginas())[0].source_pages).toEqual([]);
+    expect(newLocalWorkout('w-1', 0).source_pages).toEqual([]);
+  });
+
+  it.each([
+    [[], null],
+    [[2], 'página 2'],
+    [[3, 2], 'páginas 2 e 3'],
+    [[2, 3, 4], 'páginas 2 a 4'],
+    [[4, 2, 3, 2], 'páginas 2 a 4'],
+    [[2, 2], 'página 2'],
+    [[1, 3, 5], 'páginas 1, 3 e 5'],
+  ])('rótulo de %j', (pages, rotulo) => {
+    expect(sourcePagesLabel(pages)).toBe(rotulo);
+  });
+
+  it('não altera a lista recebida', () => {
+    const pages = [3, 1];
+    sourcePagesLabel(pages);
+    expect(pages).toEqual([3, 1]);
+  });
+
+  it('rotula cada treino da resposta salva', () => {
+    const resposta = JSON.parse(
+      readFileSync(
+        resolve(__dirname, '../../supabase/functions/_shared/fixtures/import-resposta-mock.json'),
+        'utf8',
+      ),
+    ) as ImportResult;
+    expect(toLocalWorkouts(resposta).map((w) => sourcePagesLabel(w.source_pages))).toEqual([
+      'página 1',
+      'página 2',
+    ]);
   });
 });

@@ -6,7 +6,7 @@ import {
   normalizeExerciseName,
   type CatalogItem,
 } from './exerciseMatch.ts';
-import { SYNONYMS } from './exerciseSynonyms.ts';
+import { DEFAULT_VARIATIONS, SYNONYMS } from './exerciseSynonyms.ts';
 import catalogo from './fixtures/catalogo-amostra.json';
 
 const catalog = catalogo as CatalogItem[];
@@ -169,6 +169,69 @@ describe('nomes soltos de ficha contra o catálogo inteiro', () => {
       expect(r.match_candidates.length).toBeGreaterThan(0);
     },
   );
+});
+
+describe('nome sem equipamento: variação padrão', () => {
+  it.each([
+    ['Supino reto', 'Supino reto (barra)'],
+    ['Supino inclinado', 'Supino inclinado (barra)'],
+    ['Supino declinado', 'Supino declinado (barra)'],
+    ['Desenvolvimento', 'Desenvolvimento (halteres)'],
+    ['Desenvolvimento militar', 'Desenvolvimento militar em pé (barra)'],
+    ['Rosca direta', 'Rosca direta (barra)'],
+    ['Remada curvada', 'Remada curvada (barra)'],
+    ['Agachamento', 'Agachamento livre (barra)'],
+    ['Stiff', 'Stiff (barra)'],
+    ['Elevação lateral', 'Elevação lateral (halteres)'],
+  ])('%s casa com %s', expectMatch);
+
+  it('a ordem do catálogo não muda o padrão', () => {
+    const invertido = buildMatcher([...catalog].reverse(), { coachId: 'prof-2' });
+    expect(invertido.match({ name: 'Supino reto' }).matched_name).toBe('Supino reto (barra)');
+    expect(invertido.match({ name: 'Desenvolvimento' }).matched_name).toBe('Desenvolvimento (halteres)');
+  });
+
+  it('todo padrão existe no catálogo-amostra', () => {
+    const chaves = new Set(catalog.map((c) => normalizeExerciseName(c.name)));
+    for (const nome of Object.values(DEFAULT_VARIATIONS)) {
+      expect([nome, chaves.has(normalizeExerciseName(nome))]).toEqual([nome, true]);
+    }
+  });
+
+  it.each(['elástico', 'no cabo', 'no Smith', '(kettlebell)', 'no TRX'])(
+    'sem padrão definido não casa com variação incomum (%s)',
+    (sufixo) => {
+      const m = buildMatcher(
+        [
+          item('a', `Avanço lateral ${sufixo}`),
+          item('b', `Avanço lateral ${sufixo === 'elástico' ? 'no cabo' : 'com elástico'}`),
+        ],
+        { coachId: 'prof-2' },
+      );
+      const r = m.match({ name: 'Avanço lateral' });
+      expect(r.matched_exercise_id).toBeNull();
+      expect(r.match_confidence).toBe('low');
+      expect(r.match_candidates.map((c) => c.id)).toContain('a');
+    },
+  );
+
+  it('equipamento citado continua valendo para a variação incomum', () => {
+    expect(matcher.match({ name: 'Supino reto com elástico' }).match_confidence).toBe('high');
+    expect(matcher.match({ name: 'Desenvolvimento no cabo' }).matched_name).toBe(
+      'Desenvolvimento no cabo',
+    );
+  });
+
+  it('variação única no catálogo continua casando', () => {
+    expectMatch('Remada baixa', 'Remada baixa (pulley)');
+  });
+
+  it('nome idêntico do professor passa na frente do padrão', () => {
+    const m = buildMatcher([...catalog, item('meu', 'Supino reto', { owner_id: 'prof-2' })], {
+      coachId: 'prof-2',
+    });
+    expect(m.match({ name: 'Supino reto' }).matched_exercise_id).toBe('meu');
+  });
 });
 
 describe('confiança e desempate', () => {
