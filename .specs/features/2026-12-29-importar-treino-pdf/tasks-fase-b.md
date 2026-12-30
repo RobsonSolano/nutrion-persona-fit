@@ -436,7 +436,7 @@ export async function renderPdfPages(uri: string, pages: number[]): Promise<Arra
 **Notas:** Não rodar `eas build`, `eas submit`, `eas update`, nem alterar `app_config` no banco. A troca de versão fica no fim (onda 4) de propósito: até aqui, o dev build local com 1.6.0 serviu para testar.
 
 ### T22 — Verificação final com IA real (2 chamadas) e respostas salvas da Fase B
-**Onda:** 5 · **Visual:** não · **Depende de:** T16, T19, T20, T21 · **Status:** pendente
+**Onda:** 5 · **Visual:** não · **Depende de:** T16, T19, T20, T21 · **Status:** finalizado
 **O quê:** Um teste ao vivo (desligado por padrão) faz exatamente 2 chamadas à Groq com o caminho real da Fase B — (1) o PDF de texto da fixture 4 extraído pelo `unpdf`, montado pelo `pdfLayout` e estruturado no modelo de texto; (2) a página 1 da fixture 8 (escaneada) transcrita no modelo de visão, como o celular mandaria — e salva as respostas cruas; um teste offline confere essas respostas com o `esperado.json` sem rede.
 **Arquivos:** `supabase/functions/_shared/importLivePdf.test.ts`, `supabase/functions/_shared/importRespostasReaisPdf.test.ts`, `supabase/functions/_shared/fixtures/respostas-reais/04-pdf-texto.json`, `supabase/functions/_shared/fixtures/respostas-reais/08-escaneado-transcricao.json`, `supabase/functions/_shared/fixtures/respostas-reais/<caso>.erro.json` (só se a chamada falhar)
 **Da spec:**
