@@ -8,6 +8,7 @@ import {
   fichaMuitoGrandeFromInvokeError,
   parseFichaMuitoGrande,
   SEND_SEPARATELY_ALERT,
+  SEND_SEPARATELY_PDF_ALERT,
 } from './importTooLarge';
 
 const corpo = (extra: Record<string, unknown> = {}) =>
@@ -82,5 +83,30 @@ describe('SEND_SEPARATELY_ALERT', () => {
   it('explica uma foto/página por treino', () => {
     expect(SEND_SEPARATELY_ALERT.title).toBe('Envie os treinos separados');
     expect(SEND_SEPARATELY_ALERT.message).toMatch(/uma foto .*por treino/i);
+  });
+});
+
+describe('fichaMuitoGrandeAlert com PDF', () => {
+  const err = new FichaMuitoGrandeError({ pages: 14, workoutsDetected: 8 });
+
+  it('cita páginas no PDF e mantém "imagens" por padrão', () => {
+    expect(fichaMuitoGrandeAlert(err, false, 'pdf').message).toContain('8 treinos em 14 páginas');
+    expect(fichaMuitoGrandeAlert(err, false).message).toContain('8 treinos em 14 imagens');
+  });
+
+  it('uma página não é citada', () => {
+    const uma = new FichaMuitoGrandeError({ pages: 1, workoutsDetected: 8 });
+    expect(fichaMuitoGrandeAlert(uma, false, 'pdf').message).toContain('Encontrei 8 treinos, mais');
+  });
+});
+
+describe('SEND_SEPARATELY_PDF_ALERT', () => {
+  it('orienta dividir o PDF ou mandar foto', () => {
+    expect(SEND_SEPARATELY_PDF_ALERT).toEqual({
+      title: 'Envie os treinos separados',
+      message:
+        'Divida o PDF em partes menores ou mande as páginas de cada treino como foto. Cada envio com resultado conta como uma importação do dia.',
+      type: 'info',
+    });
   });
 });
