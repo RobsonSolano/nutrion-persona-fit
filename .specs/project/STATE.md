@@ -1808,3 +1808,23 @@ Pedido do dono (estilo GymRats; fiscalizar fotos tiradas em outro dia). Plano `t
 mudou de assinatura, fluxos a–e OK. Merge na develop. Migrations 20261223120000 e 20261223130000 aplicadas em 23/12; OTA preview 02dd180c conferido e **OTA de produção e81b21fa**.
 Limitação: no Android o "Arquivo" mostra o nome que o sistema devolve (ex.: 34.jpg), não o nome original (exigiria
 módulo nativo); a data/hora da foto (EXIF) funciona.
+
+## Importação de treino — Fase A em produção (2026-12-30)
+
+Spec `.specs/features/2026-12-29-importar-treino-pdf/` (Fase A = T01–T14, 6 ondas ~4,5 M tokens, + duas etapas e polimento).
+- Exercício público vira pedido pendente (também no formulário manual); admin aprova/recusa/junta (funções admin_*);
+  fila no painel na branch `feature/exercicios-aprovacao` (deploy bloqueado pela Vercel: verificar e-mail do autor).
+- Importação por foto em DUAS ETAPAS: o modelo de visão (qwen3.8-27b, plano grátis do Groq com OTPM 1.000) só transcreve;
+  o de texto (gpt-oss-120b) estrutura. Ficha grande → 413 `ficha_muito_grande` (não conta cota) com "Importar os 5
+  primeiros treinos"/"Enviar os treinos separados". Verificação real: transcrição 254 tokens; montagem ~8,1k tokens no
+  total (perto do limite por minuto do plano grátis do texto).
+- Cota por plano do professor (_shared/aiQuota.ts): Free 0, Pro 1, Premium 5, Elite 10 importações/dia.
+- Teste no emulador com Supabase local: fluxos a–f OK, 1 importação real (2 chamadas).
+- Produção 30/12: migrations 20261229120000_cardio_route_breaks (reaplicada; já estava valendo sem registro),
+  20261229160000/170000 (renumeradas — duplicavam a versão do cárdio); recriado 20261229150000_instagram_reels.sql a
+  partir do histórico (aplicada por outra sessão sem arquivo). Edges coach-import-workout-ai e coach-save-imported-workout.
+  OTA preview 5737a5b6 conferido; **OTA de produção 940f7066**.
+- Lição: outras sessões aplicam SQL sem registrar/commitar a migration. Antes de push, `db push --dry-run` e conferir
+  `schema_migrations`; nunca `migration repair` sem entender a origem.
+- Pendente: Fase B (PDF, módulo nativo, versão de loja); voltar do Android com teclado aberto sai da importação;
+  edges que usam _shared/groqRetry.ts/plan-generator.ts seguem com a versão antiga até o próximo deploy delas.
