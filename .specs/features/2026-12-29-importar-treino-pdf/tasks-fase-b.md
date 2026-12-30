@@ -114,7 +114,7 @@ export async function renderPdfPages(uri: string, pages: number[]): Promise<Arra
 ---
 
 ### T15a — Portão: módulos nativos (picker e renderizador de páginas) em dev build e release
-**Onda:** 1 · **Visual:** não · **Depende de:** — (só o último passo, instalar os pacotes de teste, espera as versões registradas pela T15b) · **Status:** pendente
+**Onda:** 1 · **Visual:** não · **Depende de:** — (só o último passo, instalar os pacotes de teste, espera as versões registradas pela T15b) · **Status:** finalizado
 **O quê:** Antes de qualquer código da Fase B, prova (ou reprova) que `expo-document-picker` e um renderizador de páginas de PDF funcionam no Expo SDK 54 com a nova arquitetura, em dev build e em release, no Android e no iOS, e grava as decisões num arquivo que as outras tarefas leem. É a única dona do `package.json`, do lockfile e do `app.config.ts` na onda 1: no fim, instala também em `devDependencies` o `unpdf` e, se for o caso, o `pdf-lib`, nas versões que a T15b registrou.
 **Arquivos:** `package.json`, `package-lock.json`, `app.config.ts` (só se o módulo escolhido exigir plugin ou regra de R8), `.specs/features/2026-12-29-importar-treino-pdf/spike-fase-b-nativo.md`
 **Da spec:**
@@ -145,7 +145,7 @@ export async function renderPdfPages(uri: string, pages: number[]): Promise<Arra
 - O plugin do `expo-document-picker` só é preciso para iCloud; sem iCloud, não adicionar.
 
 ### T15b — Portão: `unpdf` na edge, CPU, payload e (se preciso) plano B com `pdf-lib`
-**Onda:** 1 · **Visual:** não · **Depende de:** — (o plano B só roda se a T15a reprovar os renderizadores) · **Status:** pendente
+**Onda:** 1 · **Visual:** não · **Depende de:** — (o plano B só roda se a T15a reprovar os renderizadores) · **Status:** finalizado
 **O quê:** Prova (ou reprova) as apostas do servidor e grava as decisões num arquivo que as outras tarefas leem: (1) o `unpdf` roda no Deno via `npm:` e extrai os itens de texto com posição; (2) a extração de 12 páginas cabe no orçamento de CPU da edge; (3) um PDF de 10 MB em base64 passa pelo limite de corpo da Edge Function; (4) se a T15a reprovar os renderizadores, o plano B com `pdf-lib` funciona. **Não mexe no `package.json`, no lockfile nem no `app.config.ts`:** só registra versões e resultados.
 **Arquivos:** `.specs/features/2026-12-29-importar-treino-pdf/spike-fase-b.md`
 **Da spec:**
