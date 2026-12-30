@@ -92,7 +92,11 @@ const ITEMS: PushTypeMeta[] = [
   },
 ];
 
-const TIPOS_DESAFIOS: PushType[] = ['challenge_join_request', 'challenge_join_approved'];
+const TIPOS_DESAFIOS: PushType[] = [
+  'challenge_join_request',
+  'challenge_join_approved',
+  'challenge_content_reported',
+];
 
 export default function NotificacoesScreen() {
   const router = useRouter();
@@ -125,7 +129,7 @@ export default function NotificacoesScreen() {
 
   async function toggleDesafios() {
     try {
-      // Os dois tipos andam juntos: liga/desliga ambos.
+      // Os tipos andam juntos: liga/desliga todos.
       await Promise.all(
         TIPOS_DESAFIOS.map((type) => setM.mutateAsync({ type, enabled: !desafiosLigado })),
       );
@@ -188,7 +192,7 @@ export default function NotificacoesScreen() {
             <ItemNotificacao
               testID="notificacoes-desafios"
               titulo="Desafios"
-              descricao="Pedidos para entrar nos desafios que você organiza e aprovação dos seus pedidos."
+              descricao="Pedidos para entrar e denúncias nos desafios que você organiza, e aprovação dos seus pedidos."
               ligado={desafiosLigado}
               disabled={setM.isPending}
               onPress={toggleDesafios}

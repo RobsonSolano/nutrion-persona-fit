@@ -520,7 +520,8 @@ export type PushType =
   | 'enrollment_declined'
   | 'student_left_coach'
   | 'challenge_join_request'
-  | 'challenge_join_approved';
+  | 'challenge_join_approved'
+  | 'challenge_content_reported';
 
 export type PushPreference = {
   user_id: string;
