@@ -439,6 +439,8 @@ autor_bloqueado boolean  -- autor em desafios_bloqueados
 - DS-10 (padrão da tela de Pedidos): "O organizador vê 'Pedidos' (nome, foto, quando pediu) com **Aprovar** e **Recusar**, a partir da tela do desafio e da notificação."
 - Contrato deste arquivo: "`list_challenge_reports` (T44), retorno", "`resolve_report` (T44), ordem", `challenge_detail.reports_open` e "App" (T41).
 **Ler antes:**
+
+**Nota da onda 2:** usar `FolhaAcoes` (`src/components/desafios/moderacao/FolhaAcoes.tsx`, espera de 350 ms entre fechar a folha e abrir o modal no iOS) para as ações do organizador; remover a prop sem uso `onDenunciado` de `DenunciarModal`, se ainda estiver sem uso.
 - `app/desafio/[id]/pedidos.tsx` (tela inteira; a tela de Denúncias segue o mesmo esqueleto): linhas 26–36 (o `useEffect` que, com `pedidosQ.error`, faz `captureError`, `alert.showError(erro)` e `voltar()` — é assim que quem não é dono sai da tela), linha 70 (`isLoading || erro` mostra o carregando, então a tela nunca fica parada no erro), ações por item com `emAcao`/`ocupado`. E `src/hooks/usePedidosDesafio.ts` (linhas 9–17: `retry: false`, o mesmo que o `useDenunciasDesafio` da T41 usa).
 - `app/desafio/[id]/index.tsx` (`Atalho` com `contagem`, linhas 41–76; atalhos do dono 230–258: "Denúncias" entra ao lado de "Pedidos" só quando `reports_open > 0`).
 - `src/components/desafios/detalhe/ItemAtividade.tsx` (miniatura quadrada e resumo das atividades: base do card) e `src/lib/desafioFeed.ts` (`resumoAtividades`, `horaDeInicio`).
@@ -471,6 +473,8 @@ autor_bloqueado boolean  -- autor em desafios_bloqueados
 - Decisão F: "**Bloquear usuário (painel):** só de Desafios, tabela própria `desafios_bloqueados`; não usa `access_blocks`."
 - Contrato deste arquivo: "Modelo de dados" (T47), as funções da T47 na tabela, "`admin_moderation_queue` (T47), retorno", "`admin_resolve_report` (T47)", "`admin_block_user` (T47)" e os códigos `denuncia_nao_encontrada`, `denuncia_acao_invalida`, `bloqueio_invalido`, `desafios_bloqueado`.
 **Ler antes:**
+
+**Ajuste da onda 2 (T44) — faz parte desta tarefa:** quando o organizador remove ou bane alguém, só as denúncias do lançamento revisado são fechadas; as de outros lançamentos dessa pessoa saem da lista e do selo, mas continuam abertas na fila do painel. Fechar também essas (como "resolvidas por remoção/banimento") ao remover/banir, ou não listá-las na fila do admin — com teste SQL. Migration NOVA depois de 20261231130000.
 - `supabase/migrations/20261231130000_desafios_moderacao_organizador.sql` (T44): `_challenge_resolver_denuncias` (a reutilizar), `resolve_report` (mesma lógica de efeito no lançamento) e a agregação de `motivos`/`detalhes` do `list_challenge_reports` (a repetir na fila).
 - `supabase/migrations/20261231120000_desafios_moderacao.sql` (T40): `challenge_reports`, `hidden_at`, `_challenge_denunciantes_abertos`, `_challenge_capa_em_moderacao` (a trava da capa que as ações do admin destravam).
 - `supabase/migrations/20261220140000_desafios_fase1.sql`: `_desafio_recusar_professor` (334–347), `_desafio_gate_entrada` (351–383, **corpo a copiar**: a checagem nova entra logo depois do professor), `create_challenge` (775–823, para ver que chama o gate), `admin_list_challenges` (1372–1397: padrão de RPC admin com `_admin_assert()`).
