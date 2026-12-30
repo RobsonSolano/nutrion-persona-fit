@@ -36,10 +36,11 @@ import {
   useImportWorkoutAi,
   useSaveImportedWorkout,
 } from '@/hooks/useWorkoutImport';
-import type {
-  ImportImage,
-  ImportResult,
-  SavedWorkout,
+import {
+  isNeedsPageImages,
+  type ImportImage,
+  type ImportResult,
+  type SavedWorkout,
 } from '@/services/workoutImport';
 import ImportWorkoutPreview from '@/components/coach/ImportWorkoutPreview';
 import { hasPreviewContent, savedImportMessage } from '@/lib/importPreview';
@@ -56,12 +57,15 @@ import {
   checkPdfLimits,
   formatPdfSize,
   noWorkoutsMessage,
+  pdfErrorAlert,
   pdfLimitAlert,
+  PdfImportError,
   PDF_MAX_BYTES,
   PDF_MAX_MB,
   PDF_MAX_PAGES,
   PDF_OPEN_ERROR_ALERT,
   PDF_PROTECTED_ALERT,
+  PDF_SCANNED_ALERT,
 } from '@/lib/pdfImport';
 import {
   deleteCacheFiles,
@@ -287,6 +291,11 @@ export default function ImportWorkoutScreen() {
         maxWorkouts,
         pdf: pdfPayload,
       });
+      if (isNeedsPageImages(data)) {
+        setPhase('setup');
+        alert.showAlert(PDF_SCANNED_ALERT);
+        return;
+      }
       // Sem treino mas com trechos crus, a prévia abre vazia.
       if (!hasPreviewContent(data)) {
         setPhase('setup');
@@ -317,6 +326,10 @@ export default function ImportWorkoutScreen() {
         );
         keepPdf = content.canFirst;
         setTooLarge({ ...content, isPdf: !!sendingPdf, discardPdf: !!sendingPdf });
+        return;
+      }
+      if (err instanceof PdfImportError) {
+        alert.showAlert(pdfErrorAlert(err.kind));
         return;
       }
       alert.showError(err);
@@ -469,20 +482,32 @@ export default function ImportWorkoutScreen() {
 
         {pdf && (
           <Card padding="md">
-            <Text className="text-text-dim text-[11px] uppercase tracking-widest mb-3">
+            <Text
+              testID="import-pdf-aviso"
+              className="text-text-dim text-[11px] uppercase tracking-widest mb-3"
+            >
               PDF (até {PDF_MAX_MB} MB e {PDF_MAX_PAGES} páginas)
             </Text>
             <View className="flex-row items-center gap-3 rounded-2xl border border-border bg-surface-muted p-3">
               <FileText size={20} color={colors.accent} />
               <View className="flex-1">
-                <Text className="text-text text-sm font-semibold" numberOfLines={2}>
+                <Text
+                  testID="import-pdf-nome"
+                  className="text-text text-sm font-semibold"
+                  numberOfLines={2}
+                >
                   {pdf.name}
                 </Text>
-                <Text className="text-text-dim text-[12px] mt-0.5">
-                  {formatPdfSize(pdf.size)}
-                  {pdf.pages !== null &&
-                    ` · ${pdf.pages} ${pdf.pages === 1 ? 'página' : 'páginas'}`}
-                </Text>
+                <View className="flex-row mt-0.5">
+                  <Text testID="import-pdf-tamanho" className="text-text-dim text-[12px]">
+                    {formatPdfSize(pdf.size)}
+                  </Text>
+                  {pdf.pages !== null && (
+                    <Text testID="import-pdf-paginas" className="text-text-dim text-[12px]">
+                      {` · ${pdf.pages} ${pdf.pages === 1 ? 'página' : 'páginas'}`}
+                    </Text>
+                  )}
+                </View>
               </View>
               <Pressable
                 testID="import-pdf-remover"

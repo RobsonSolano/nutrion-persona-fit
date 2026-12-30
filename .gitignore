@@ -70,3 +70,6 @@ supabase/.branches/
 # rascunhos de sessão (retain-context, fora-do-escopo) — nunca commitar
 context-tmp.md
 achados-tmp.md
+
+# Build do Gradle dos módulos Expo locais
+modules/**/android/build/

@@ -141,6 +141,33 @@ describe('layoutPdf: duas colunas de página', () => {
   });
 });
 
+// Limites conhecidos da leitura por posição. Os testes registram o que sai hoje:
+// se uma mudança melhorar um deles, atualize a expectativa.
+describe('pdfLayout: limites conhecidos', () => {
+  const NOMES = ['Supino reto', 'Crucifixo inclinado', 'Puxada frontal', 'Remada curvada', 'Agachamento livre'];
+  const MUSCULOS = ['Peitoral maior', 'Peitoral superior', 'Grande dorsal', 'Romboides todos', 'Quadríceps femoral'];
+
+  it('tabela só de texto com a 2ª coluna no meio é lida como duas colunas de página', () => {
+    const itens = NOMES.flatMap((nome, i) => [
+      item(nome, 40, 130 + i * 14),
+      item(MUSCULOS[i], 300, 130 + i * 14),
+    ]);
+    expect(texto(itens).split('\n')).toEqual([...NOMES, ...MUSCULOS]);
+  });
+
+  it('título atravessando o vão no meio da página impede a separação das colunas', () => {
+    const bloco = (topo: number) =>
+      NOMES.slice(0, 3).flatMap((nome, i) => [
+        item(`${nome} A`, 40, topo + i * 14),
+        item(`${nome} B`, 320, topo + i * 14),
+      ]);
+    const titulo = item('TREINOS DA SEGUNDA QUINZENA DO MÊS', 180, 200, 240);
+    const linhas = texto([...bloco(130), titulo, ...bloco(230)]).split('\n');
+    expect(linhas[0]).toBe('Supino reto A | Supino reto B');
+    expect(linhas).toContain('TREINOS DA SEGUNDA QUINZENA DO MÊS');
+  });
+});
+
 describe('layoutPdf: cabeçalho e rodapé', () => {
   const conteudo = (n: number) =>
     EXERCICIOS.slice(0, 3).flatMap((nome, i) => linha(200 + i * 14, [40, `${nome} ${n}`]));

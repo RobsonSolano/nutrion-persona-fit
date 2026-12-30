@@ -3,6 +3,7 @@ import type { Modality, PairRole } from '@/types/database';
 import { needsUpgradeFromInvokeError } from '@/lib/needsUpgrade';
 import { dailyLimitFromInvokeError } from '@/lib/dailyLimit';
 import { fichaMuitoGrandeFromInvokeError } from '@/lib/importTooLarge';
+import { pdfErrorFromInvokeError } from '@/lib/pdfImport';
 
 export type ImportImage = {
   base64: string;
@@ -81,6 +82,18 @@ export type ImportResult = {
   unparsed_segments?: UnparsedSegment[];
 };
 
+/** PDF com páginas escaneadas: a edge pede as imagens delas (sem IA e sem cota)
+ *  e devolve o texto das outras. */
+export type NeedsPageImages = {
+  needs_page_images: number[];
+  pdf_pages_text: { page: number; text: string }[];
+  pdf_total_pages: number;
+};
+
+export function isNeedsPageImages(data: ImportResult | NeedsPageImages): data is NeedsPageImages {
+  return Array.isArray((data as Partial<NeedsPageImages>).needs_page_images);
+}
+
 export async function importWorkoutFromAi(params: {
   images: ImportImage[];
   text: string;
@@ -90,8 +103,8 @@ export async function importWorkoutFromAi(params: {
   maxWorkouts?: number;
   /** PDF em base64; com ele as imagens não vão (a edge recusa os dois juntos). */
   pdf?: { base64: string; name: string };
-}): Promise<ImportResult> {
-  const { data, error } = await supabase.functions.invoke<ImportResult>(
+}): Promise<ImportResult | NeedsPageImages> {
+  const { data, error } = await supabase.functions.invoke<ImportResult | NeedsPageImages>(
     'coach-import-workout-ai',
     {
       body: {
@@ -114,6 +127,9 @@ export async function importWorkoutFromAi(params: {
     // 413 da ficha que não coube: o app oferece os primeiros treinos ou enviar separado.
     const tooLarge = await fichaMuitoGrandeFromInvokeError(error);
     if (tooLarge) throw tooLarge;
+    // 422 do PDF que não abre (com senha ou corrompido).
+    const pdfError = await pdfErrorFromInvokeError(error);
+    if (pdfError) throw pdfError;
     throw error;
   }
   if (!data) throw new Error('Resposta vazia ao importar treino.');

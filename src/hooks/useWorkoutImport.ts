@@ -14,6 +14,8 @@ export function useImportWorkoutAi() {
 
   return useMutation({
     mutationFn: importWorkoutFromAi,
+    // As variáveis levam o base64 do PDF: não ficam no cache depois do uso.
+    gcTime: 0,
     onSuccess: () => {
       if (!user?.id) return;
       void qc.invalidateQueries({

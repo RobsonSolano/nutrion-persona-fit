@@ -23,6 +23,47 @@ export const PDF_OPEN_ERROR_ALERT = {
   type: 'error',
 } as const;
 
+export type PdfErrorKind = 'protegido' | 'invalido';
+
+/** A edge não conseguiu abrir o PDF (422). Não conta na cota. */
+export class PdfImportError extends Error {
+  kind: PdfErrorKind;
+  constructor(kind: PdfErrorKind) {
+    super(`pdf_${kind}`);
+    this.name = 'PdfImportError';
+    this.kind = kind;
+  }
+}
+
+/** Para supabase.functions.invoke: o body do não-2xx fica em FunctionsHttpError.context. */
+export async function pdfErrorFromInvokeError(error: unknown): Promise<PdfImportError | null> {
+  const ctx = (error as { context?: unknown } | null)?.context;
+  if (!(ctx instanceof Response) || ctx.status !== 422) return null;
+  try {
+    const code = (await ctx.clone().json())?.error;
+    if (code === 'pdf_protegido') return new PdfImportError('protegido');
+    return code === 'pdf_invalido' ? new PdfImportError('invalido') : null;
+  } catch {
+    return null;
+  }
+}
+
+export function pdfErrorAlert(kind: PdfErrorKind) {
+  if (kind === 'protegido') return PDF_PROTECTED_ALERT;
+  return {
+    title: 'Não consegui abrir o PDF',
+    message: 'Exporte o PDF de novo e tente outra vez, ou mande as páginas como foto.',
+    type: 'warning',
+  } as const;
+}
+
+/** Até o app converter as páginas escaneadas em imagem no celular. */
+export const PDF_SCANNED_ALERT = {
+  title: 'PDF escaneado',
+  message: 'Este PDF tem páginas escaneadas. Por enquanto, mande essas páginas como foto.',
+  type: 'info',
+} as const;
+
 export type PdfLimitReason = 'tamanho' | 'paginas';
 
 /** `pages` null = não deu para contar no app; a edge confere. */

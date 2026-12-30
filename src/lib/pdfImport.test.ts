@@ -6,7 +6,10 @@ import {
   checkPdfLimits,
   formatPdfSize,
   noWorkoutsMessage,
+  pdfErrorAlert,
+  pdfErrorFromInvokeError,
   pdfLimitAlert,
+  PdfImportError,
 } from './pdfImport';
 
 const MB = 1024 * 1024;
@@ -68,5 +71,39 @@ describe('noWorkoutsMessage', () => {
   it('só pede para atualizar o app quando não há seletor de PDF', () => {
     expect(noWorkoutsMessage(true)).toMatch(/uma página por foto\.$/);
     expect(noWorkoutsMessage(false)).toBe(`${noWorkoutsMessage(true)} Se for PDF, atualize o app.`);
+  });
+});
+
+describe('erros do PDF vindos da edge', () => {
+  const invoke = (status: number, body: unknown) => ({
+    context: new Response(typeof body === 'string' ? body : JSON.stringify(body), { status }),
+  });
+
+  it('422 com senha e 422 inválido viram PdfImportError', async () => {
+    const protegido = await pdfErrorFromInvokeError(invoke(422, { error: 'pdf_protegido' }));
+    expect(protegido).toBeInstanceOf(PdfImportError);
+    expect(protegido?.kind).toBe('protegido');
+    expect((await pdfErrorFromInvokeError(invoke(422, { error: 'pdf_invalido' })))?.kind).toBe('invalido');
+  });
+
+  it('outros erros não são do PDF', async () => {
+    expect(await pdfErrorFromInvokeError(invoke(400, { error: 'pdf_protegido' }))).toBeNull();
+    expect(await pdfErrorFromInvokeError(invoke(422, { error: 'outro' }))).toBeNull();
+    expect(await pdfErrorFromInvokeError(invoke(422, 'não é json'))).toBeNull();
+    expect(await pdfErrorFromInvokeError(new Error('rede'))).toBeNull();
+    expect(await pdfErrorFromInvokeError(null)).toBeNull();
+  });
+
+  it('textos dos avisos', () => {
+    expect(pdfErrorAlert('protegido')).toEqual({
+      title: 'PDF protegido',
+      message: 'PDF protegido por senha; exporte sem senha.',
+      type: 'warning',
+    });
+    expect(pdfErrorAlert('invalido')).toEqual({
+      title: 'Não consegui abrir o PDF',
+      message: 'Exporte o PDF de novo e tente outra vez, ou mande as páginas como foto.',
+      type: 'warning',
+    });
   });
 });
