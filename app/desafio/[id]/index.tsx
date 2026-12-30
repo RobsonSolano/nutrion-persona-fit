@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Inbox, Pencil, Plus, Settings, UserPlus } from 'lucide-react-native';
+import { ArrowLeft, Inbox, Pencil, Plus, Settings, ShieldAlert, UserPlus } from 'lucide-react-native';
 import { Button, Card, Screen, SegmentedControl } from '@/components/ui';
 import { useAlert } from '@/components/GlobalAlertProvider';
 import CapaDesafioRemota from '@/components/desafios/CapaDesafioRemota';
@@ -18,10 +18,13 @@ import AbaAtividades from '@/components/desafios/detalhe/AbaAtividades';
 import AbaRanking from '@/components/desafios/detalhe/AbaRanking';
 import AbaRegras from '@/components/desafios/detalhe/AbaRegras';
 import FaixaLiderVoce from '@/components/desafios/detalhe/FaixaLiderVoce';
+import { ESTILO_AVISO } from '@/components/desafios/moderacao/AvisoModeracao';
+import MenuCapa from '@/components/desafios/moderacao/MenuCapa';
 import { useAuth } from '@/hooks/useAuth';
 import { useDesafio } from '@/hooks/useDesafioDetalhe';
 import { useGuardaDesafios } from '@/hooks/useGuardaDesafios';
 import { rotuloPeriodoDesafio } from '@/lib/challengePeriods';
+import { denunciasARevisar } from '@/lib/desafioDenunciasTela';
 import { ehDesafioNaoEncontrado, mensagemDesafio } from '@/lib/desafiosErro';
 import { pendentesAcessivel } from '@/lib/desafioTextos';
 import { friendlyMessage } from '@/lib/friendlyError';
@@ -44,12 +47,15 @@ function Atalho({
   onPress,
   testID,
   contagem,
+  metade,
 }: {
   rotulo: string;
   icone: React.ReactNode;
   onPress: () => void;
   testID: string;
   contagem?: number;
+  /** Com quatro atalhos não cabe uma linha só: dois por linha. */
+  metade?: boolean;
 }) {
   return (
     <Pressable
@@ -57,6 +63,7 @@ function Atalho({
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={contagem ? `${rotulo}, ${pendentesAcessivel(contagem)}` : rotulo}
+      style={metade ? { flexBasis: '40%' } : undefined}
       className="flex-1 flex-row items-center justify-center gap-1.5 rounded-2xl border border-border bg-surface-raised py-2.5 active:opacity-70"
     >
       {icone}
@@ -131,6 +138,8 @@ export default function DesafioDetalheScreen() {
   const d = desafio.data;
   const rotaDe = (sufixo: string) => `/desafio/${desafioId}/${sufixo}` as Href;
   const ehDono = d?.my_role === 'owner';
+  const denuncias = denunciasARevisar(d);
+  const emGrade = denuncias > 0;
 
   return (
     <Screen variant="hero" edges={['top', 'bottom']}>
@@ -209,15 +218,28 @@ export default function DesafioDetalheScreen() {
                     <Pencil size={16} color="#FFFFFF" />
                   </Pressable>
                 )}
+                <MenuCapa desafio={d} />
               </View>
               <FaixaLiderVoce desafio={d} meuUserId={meuUserId} />
             </View>
+
+            {ehDono && d.capa_em_revisao && (
+              <View
+                testID="desafio-capa-em-revisao"
+                className="rounded-2xl border px-4 py-3"
+                style={ESTILO_AVISO}
+              >
+                <Text className="text-sm font-semibold" style={{ color: colors.warn }}>
+                  Sua capa recebeu denúncias e está em revisão. Enquanto isso, o grupo vê a capa pronta.
+                </Text>
+              </View>
+            )}
 
             {d.estado === 'futuro' && (
               <View
                 testID="desafio-aviso-futuro"
                 className="rounded-2xl border px-4 py-3"
-                style={{ borderColor: 'rgba(245,158,11,0.4)', backgroundColor: 'rgba(245,158,11,0.08)' }}
+                style={ESTILO_AVISO}
               >
                 <Text className="text-sm font-semibold" style={{ color: colors.warn }}>
                   Começa em {rotuloPeriodoDesafio(d.starts_on, d.starts_on)}
@@ -225,26 +247,39 @@ export default function DesafioDetalheScreen() {
               </View>
             )}
 
-            <View className="flex-row gap-2">
+            <View className="flex-row flex-wrap gap-2">
               {ehDono && (
                 <>
                   <Atalho
                     testID="desafio-atalho-convidar"
+                    metade={emGrade}
                     rotulo="Convidar"
                     icone={<UserPlus size={14} color={colors.accent} />}
                     onPress={() => router.push(rotaDe('convite'))}
                   />
                   <Atalho
                     testID="desafio-atalho-pedidos"
+                    metade={emGrade}
                     rotulo="Pedidos"
                     contagem={d.pending_requests}
                     icone={<Inbox size={14} color={colors.accent} />}
                     onPress={() => router.push(rotaDe('pedidos'))}
                   />
+                  {denuncias > 0 && (
+                    <Atalho
+                      testID="desafio-atalho-denuncias"
+                      metade={emGrade}
+                      rotulo="Denúncias"
+                      contagem={denuncias}
+                      icone={<ShieldAlert size={14} color={colors.accent} />}
+                      onPress={() => router.push(rotaDe('denuncias'))}
+                    />
+                  )}
                 </>
               )}
               <Atalho
                 testID="desafio-atalho-ajustes"
+                metade={emGrade}
                 rotulo="Ajustes"
                 icone={<Settings size={14} color={colors.accent} />}
                 onPress={() => router.push(rotaDe('ajustes'))}

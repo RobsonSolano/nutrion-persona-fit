@@ -76,6 +76,12 @@ export function useNotificationRouter() {
       ) {
         // Quem foi aprovado: abre o desafio.
         target = `/desafio/${payload.challenge_id}` as Href;
+      } else if (
+        payload.event === 'challenge_content_reported'
+        && payload.challenge_id
+      ) {
+        // Organizador: abre as denúncias do desafio.
+        target = `/desafio/${payload.challenge_id}/denuncias` as Href;
       } else if (payload.event === 'inactivity_reminder') {
         // Lembrete de log — leva pro log rápido.
         target = '/log' as Href;

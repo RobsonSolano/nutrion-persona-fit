@@ -5,6 +5,7 @@
 
 import { MESES } from './cardioFormat';
 import { rotuloPeriodoDesafio } from './challengePeriods';
+import { denunciasARevisar } from './desafioDenunciasTela';
 import type { DesafioResumo } from '@/types/desafios';
 
 /** Máximo fixo de participantes por desafio (igual ao banco). */
@@ -32,6 +33,12 @@ export function separarSecoes(lista: DesafioResumo[]): SecoesDesafios {
 function diaMes(iso: string): string {
   const [, m, d] = iso.split('-').map(Number);
   return `${d} ${MESES[m - 1]}`;
+}
+
+/** Chip do card do organizador: "N para revisar" (itens, não denúncias); null esconde. */
+export function paraRevisarCard(resumo: DesafioResumo): string | null {
+  const n = denunciasARevisar(resumo);
+  return n > 0 ? `${n} para revisar` : null;
 }
 
 /**

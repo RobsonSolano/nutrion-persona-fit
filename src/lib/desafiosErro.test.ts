@@ -42,6 +42,16 @@ const CONTRATO = [
   'lancamento_total_invalido',
   'lancamento_atividade_outro_dia',
   'lancamento_prazo_editar',
+  'denuncia_invalida',
+  'denuncia_duplicada',
+  'denuncia_motivo_invalido',
+  'denuncia_detalhe_invalido',
+  'bloqueio_invalido',
+  'lancamento_em_moderacao',
+  'capa_em_moderacao',
+  'denuncia_nao_encontrada',
+  'denuncia_acao_invalida',
+  'desafios_bloqueado',
 ];
 
 describe('mensagemDesafio', () => {
@@ -106,6 +116,21 @@ describe('códigos do lançamento com foto', () => {
     expect(mensagemDesafio('lancamento_total_invalido')).toEqual({ title: 'Tempo total', message: 'O tempo total deve ser de 1 min a 10 h.' });
     expect(mensagemDesafio('lancamento_atividade_outro_dia')).toEqual({ title: 'Atividades', message: 'Todas as atividades precisam ser no mesmo dia do lançamento.' });
     expect(mensagemDesafio('lancamento_prazo_editar')).toEqual({ title: 'Prazo', message: 'O prazo para editar este lançamento já passou.' });
+  });
+});
+
+describe('códigos da moderação', () => {
+  it('têm os textos do contrato', () => {
+    expect(mensagemDesafio('denuncia_invalida')).toEqual({ title: 'Denúncia', message: 'Não é possível denunciar este conteúdo.' });
+    expect(mensagemDesafio('denuncia_duplicada')).toEqual({ title: 'Denúncia', message: 'Você já denunciou este conteúdo.' });
+    expect(mensagemDesafio('denuncia_motivo_invalido')).toEqual({ title: 'Denúncia', message: 'Escolha um motivo para a denúncia.' });
+    expect(mensagemDesafio('denuncia_detalhe_invalido')).toEqual({ title: 'Denúncia', message: 'Conte o que aconteceu em até 200 caracteres.' });
+    expect(mensagemDesafio('bloqueio_invalido')).toEqual({ title: 'Bloquear', message: 'Não é possível bloquear esta pessoa.' });
+    expect(mensagemDesafio('lancamento_em_moderacao')).toEqual({ title: 'Moderação', message: 'Este lançamento está em moderação e não pode ser editado nem removido.' });
+    expect(mensagemDesafio('capa_em_moderacao')).toEqual({ title: 'Capa', message: 'A capa recebeu denúncias e não pode ser trocada até a revisão.' });
+    expect(mensagemDesafio('denuncia_nao_encontrada')).toEqual({ title: 'Denúncias', message: 'Esta denúncia já foi resolvida.' });
+    expect(mensagemDesafio('denuncia_acao_invalida')).toEqual({ title: 'Denúncias', message: 'Essa ação não vale para este conteúdo.' });
+    expect(mensagemDesafio('desafios_bloqueado')).toEqual({ title: 'Desafios', message: 'Sua conta não pode criar nem entrar em desafios.' });
   });
 });
 

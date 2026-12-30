@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { separarSecoes, subtituloCard } from './meusDesafios';
+import { paraRevisarCard, separarSecoes, subtituloCard } from './meusDesafios';
 import type { DesafioResumo } from '@/types/desafios';
 
 function resumo(p: Partial<DesafioResumo> = {}): DesafioResumo {
@@ -90,3 +90,15 @@ describe('subtituloCard', () => {
   });
 });
 
+
+describe('paraRevisarCard', () => {
+  it('dono com itens a revisar: "N para revisar"', () => {
+    expect(paraRevisarCard(resumo({ my_role: 'owner', reports_open: 1 }))).toBe('1 para revisar');
+    expect(paraRevisarCard(resumo({ my_role: 'owner', reports_open: 3 }))).toBe('3 para revisar');
+  });
+
+  it('sem itens: sem chip (quem conta é denunciasARevisar)', () => {
+    expect(paraRevisarCard(resumo({ my_role: 'owner', reports_open: 0 }))).toBeNull();
+    expect(paraRevisarCard(resumo({ my_role: 'member', reports_open: 2 }))).toBeNull();
+  });
+});

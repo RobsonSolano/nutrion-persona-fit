@@ -17,9 +17,9 @@ export async function buscarDesafio(id: string): Promise<DesafioDetalhe> {
   return data as unknown as DesafioDetalhe;
 }
 
-/** `challenge_feed_v2`, com as URLs das fotos assinadas numa única chamada por página. */
+/** `challenge_feed_v3` (com a moderação), com as URLs das fotos assinadas numa única chamada por página. */
 export async function listarFeedV2(id: string, cursor?: CursorFeed | null): Promise<LancamentoFeedV2[]> {
-  const { data, error } = await supabase.rpc('challenge_feed_v2', {
+  const { data, error } = await supabase.rpc('challenge_feed_v3', {
     p_challenge_id: id,
     p_before: cursor?.before ?? undefined,
     p_before_id: cursor?.beforeId ?? undefined,

@@ -9,7 +9,7 @@ import {
   View,
 } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
-import { ChevronLeft, ChevronRight, LogOut, Trash2 } from 'lucide-react-native';
+import { Ban, ChevronLeft, ChevronRight, LogOut, Trash2 } from 'lucide-react-native';
 import { Button, Card, ConfirmModal, Input, Screen } from '@/components/ui';
 import type { ConfirmAction } from '@/components/ui';
 import { useAlert } from '@/components/GlobalAlertProvider';
@@ -34,6 +34,7 @@ import {
 } from '@/lib/challengeForm';
 import { rotuloData } from '@/lib/cardioFormat';
 import { voltarOuIr } from '@/lib/voltarOuIr';
+import { capaTravada } from '@/lib/desafioBloqueioCapa';
 import { acaoCapaAoSalvar, capaEhFoto, temMudancaDeCapa } from '@/lib/desafioCapaEdicao';
 import {
   formDeDetalhe,
@@ -66,6 +67,25 @@ function Secao({ titulo, children, testID }: { titulo: string; children: React.R
       <Text className="text-text-muted text-[11px] font-semibold uppercase tracking-widest">{titulo}</Text>
       {children}
     </View>
+  );
+}
+
+/** Atalho para a lista de bloqueados; vale para o dono e para quem não é. */
+function SecaoPrivacidade() {
+  const router = useRouter();
+  return (
+    <Secao titulo="Privacidade" testID="ajustes-secao-privacidade">
+      <Pressable
+        testID="ajustes-bloqueados"
+        accessibilityRole="button"
+        onPress={() => router.push('/desafio/bloqueados' as Href)}
+        className="flex-row items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3.5 active:opacity-70"
+      >
+        <Ban size={18} color={colors.textDim} />
+        <Text className="text-text flex-1 text-[15px] font-semibold">Pessoas bloqueadas</Text>
+        <ChevronRight size={18} color={colors.textMuted} />
+      </Pressable>
+    </Secao>
   );
 }
 
@@ -171,6 +191,7 @@ export default function AjustesDesafioScreen() {
   const estado = d?.estado ?? 'andamento';
   const regrasEditaveis = podeEditarRegras(estado);
   const encerrado = estado === 'encerrado';
+  const capaEmModeracao = capaTravada(d);
 
   const erroNome =
     editado && (editado.nome.trim().length < NOME_MIN || editado.nome.trim().length > NOME_MAX)
@@ -329,6 +350,7 @@ export default function AjustesDesafioScreen() {
           </View>
         ) : !a.souDono ? (
           <ScrollView contentContainerStyle={{ padding: 20, gap: 16 }} showsVerticalScrollIndicator={false}>
+            <SecaoPrivacidade />
             <Card padding="md">
               <Text className="text-text-dim text-[13px] leading-relaxed">
                 Se sair, seus lançamentos deixam de contar no ranking.
@@ -376,6 +398,11 @@ export default function AjustesDesafioScreen() {
                     )}
                     {capa.verificando && <SeloVerificandoFoto testID="ajustes-capa-verificando" />}
                   </View>
+                  {capaEmModeracao && (
+                    <Text testID="ajustes-capa-em-moderacao" className="text-text-dim text-[13px]">
+                      A capa recebeu denúncias e não pode ser trocada até a revisão.
+                    </Text>
+                  )}
                   <SeletorCapa
                     prefixo="ajustes"
                     preset={editado.capa}
@@ -387,7 +414,7 @@ export default function AjustesDesafioScreen() {
                     }}
                     onFoto={() => void capa.escolher()}
                     ocupado={capa.ocupada}
-                    desabilitado={processando}
+                    desabilitado={processando || capaEmModeracao}
                   />
                   <Input
                     label="Nome"
@@ -472,6 +499,8 @@ export default function AjustesDesafioScreen() {
                 <ListaBanidos banidos={a.banidos.data ?? []} desabilitado={processando} onDesbanir={desbanir} />
               </Secao>
             )}
+
+            <SecaoPrivacidade />
 
             <Card padding="md">
               <View className="flex-row items-center gap-2 mb-2">

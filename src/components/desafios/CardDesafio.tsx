@@ -2,7 +2,7 @@ import { memo } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Award, ChevronRight, Clock } from 'lucide-react-native';
 import { posicaoCard } from '@/lib/desafioResumoPontuacao';
-import { subtituloCard } from '@/lib/meusDesafios';
+import { paraRevisarCard, subtituloCard } from '@/lib/meusDesafios';
 import { colors } from '@/lib/theme';
 import type { DesafioResumo } from '@/types/desafios';
 import Avatar from '@/components/ui/Avatar';
@@ -20,6 +20,7 @@ function CardDesafio({ resumo, onPress }: Props) {
   const posicao = posicaoCard(resumo);
   const topo = (resumo.top_members ?? []).filter((m) => m.points === undefined || m.points > 0).slice(0, 3);
   const subtitulo = subtituloCard(resumo, { semPosicao: !!posicao && !encerrado });
+  const paraRevisar = paraRevisarCard(resumo);
   const testID = `desafio-card-${resumo.challenge_id}`;
 
   if (pendente) {
@@ -95,11 +96,23 @@ function CardDesafio({ resumo, onPress }: Props) {
           <Text className="text-text-dim mt-0.5 text-xs" numberOfLines={2}>
             {subtitulo}
           </Text>
-          {resumo.pending_requests > 0 && (
-            <View className="mt-2 self-start rounded-full border border-warn/40 bg-warn/10 px-2 py-0.5">
-              <Text className="text-warn text-[11px] font-semibold">
-                {resumo.pending_requests === 1 ? '1 pedido' : `${resumo.pending_requests} pedidos`}
-              </Text>
+          {(resumo.pending_requests > 0 || !!paraRevisar) && (
+            <View className="mt-2 flex-row flex-wrap gap-1">
+              {resumo.pending_requests > 0 && (
+                <View className="rounded-full border border-warn/40 bg-warn/10 px-2 py-0.5">
+                  <Text className="text-warn text-[11px] font-semibold">
+                    {resumo.pending_requests === 1 ? '1 pedido' : `${resumo.pending_requests} pedidos`}
+                  </Text>
+                </View>
+              )}
+              {!!paraRevisar && (
+                <View
+                  testID={`${testID}-para-revisar`}
+                  className="rounded-full border border-danger/40 bg-danger/10 px-2 py-0.5"
+                >
+                  <Text className="text-danger text-[11px] font-semibold">{paraRevisar}</Text>
+                </View>
+              )}
             </View>
           )}
         </View>

@@ -1,3 +1,9 @@
+// Prefixos usados para invalidar de uma vez todas as chaves por id.
+const DESAFIO_DETALHE = ['desafio-detalhe'] as const;
+const DESAFIO_FEED = ['desafio-feed'] as const;
+const DESAFIO_LANCAMENTO = ['desafio-lancamento'] as const;
+const DESAFIO_RANKING = ['desafio-ranking'] as const;
+
 export const queryKeys = {
   profile: (userId: string) => ['profile', userId] as const,
   dailyTotals: (userId: string, day: string) =>
@@ -51,16 +57,22 @@ export const queryKeys = {
   desafiosCatalogo: () => ['desafios-catalogo'] as const,
   meusDesafios: (userId: string) => ['meus-desafios', userId] as const,
   desafiosBadge: (userId: string) => ['desafios-badge', userId] as const,
-  desafioDetalhe: (id: string) => ['desafio-detalhe', id] as const,
-  desafioFeed: (id: string) => ['desafio-feed', id] as const,
-  desafioLancamento: (entryId: string) => ['desafio-lancamento', entryId] as const,
-  desafioRankingBase: (id: string) => ['desafio-ranking', id] as const,
+  desafioDetalheTodos: () => DESAFIO_DETALHE,
+  desafioDetalhe: (id: string) => [...DESAFIO_DETALHE, id] as const,
+  desafioFeedTodos: () => DESAFIO_FEED,
+  desafioFeed: (id: string) => [...DESAFIO_FEED, id] as const,
+  desafioLancamentoTodos: () => DESAFIO_LANCAMENTO,
+  desafioLancamento: (entryId: string) => [...DESAFIO_LANCAMENTO, entryId] as const,
+  desafioRankingTodos: () => DESAFIO_RANKING,
+  desafioRankingBase: (id: string) => [...DESAFIO_RANKING, id] as const,
   desafioPrevia: (userId: string, codigo: string) => ['desafio-previa', userId, codigo] as const,
   desafioRanking: (id: string, periodo: string, ref?: string | null) =>
-    ['desafio-ranking', id, periodo, ref ?? 'hoje'] as const,
+    [...DESAFIO_RANKING, id, periodo, ref ?? 'hoje'] as const,
   desafioPedidos: (id: string) => ['desafio-pedidos', id] as const,
   desafioMembros: (id: string) => ['desafio-membros', id] as const,
   desafioBanidos: (id: string) => ['desafio-banidos', id] as const,
+  desafiosBloqueados: (userId: string) => ['desafios-bloqueados', userId] as const,
+  desafioDenuncias: (id: string) => ['desafio-denuncias', id] as const,
   desafioCapaUrl: (path: string) => ['desafio-capa-url', path] as const,
   desafioFavoritos: (userId: string) => ['desafio-favoritos', userId] as const,
   cardioLast: (userId: string) => ['cardio-last', userId] as const,

@@ -32,8 +32,10 @@ export type DesafioResumo = {
   my_rank: number | null;
   /** Só para o dono; 0 para os demais. */
   pending_requests: number;
-  /** Até 3 do topo do ranking (mesmo período do `my_rank`); vazio em futuro/pendente. */
+  /** Até 3 do topo do ranking (mesmo período do `my_rank`), sem quem eu bloqueei; vazio em futuro/pendente. */
   top_members?: TopoMembro[];
+  /** Itens (lançamentos) com denúncia a revisar; só para o dono. Ausente no servidor antigo. */
+  reports_open?: number;
 };
 
 /** Item de `my_challenges().top_members`. */
@@ -93,6 +95,15 @@ export type DesafioDetalhe = {
   invite_code: string | null;
   pending_requests: number;
   activity_rules: RegraAtividade[];
+  // Moderação: ausentes em respostas do servidor antigo.
+  /** A capa por foto foi ocultada e aguarda revisão. */
+  capa_em_revisao?: boolean;
+  capa_denunciada_por_mim?: boolean;
+  pode_denunciar_capa?: boolean;
+  /** Só para o dono: não pode trocar nem remover a capa. */
+  capa_em_moderacao?: boolean;
+  /** Itens (lançamentos) com denúncia a revisar, não o número de denúncias. */
+  reports_open?: number;
 };
 
 /** `challenge_preview(p_code)`. */
@@ -220,6 +231,8 @@ export type LancamentoFeedV2 = {
   activities: AtividadeDoLancamento[];
   /** URL assinada, preenchida no app. */
   photo_url?: string | null;
+  /** Vem de `challenge_feed_v3`. */
+  moderacao?: ModeracaoItem | null;
 };
 
 /** Atividade do detalhe, com os pontos da regra da modalidade. */
@@ -263,6 +276,9 @@ export type DetalheLancamento = {
   pontos: PontosDoLancamento;
   /** URL assinada, preenchida no app. */
   photo_url?: string | null;
+  moderacao?: ModeracaoItem | null;
+  pode_denunciar?: boolean;
+  foto_removida?: boolean;
 };
 
 /** Parâmetro `p` de `update_challenge_checkin`. */
@@ -304,4 +320,53 @@ export type AtividadeCatalogo = {
   kind: string;
   max_kmh: number | null;
   sort: number;
+};
+
+/** Como o lançamento aparece para quem está vendo. */
+export type ModeracaoItem = 'em_revisao' | 'denunciado' | 'oculto' | 'removido';
+
+export type MotivoDenuncia = 'nudez' | 'violencia' | 'odio_assedio' | 'spam' | 'nao_e_atividade' | 'outro';
+
+export type AlvoDenuncia = 'entry' | 'cover';
+
+/** Retorno de `report_content`. */
+export type ResultadoDenuncia = { ocultou: boolean; avisar_organizador: boolean };
+
+/** Linha de `list_blocked_users`. */
+export type UsuarioBloqueado = {
+  user_id: string;
+  full_name: string | null;
+  avatar_url: string | null;
+  created_at: string;
+};
+
+export type AcaoOrganizador = 'manter' | 'remover_foto' | 'remover_participante' | 'banir';
+
+/** Retorno de `resolve_report`. */
+export type ResultadoResolucao = { acao: AcaoOrganizador; foto_para_apagar: string | null };
+
+export type ContagemMotivo = { reason: MotivoDenuncia; count: number };
+
+/** Linha de `list_challenge_reports`. */
+export type DenunciaOrganizador = {
+  entry_id: string;
+  user_id: string;
+  full_name: string | null;
+  avatar_url: string | null;
+  title: string;
+  started_at: string;
+  local_day: DataISO;
+  total_minutes: number;
+  points_raw: number;
+  /** Null quando o lançamento não tem foto visível. */
+  photo_path: string | null;
+  oculto: boolean;
+  /** Pessoas distintas com denúncia aberta. */
+  denunciantes: number;
+  motivos: ContagemMotivo[];
+  detalhes: string[];
+  primeira_denuncia_at: string;
+  activities: AtividadeDoLancamento[];
+  /** URL assinada, preenchida no app. */
+  photo_url?: string | null;
 };
