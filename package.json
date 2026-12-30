@@ -65,7 +65,6 @@
     "react-native-gesture-handler": "~2.28.0",
     "react-native-maps": "1.20.1",
     "react-native-marked": "^8.0.1",
-    "react-native-pdf-to-image": "4.0.0",
     "react-native-purchases": "^10.4.4",
     "react-native-reanimated": "~4.1.1",
     "react-native-safe-area-context": "~5.6.0",
