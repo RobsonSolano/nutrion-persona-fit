@@ -429,7 +429,7 @@ autor_bloqueado boolean  -- autor em desafios_bloqueados
 - Não mexa em `src/services/desafioCapa.ts` nem em `src/lib/desafioCapaEdicao.ts`: a trava é no servidor (T40) e, na tela, só o `desabilitado` + o aviso.
 
 ### T46 — App: tela "Denúncias" do organizador
-**Onda:** 3 · **Visual:** não · **Depende de:** T41, T44, T45 · **Status:** pendente
+**Onda:** 3 · **Visual:** não · **Depende de:** T41, T44, T45 · **Status:** finalizado
 **O quê:** O organizador ganha a tela **Denúncias** do desafio: cada lançamento denunciado aparece com a foto, o título, o autor, quantas pessoas denunciaram, os motivos, os textos do "Outro" e se está oculto, e as ações **Manter**, **Remover foto**, **Remover participante** e **Banir**, cada uma com confirmação. Remover foto apaga o arquivo do storage. A tela do desafio mostra o atalho "Denúncias" com a contagem quando há algo a revisar; resolver atualiza o atalho e o selo da aba. O push da T42 abre esta tela.
 **Arquivos:** `app/desafio/[id]/denuncias.tsx`, `src/components/desafios/moderacao/CardDenuncia.tsx`, `app/desafio/[id]/index.tsx`
 **Da spec:**
@@ -460,7 +460,7 @@ autor_bloqueado boolean  -- autor em desafios_bloqueados
 - A rota `/desafio/[id]/denuncias` é a que o push da T42 abre; não registre nada em `app/_layout.tsx`.
 
 ### T47 — Banco: fila de moderação do painel e bloqueio só nos Desafios (`desafios_bloqueados`)
-**Onda:** 3 · **Visual:** não · **Depende de:** T44 · **Status:** pendente
+**Onda:** 3 · **Visual:** não · **Depende de:** T44 · **Status:** finalizado
 **O quê:** Migration nova com tudo que o painel admin precisa do banco: a fila de moderação (lançamentos e capas com denúncia aberta, de todos os desafios, mais antigos primeiro), as ações do admin (Restaurar, Remover foto, Banir do desafio, Bloquear usuário), a tabela `desafios_bloqueados` com bloquear/desbloquear/listar, e o bloqueio valendo no servidor: quem está bloqueado não cria nem pede entrada em desafios e sai, como banido, dos desafios em que participa. Com teste SQL. A tela do painel fica fora (repo `painel/`).
 **Arquivos:** `supabase/migrations/20261231140000_desafios_moderacao_admin.sql`, `supabase/tests/desafios_moderacao_admin.test.sql`
 **Da spec:**
