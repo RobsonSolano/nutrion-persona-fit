@@ -5,6 +5,7 @@
  * Módulo puro, sem import Deno nem URL: roda no Deno e no vitest.
  */
 
+import { isNoText } from './importVision.ts';
 import { joinPdfPages, type PdfLayoutPage, type RawPdfPage, type RawPdfTextItem } from './pdfLayout.ts';
 
 /** Espelho no app em `src/lib/pdfImport.ts`: manter iguais. */
@@ -29,6 +30,82 @@ export function parsePdfInput(body: {
   if (typeof base64 !== 'string' || !base64) return { ok: false };
   if (Array.isArray(body.images) && body.images.length > 0) return { ok: false };
   return { ok: true, pdf: { base64, name: typeof name === 'string' ? name.slice(0, NAME_MAX) : '' } };
+}
+
+/** Limite da Groq para imagem em base64. */
+const PAGE_IMAGE_MAX_BYTES = 4 * 1024 * 1024;
+const TOTAL_PAGES_MAX = 10_000;
+
+export type PageImage = { base64: string; mime: 'image/jpeg'; page: number };
+export type PageText = { page: number; text: string };
+
+export type PageImagesInput =
+  | { ok: true; pages: null }
+  | { ok: true; pages: PageImage[]; pdfPagesText: PageText[]; totalPages: number }
+  | { ok: false };
+
+/** 2º envio do PDF escaneado: as páginas em imagem (até 6, separadas do limite
+ *  de fotos), o texto das outras e o total. `pages: null` = corpo sem elas. */
+export function parsePageImagesInput(body: {
+  page_images?: unknown;
+  pdf_pages_text?: unknown;
+  pdf_total_pages?: unknown;
+  pdf?: unknown;
+  images?: unknown;
+}): PageImagesInput {
+  const { page_images: list, pdf_total_pages: total } = body;
+  if (list === undefined || list === null) return { ok: true, pages: null };
+  if (!Array.isArray(list) || list.length === 0 || list.length > PDF_LIMITS.maxScannedPages) return { ok: false };
+  if (body.pdf || (Array.isArray(body.images) && body.images.length > 0)) return { ok: false };
+  if (!Number.isInteger(total) || (total as number) < 1 || (total as number) > TOTAL_PAGES_MAX) return { ok: false };
+  const isPage = (n: unknown) => Number.isInteger(n) && (n as number) >= 1 && (n as number) <= (total as number);
+
+  const pages: PageImage[] = [];
+  const seen = new Set<number>();
+  for (const item of list) {
+    const { base64, mime, page } = (item ?? {}) as Partial<PageImage>;
+    if (typeof base64 !== 'string' || !base64 || decodedSize(base64) > PAGE_IMAGE_MAX_BYTES) return { ok: false };
+    if (mime !== 'image/jpeg' || !isPage(page) || seen.has(page!)) return { ok: false };
+    seen.add(page!);
+    pages.push({ base64, mime, page: page! });
+  }
+
+  const texts = body.pdf_pages_text ?? [];
+  if (!Array.isArray(texts) || texts.length > (total as number)) return { ok: false };
+  const pdfPagesText: PageText[] = [];
+  const seenText = new Set<number>();
+  let chars = 0;
+  for (const item of texts) {
+    const { page, text } = (item ?? {}) as Partial<PageText>;
+    if (!isPage(page) || typeof text !== 'string' || seenText.has(page!)) return { ok: false };
+    seenText.add(page!);
+    chars += text.length;
+    pdfPagesText.push({ page: page!, text });
+  }
+  if (chars > PDF_LIMITS.maxText) return { ok: false };
+
+  return { ok: true, pages: pages.sort((a, b) => a.page - b.page), pdfPagesText, totalPages: total as number };
+}
+
+/** Texto das páginas e transcrições num só material, na ordem das páginas. */
+export function mergePdfMaterial(pdfPagesText: PageText[], transcribed: PageText[]): string {
+  const read = transcribed
+    .map(({ page, text }) => ({ page, text: text.trim() }))
+    .filter(({ text }) => text && !isNoText(text));
+  return joinPdfPages([...pdfPagesText, ...read], PDF_LIMITS.maxText);
+}
+
+/** Corta o texto das páginas para o total não passar do limite, em linha inteira. */
+function limitPageTexts(pages: PageText[], max: number): PageText[] {
+  let left = max;
+  const out: PageText[] = [];
+  for (const { page, text } of pages) {
+    const cut = text.length <= left ? text : text.slice(0, Math.max(0, text.lastIndexOf('\n', left))).trimEnd();
+    if (cut) out.push({ page, text: cut });
+    if (cut.length < text.length) break;
+    left -= cut.length;
+  }
+  return out;
 }
 
 /** Tamanho em bytes sem decodificar: recusa o arquivo grande antes de gastar memória. */
@@ -123,6 +200,9 @@ export function planPdfImport(
   return {
     kind: 'paginas',
     needs_page_images: scanned.slice(0, PDF_LIMITS.maxScannedPages),
-    pdf_pages_text: layout.pages.filter((p) => p.hasText).map(({ page, text }) => ({ page, text })),
+    pdf_pages_text: limitPageTexts(
+      layout.pages.filter((p) => p.hasText).map(({ page, text }) => ({ page, text })),
+      PDF_LIMITS.maxText,
+    ),
   };
 }

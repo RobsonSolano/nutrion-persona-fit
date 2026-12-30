@@ -103,13 +103,20 @@ export async function importWorkoutFromAi(params: {
   maxWorkouts?: number;
   /** PDF em base64; com ele as imagens não vão (a edge recusa os dois juntos). */
   pdf?: { base64: string; name: string };
+  /** 2º envio do PDF escaneado: páginas em imagem, texto das outras e total. */
+  pageImages?: { base64: string; mime: 'image/jpeg'; page: number }[];
+  pdfPagesText?: NeedsPageImages['pdf_pages_text'];
+  pdfTotalPages?: number;
 }): Promise<ImportResult | NeedsPageImages> {
   const { data, error } = await supabase.functions.invoke<ImportResult | NeedsPageImages>(
     'coach-import-workout-ai',
     {
       body: {
-        images: params.pdf ? [] : params.images,
+        images: params.pdf || params.pageImages ? [] : params.images,
         pdf: params.pdf,
+        page_images: params.pageImages,
+        pdf_pages_text: params.pdfPagesText,
+        pdf_total_pages: params.pdfTotalPages,
         text: params.text,
         destination: params.destination,
         student_id: params.studentId,

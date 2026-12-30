@@ -4,6 +4,7 @@
 // (ver UpdateGate.tsx).
 import { requireOptionalNativeModule } from 'expo';
 import * as FileSystem from 'expo-file-system/legacy';
+import { readFileAsBase64 } from './uploadFile';
 
 /** Módulo próprio `modules/pdf-pages`. */
 type PdfPagesModule = {
@@ -65,6 +66,30 @@ export async function getPdfPageCount(uri: string): Promise<number | 'protegido'
     return await mod.getPageCount(uri);
   } catch (err) {
     return (err as { code?: unknown } | null)?.code === 'ERR_PDF_PASSWORD' ? 'protegido' : null;
+  }
+}
+
+/** Páginas do PDF em JPEG (mesma largura e compressão das fotos). `uri` é o
+ *  arquivo gerado, que quem chama apaga (CA-26). */
+export async function renderPdfPages(
+  uri: string,
+  pages: number[],
+): Promise<{ page: number; uri: string; base64: string }[]> {
+  const mod = pdfPagesModule();
+  if (!mod) throw new Error('PdfPages indisponível');
+  // Sobras de um app morto no meio de uma importação anterior.
+  await deleteCacheFiles([`${FileSystem.cacheDirectory}PdfPages/`]);
+  const rendered = await mod.renderPages(uri, { maxWidth: 1280, format: 'jpeg', quality: 0.8, pages });
+  try {
+    const out: { page: number; uri: string; base64: string }[] = [];
+    // Um de cada vez: várias páginas em base64 pesam na memória.
+    for (const r of rendered) {
+      out.push({ page: r.page, uri: r.uri, base64: await readFileAsBase64(r.uri) });
+    }
+    return out;
+  } catch (err) {
+    await deleteCacheFiles(rendered.map((r) => r.uri));
+    throw err;
   }
 }
 

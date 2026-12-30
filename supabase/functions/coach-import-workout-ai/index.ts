@@ -8,7 +8,8 @@
 //
 // PDF com texto é lido aqui (`_shared/importPdf.ts` + `pdfLayout.ts`) e segue
 // pelo caminho de texto. Com página escaneada responde `needs_page_images`, sem
-// IA e sem cota. PDF que não abre → 422.
+// IA e sem cota. PDF que não abre → 422. No 2º envio (`page_images`) cada página
+// é transcrita como foto, junta com o texto das outras e conta uma importação.
 //
 // Ficha que não cabe → 413 `ficha_muito_grande` (não conta na cota) e o app
 // oferece importar só os primeiros treinos (`max_workouts`) ou enviar separado.
@@ -49,6 +50,8 @@ import {
   base64ToBytes,
   decodedSize,
   extractPdfPages,
+  mergePdfMaterial,
+  parsePageImagesInput,
   parsePdfInput,
   planPdfImport,
   type PdfInput,
@@ -78,6 +81,9 @@ type Body = {
   images?: unknown;
   text?: unknown;
   pdf?: unknown;
+  page_images?: unknown;
+  pdf_pages_text?: unknown;
+  pdf_total_pages?: unknown;
   max_workouts?: unknown;
   destination: 'aluno' | 'template';
   student_id?: string;
@@ -136,7 +142,9 @@ serve(async (req: Request) => {
     const pdfInput = parsePdfInput(body);
     if (!pdfInput.ok) return json({ error: 'invalid_body' }, 400);
     const { pdf } = pdfInput;
-    if (images.length === 0 && !text && !pdf) {
+    const scanned = parsePageImagesInput(body);
+    if (!scanned.ok) return json({ error: 'invalid_body' }, 400);
+    if (images.length === 0 && !text && !pdf && !scanned.pages) {
       return json(
         {
           error: 'empty_input',
@@ -196,19 +204,32 @@ serve(async (req: Request) => {
       return json({ error: 'daily_limit', limit, tier: ent.tier }, 429);
     }
 
-    const imageCount = images.length;
+    // Fotos ou páginas escaneadas do PDF (nunca as duas).
+    const visionImages = scanned.pages ?? images;
     /** `pages` do aviso "Ficha muito grande": imagens enviadas ou páginas do PDF. */
-    let pageCount = imageCount;
+    let pageCount = scanned.pages ? scanned.totalPages : images.length;
+    /** Material lido pela visão, com o marcador de imagem ou de página. */
+    const visionMaterial = (transcriptions: string[]) =>
+      scanned.pages
+        ? mergePdfMaterial(
+            scanned.pdfPagesText,
+            transcriptions.map((t, i) => ({ page: scanned.pages[i].page, text: t })),
+          )
+        : joinTranscriptions(transcriptions);
     let visionTokens = 0;
     // Não conta na cota (só `success` conta) e o app mostra o aviso com opções.
-    const tooLarge = async (reason: TooLargeReason, material: string, tokens = visionTokens) => {
+    const tooLarge = async (
+      reason: TooLargeReason,
+      material: string,
+      { tokens = visionTokens, partial = false } = {},
+    ) => {
       console.error('[coach-import-workout-ai] ficha muito grande:', reason);
       await logEvent(supabaseService, caller.id, startedAt, {
         status: 'error',
         errorCode: 'ficha_muito_grande',
         tokens: tokens || null,
       });
-      return json(fichaMuitoGrandeBody({ reason, pages: pageCount, material }), 413);
+      return json(fichaMuitoGrandeBody({ reason, pages: pageCount, material, partial }), 413);
     };
     // PDF: depois da cota e antes do circuit breaker (pedir as páginas
     // escaneadas não usa IA).
@@ -301,10 +322,10 @@ serve(async (req: Request) => {
       return json({ error: 'ai_failed' }, 502);
     };
 
-    // Etapa 1 (só com foto): transcrever cada imagem no modelo de visão.
+    // Etapa 1 (foto ou página escaneada): transcrever cada uma no modelo de visão.
     let combined = [text, pdfText].filter(Boolean).join('\n\n');
-    if (imageCount > 0) {
-      const vision = await transcribeImages(images, maxWorkouts, {
+    if (visionImages.length > 0) {
+      const vision = await transcribeImages(visionImages, maxWorkouts, {
         call: async (payload) =>
           (
             await groqFetchWithFailover(GROQ_URL, GROQ_API_KEY, [VISION_MODEL], payload, {
@@ -315,13 +336,13 @@ serve(async (req: Request) => {
       visionTokens = vision.tokens;
       if (!vision.ok) {
         if (vision.error === 'ficha_muito_grande') {
-          return tooLarge(vision.reason, joinTranscriptions(vision.pages));
+          return tooLarge(vision.reason, visionMaterial(vision.pages), { partial: true });
         }
         console.error('[coach-import-workout-ai] vision:', vision.error);
         if (vision.error === 'rate_limit') return rateLimited(vision.retryAfterSeconds);
         return aiFailed(vision.status);
       }
-      combined = [text, joinTranscriptions(vision.pages)].filter(Boolean).join('\n\n');
+      combined = [text, visionMaterial(vision.pages)].filter(Boolean).join('\n\n');
     }
 
     const prepared = prepareMaterial(combined, maxWorkouts);
@@ -389,7 +410,7 @@ serve(async (req: Request) => {
 
     // JSON cortado no max_tokens: a ficha rende mais saída do que cabe.
     if (groqJson.choices?.[0]?.finish_reason === 'length') {
-      return tooLarge('saida', material, tokens ?? 0);
+      return tooLarge('saida', material, { tokens: tokens ?? 0 });
     }
 
     const result = processImportOutput(content, catalog, caller.id, {

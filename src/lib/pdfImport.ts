@@ -1,7 +1,7 @@
 // Limites e textos da importação de PDF conferidos no app. Os limites espelham
 // supabase/functions/_shared/importPdf.ts (a edge confere de novo): manter iguais.
 import { virgula } from './cardioFormat';
-import { FIRST_WORKOUTS } from './importTooLarge';
+import { FIRST_WORKOUTS, fichaMuitoGrandeAlert, type FichaMuitoGrandeError } from './importTooLarge';
 
 export const PDF_MAX_BYTES = 10 * 1024 * 1024;
 export const PDF_MAX_PAGES = 12;
@@ -57,12 +57,15 @@ export function pdfErrorAlert(kind: PdfErrorKind) {
   } as const;
 }
 
-/** Até o app converter as páginas escaneadas em imagem no celular. */
+/** Build sem o módulo que converte as páginas em imagem. */
 export const PDF_SCANNED_ALERT = {
   title: 'PDF escaneado',
-  message: 'Este PDF tem páginas escaneadas. Por enquanto, mande essas páginas como foto.',
+  message: 'Este PDF tem páginas escaneadas. Mande essas páginas como foto.',
   type: 'info',
 } as const;
+
+const SPLIT_PDF = 'Divida o PDF ou mande as páginas do treino como foto.';
+const FIRST_AS_IMAGE = `Você pode importar só os ${FIRST_WORKOUTS} primeiros treinos (as primeiras páginas vão como imagem) ou enviar os treinos separados.`;
 
 export type PdfLimitReason = 'tamanho' | 'paginas';
 
@@ -84,17 +87,19 @@ export function formatPdfSize(bytes: number): string {
   return kb < 1024 ? `${kb} KB` : `${virgula(bytes / MB, 1)} MB`;
 }
 
+/** `canRender`: o app consegue mandar as primeiras páginas como imagem. */
 export function pdfLimitAlert(
   reason: PdfLimitReason,
   { size, pages }: { size: number; pages: number | null },
+  { canRender = false }: { canRender?: boolean } = {},
 ) {
   if (reason === 'tamanho') {
     // Arredonda para cima: 10 MB e um byte não pode aparecer como "10,0 MB".
     const mb = virgula(Math.ceil((size / MB) * 10) / 10, 1);
     return {
       title: 'Ficha muito grande',
-      message: `O PDF tem ${mb} MB e o limite é ${PDF_MAX_MB} MB. Divida o PDF ou mande as páginas do treino como foto.`,
-      canFirst: false,
+      message: `O PDF tem ${mb} MB e o limite é ${PDF_MAX_MB} MB. ${canRender ? FIRST_AS_IMAGE : SPLIT_PDF}`,
+      canFirst: canRender,
     };
   }
   return {
@@ -109,4 +114,41 @@ export function noWorkoutsMessage(pdfAvailable: boolean): string {
   const base =
     'A IA não encontrou treinos no material enviado. Tente com imagens mais nítidas ou descrição mais detalhada. Fotos nítidas, uma página por foto.';
   return pdfAvailable ? base : `${base} Se for PDF, atualize o app.`;
+}
+
+/** Aviso do 413 de um envio de PDF. `pages` 0 = a edge recusou o arquivo pelo
+ *  tamanho, antes de abrir: reenviar o mesmo arquivo não adianta, só imagens. */
+export function pdfTooLargeAlert(
+  err: FichaMuitoGrandeError,
+  {
+    firstTried,
+    pdf,
+    canRender,
+  }: { firstTried: boolean; pdf: { size: number; pages: number | null }; canRender: boolean },
+) {
+  if (err.pages !== 0) return fichaMuitoGrandeAlert(err, firstTried, 'pdf');
+  const canFirst = canRender && !firstTried;
+  // O app mediu até 10 MB: não mostra um tamanho que desminta o aviso.
+  if (pdf.size <= PDF_MAX_BYTES) {
+    return {
+      title: 'Ficha muito grande',
+      message: `O PDF passou do limite de ${PDF_MAX_MB} MB. ${canFirst ? FIRST_AS_IMAGE : SPLIT_PDF}`,
+      canFirst,
+    };
+  }
+  return pdfLimitAlert('tamanho', pdf, { canRender: canFirst });
+}
+
+/** Páginas que vão como imagem num PDF grande demais para subir inteiro. */
+export function firstPagesToRender(totalPages: number): number[] {
+  return Array.from({ length: Math.min(totalPages, PDF_MAX_SCANNED_PAGES) }, (_, i) => i + 1);
+}
+
+/** "página N" na prévia é só de PDF; na foto o número seria o da imagem. */
+export function keepPdfSourcePages<T extends { workouts: { source_pages?: number[] }[] }>(
+  result: T,
+  fromPdf: boolean,
+): T {
+  if (fromPdf) return result;
+  return { ...result, workouts: result.workouts.map((w) => ({ ...w, source_pages: [] })) };
 }

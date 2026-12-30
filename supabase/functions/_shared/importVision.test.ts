@@ -303,6 +303,12 @@ describe('fichaMuitoGrandeBody', () => {
     });
   });
 
+  it('leitura interrompida: não informa a contagem parcial de treinos', () => {
+    const body = fichaMuitoGrandeBody({ reason: 'paginas', pages: 4, material: FICHA_3, partial: true });
+    expect(body.pages).toBe(4);
+    expect(body.workouts_detected).toBeNull();
+  });
+
   it('sem título reconhecível, treinos detectados é null', () => {
     expect(fichaMuitoGrandeBody({ reason: 'entrada', pages: 0, material: 'supino' }).workouts_detected).toBeNull();
   });

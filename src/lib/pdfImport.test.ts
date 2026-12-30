@@ -4,6 +4,10 @@ import {
   PDF_MAX_PAGES,
   PDF_MAX_SCANNED_PAGES,
   checkPdfLimits,
+  firstPagesToRender,
+  keepPdfSourcePages,
+  pdfTooLargeAlert,
+  PDF_SCANNED_ALERT,
   formatPdfSize,
   noWorkoutsMessage,
   pdfErrorAlert,
@@ -11,6 +15,7 @@ import {
   pdfLimitAlert,
   PdfImportError,
 } from './pdfImport';
+import { FichaMuitoGrandeError, fichaMuitoGrandeAlert } from './importTooLarge';
 
 const MB = 1024 * 1024;
 
@@ -50,6 +55,15 @@ describe('pdfLimitAlert', () => {
       message:
         'O PDF tem 13,6 MB e o limite é 10 MB. Divida o PDF ou mande as páginas do treino como foto.',
       canFirst: false,
+    });
+  });
+
+  it('tamanho com renderizador: oferece os 5 primeiros', () => {
+    expect(pdfLimitAlert('tamanho', { size: 13.6 * MB, pages: 3 }, { canRender: true })).toEqual({
+      title: 'Ficha muito grande',
+      message:
+        'O PDF tem 13,6 MB e o limite é 10 MB. Você pode importar só os 5 primeiros treinos (as primeiras páginas vão como imagem) ou enviar os treinos separados.',
+      canFirst: true,
     });
   });
 
@@ -104,6 +118,66 @@ describe('erros do PDF vindos da edge', () => {
       title: 'Não consegui abrir o PDF',
       message: 'Exporte o PDF de novo e tente outra vez, ou mande as páginas como foto.',
       type: 'warning',
+    });
+  });
+});
+
+describe('pdfTooLargeAlert', () => {
+  const pdf = { size: 9 * MB, pages: 3 };
+
+  it('413 com páginas usa o aviso de ficha grande do PDF', () => {
+    const err = new FichaMuitoGrandeError({ pages: 3, workoutsDetected: 8 });
+    expect(pdfTooLargeAlert(err, { firstTried: false, pdf, canRender: true })).toEqual(
+      fichaMuitoGrandeAlert(err, false, 'pdf'),
+    );
+  });
+
+  it('413 com 0 páginas é o arquivo grande demais para a edge', () => {
+    const err = new FichaMuitoGrandeError({ pages: 0 });
+    expect(pdfTooLargeAlert(err, { firstTried: false, pdf, canRender: false })).toEqual({
+      title: 'Ficha muito grande',
+      message: 'O PDF passou do limite de 10 MB. Divida o PDF ou mande as páginas do treino como foto.',
+      canFirst: false,
+    });
+    expect(pdfTooLargeAlert(err, { firstTried: false, pdf, canRender: true }).canFirst).toBe(true);
+    expect(pdfTooLargeAlert(err, { firstTried: true, pdf, canRender: true }).canFirst).toBe(false);
+  });
+});
+
+describe('firstPagesToRender', () => {
+  it('as primeiras 6, ou menos se o PDF tiver menos', () => {
+    expect(firstPagesToRender(20)).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(firstPagesToRender(2)).toEqual([1, 2]);
+  });
+});
+
+describe('keepPdfSourcePages', () => {
+  const resposta = {
+    general_notes: 'x',
+    workouts: [{ name: 'A', source_pages: [2] }, { name: 'B' }],
+  };
+
+  it('PDF mantém a página de origem', () => {
+    expect(keepPdfSourcePages(resposta, true)).toBe(resposta);
+  });
+
+  it('foto e texto perdem a página de origem (não há "página N" na prévia)', () => {
+    expect(keepPdfSourcePages(resposta, false)).toEqual({
+      general_notes: 'x',
+      workouts: [
+        { name: 'A', source_pages: [] },
+        { name: 'B', source_pages: [] },
+      ],
+    });
+  });
+});
+
+describe('PDF escaneado sem renderizador', () => {
+  it('manda as páginas como foto', () => {
+    expect(PDF_SCANNED_ALERT).toEqual({
+      title: 'PDF escaneado',
+      message: 'Este PDF tem páginas escaneadas. Mande essas páginas como foto.',
+      type: 'info',
     });
   });
 });

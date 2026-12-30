@@ -40,6 +40,7 @@ import {
   isNeedsPageImages,
   type ImportImage,
   type ImportResult,
+  type NeedsPageImages,
   type SavedWorkout,
 } from '@/services/workoutImport';
 import ImportWorkoutPreview from '@/components/coach/ImportWorkoutPreview';
@@ -55,11 +56,14 @@ import {
 } from '@/lib/importTooLarge';
 import {
   checkPdfLimits,
+  firstPagesToRender,
   formatPdfSize,
+  keepPdfSourcePages,
   noWorkoutsMessage,
   pdfErrorAlert,
   pdfLimitAlert,
   PdfImportError,
+  pdfTooLargeAlert,
   PDF_MAX_BYTES,
   PDF_MAX_MB,
   PDF_MAX_PAGES,
@@ -71,7 +75,9 @@ import {
   deleteCacheFiles,
   getPdfPageCount,
   pdfImportAvailable,
+  pdfRenderAvailable,
   pickPdf,
+  renderPdfPages,
   type PickedPdf,
 } from '@/lib/pdfNative';
 
@@ -79,6 +85,9 @@ const MAX_IMAGES = 3;
 const TARGET_WIDTH = 1280;
 
 type Phase = 'setup' | 'extracting' | 'preview' | 'saving';
+
+/** Etapa do PDF escaneado; null = envio comum. */
+type ScanStep = 'convertendo' | 'lendo' | null;
 
 type LocalImage = {
   uri: string;
@@ -109,6 +118,7 @@ export default function ImportWorkoutScreen() {
   const [images, setImages] = useState<LocalImage[]>([]);
   const [text, setText] = useState('');
   const [result, setResult] = useState<ImportResult | null>(null);
+  const [scanStep, setScanStep] = useState<ScanStep>(null);
   /** Aviso "Ficha muito grande" aberto. */
   const [tooLarge, setTooLarge] = useState<{
     title: string;
@@ -122,6 +132,8 @@ export default function ImportWorkoutScreen() {
   const pdfRef = useRef<LocalPdf | null>(null);
   const pickingPdf = useRef(false);
   const mounted = useRef(true);
+  /** JPEGs das páginas gerados no cache, ainda não apagados. */
+  const pageFiles = useRef<string[]>([]);
   const pdfAvailable = pdfImportAvailable();
 
   // O cache do PDF não sobrevive à tela (CA-26).
@@ -130,6 +142,7 @@ export default function ImportWorkoutScreen() {
     return () => {
       mounted.current = false;
       if (pdfRef.current) void deleteCacheFiles([pdfRef.current.uri]);
+      void deleteCacheFiles(pageFiles.current);
     };
   }, []);
 
@@ -147,9 +160,7 @@ export default function ImportWorkoutScreen() {
     try {
       const picked = await pickPdf();
       if (!picked) return;
-      // Acima de 10 MB nem abre o arquivo para contar as páginas.
-      const count =
-        picked.size > PDF_MAX_BYTES ? null : await getPdfPageCount(picked.uri);
+      const count = await getPdfPageCount(picked.uri);
       if (!mounted.current) {
         void deleteCacheFiles([picked.uri]);
         return;
@@ -162,7 +173,9 @@ export default function ImportWorkoutScreen() {
       const next: LocalPdf = { ...picked, pages: count };
       const check = checkPdfLimits(next);
       if (!check.ok) {
-        const content = pdfLimitAlert(check.reason, next);
+        const content = pdfLimitAlert(check.reason, next, {
+          canRender: pdfRenderAvailable(),
+        });
         // Só fica anexado se der para importar os primeiros treinos.
         if (content.canFirst) replacePdf(next);
         else void deleteCacheFiles([next.uri]);
@@ -244,7 +257,25 @@ export default function ImportWorkoutScreen() {
     });
   }
 
-  async function handleGenerate(maxWorkouts?: number) {
+  /** Converte as páginas em imagem. null = falhou (já avisou) ou a tela saiu. */
+  async function renderPages(uri: string, pages: number[]) {
+    setScanStep('convertendo');
+    try {
+      const rendered = await renderPdfPages(uri, pages);
+      pageFiles.current = rendered.map((p) => p.uri);
+      // Saiu da tela no meio da conversão: não envia (o `finally` apaga).
+      return mounted.current ? rendered : null;
+    } catch (err) {
+      // Mensagem fixa: o erro nativo não vai para a tela.
+      if (mounted.current) {
+        const protegido = (err as { code?: unknown } | null)?.code === 'ERR_PDF_PASSWORD';
+        alert.showAlert(protegido ? PDF_PROTECTED_ALERT : PDF_OPEN_ERROR_ALERT);
+      }
+      return null;
+    }
+  }
+
+  async function handleGenerate(requested?: number) {
     if (aiCoachLocked) {
       openPaywall('coach_import_workout');
       return;
@@ -262,38 +293,92 @@ export default function ImportWorkoutScreen() {
       showImportLimit(importUsage.limit, importUsage.tier);
       return;
     }
+    // PDF acima de 10 MB não sobe inteiro: só os primeiros treinos, em imagem.
+    const oversized = !!sendingPdf && sendingPdf.size > PDF_MAX_BYTES;
+    const maxWorkouts = oversized ? FIRST_WORKOUTS : requested;
+    setScanStep(null);
     setPhase('extracting');
     // O PDF só fica anexado se ainda der para reenviar com os primeiros treinos.
     let keepPdf = false;
     try {
-      let pdfPayload: { base64: string; name: string } | undefined;
-      if (sendingPdf) {
-        try {
-          pdfPayload = {
-            base64: await readFileAsBase64(sendingPdf.uri),
-            name: sendingPdf.name,
-          };
-        } catch {
-          setPhase('setup');
-          alert.showAlert(PDF_OPEN_ERROR_ALERT);
-          return;
-        }
-      }
-      const apiImages: ImportImage[] = images.map((i) => ({
-        base64: i.base64,
-        mime: i.mime,
-      }));
-      const data = await importMutation.mutateAsync({
-        images: apiImages,
+      const common = {
         text: text.trim(),
         destination,
         studentId,
         maxWorkouts,
-        pdf: pdfPayload,
-      });
-      if (isNeedsPageImages(data)) {
+      } as const;
+      /** Envia as páginas do PDF como imagem. null = não deu (já tratado). */
+      const sendPages = async (
+        uri: string,
+        pages: number[],
+        pdfPagesText: { page: number; text: string }[],
+        pdfTotalPages: number,
+      ) => {
+        const rendered = await renderPages(uri, pages);
+        if (!rendered) return null;
+        setScanStep('lendo');
+        return importMutation.mutateAsync({
+          ...common,
+          images: [],
+          pageImages: rendered.map((p) => ({
+            base64: p.base64,
+            mime: 'image/jpeg' as const,
+            page: p.page,
+          })),
+          pdfPagesText,
+          pdfTotalPages,
+        });
+      };
+
+      let data: ImportResult | NeedsPageImages | null;
+      if (sendingPdf && oversized) {
+        const total = sendingPdf.pages;
+        if (total === null) {
+          setPhase('setup');
+          alert.showAlert(PDF_OPEN_ERROR_ALERT);
+          return;
+        }
+        data = await sendPages(sendingPdf.uri, firstPagesToRender(total), [], total);
+      } else {
+        let pdfPayload: { base64: string; name: string } | undefined;
+        if (sendingPdf) {
+          try {
+            pdfPayload = {
+              base64: await readFileAsBase64(sendingPdf.uri),
+              name: sendingPdf.name,
+            };
+          } catch {
+            setPhase('setup');
+            alert.showAlert(PDF_OPEN_ERROR_ALERT);
+            return;
+          }
+        }
+        const apiImages: ImportImage[] = images.map((i) => ({
+          base64: i.base64,
+          mime: i.mime,
+        }));
+        data = await importMutation.mutateAsync({
+          ...common,
+          images: apiImages,
+          pdf: pdfPayload,
+        });
+        if (sendingPdf && isNeedsPageImages(data)) {
+          if (!pdfRenderAvailable()) {
+            setPhase('setup');
+            alert.showAlert(PDF_SCANNED_ALERT);
+            return;
+          }
+          data = await sendPages(
+            sendingPdf.uri,
+            data.needs_page_images,
+            data.pdf_pages_text,
+            data.pdf_total_pages,
+          );
+        }
+      }
+      // O 2º envio nunca pede páginas de novo.
+      if (!data || isNeedsPageImages(data)) {
         setPhase('setup');
-        alert.showAlert(PDF_SCANNED_ALERT);
         return;
       }
       // Sem treino mas com trechos crus, a prévia abre vazia.
@@ -306,7 +391,7 @@ export default function ImportWorkoutScreen() {
         });
         return;
       }
-      setResult(data);
+      setResult(keepPdfSourcePages(data, !!sendingPdf));
       setPhase('preview');
     } catch (err) {
       setPhase('setup');
@@ -319,11 +404,14 @@ export default function ImportWorkoutScreen() {
         return;
       }
       if (err instanceof FichaMuitoGrandeError) {
-        const content = fichaMuitoGrandeAlert(
-          err,
-          maxWorkouts !== undefined,
-          sendingPdf ? 'pdf' : 'imagens',
-        );
+        const firstTried = maxWorkouts !== undefined;
+        const content = sendingPdf
+          ? pdfTooLargeAlert(err, {
+              firstTried,
+              pdf: sendingPdf,
+              canRender: pdfRenderAvailable(),
+            })
+          : fichaMuitoGrandeAlert(err, firstTried);
         keepPdf = content.canFirst;
         setTooLarge({ ...content, isPdf: !!sendingPdf, discardPdf: !!sendingPdf });
         return;
@@ -334,8 +422,12 @@ export default function ImportWorkoutScreen() {
       }
       alert.showError(err);
     } finally {
-      // Terminou (sucesso ou erro): apaga o arquivo do cache e solta o base64
+      // Terminou (sucesso ou erro): apaga os arquivos do cache e solta o base64
       // guardado pela mutação.
+      if (pageFiles.current.length > 0) {
+        void deleteCacheFiles(pageFiles.current);
+        pageFiles.current = [];
+      }
       if (sendingPdf) {
         importMutation.reset();
         if (!keepPdf) replacePdf(null);
@@ -371,7 +463,11 @@ export default function ImportWorkoutScreen() {
     return (
       <FullScreen
         title={
-          pdf
+          scanStep === 'convertendo'
+            ? 'Convertendo as páginas escaneadas…'
+            : scanStep === 'lendo'
+            ? 'Lendo as páginas com IA… pode levar até 2 minutos.'
+            : pdf
             ? 'Lendo o PDF com IA…'
             : images.length > 1
             ? 'Lendo as imagens com IA… com várias fotos pode levar até 2 minutos.'

@@ -62,6 +62,9 @@ function transcriptionPayload(dataUrl: string, maxTokens: number) {
 
 const NO_TEXT = /^sem texto\.?$/i;
 
+/** Resposta da visão para imagem sem texto de treino. */
+export const isNoText = (transcription: string) => NO_TEXT.test(transcription);
+
 /** Junta as transcrições na ordem, com marcador por imagem (o número da imagem
  *  vira `source_pages` na etapa de texto). */
 export function joinTranscriptions(pages: string[]): string {
@@ -224,16 +227,19 @@ export function fichaMuitoGrandeBody({
   reason,
   pages,
   material,
+  partial = false,
 }: {
   reason: TooLargeReason;
   pages: number;
   material: string;
+  /** A leitura parou antes do fim: os treinos contados não são os da ficha. */
+  partial?: boolean;
 }) {
   return {
     error: 'ficha_muito_grande' as const,
     reason,
     detail: 'Ficha muito grande: passou do que a IA consegue ler de uma vez.',
     pages,
-    workouts_detected: countWorkoutHeadings(material) || null,
+    workouts_detected: partial ? null : countWorkoutHeadings(material) || null,
   };
 }
