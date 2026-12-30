@@ -22,7 +22,7 @@ export function varianteDaConfirmacao(acao: AcaoOrganizador) {
   return VARIANTE_CONFIRMACAO[acao];
 }
 
-/** Número do atalho "Denúncias" (denúncias abertas, como vem do servidor); 0 esconde o atalho. */
+/** Número do atalho "Denúncias" (itens a revisar, como vem do servidor); 0 esconde o atalho. */
 export function denunciasARevisar(
   d: Pick<DesafioDetalhe, 'my_role' | 'reports_open'> | undefined,
 ): number {

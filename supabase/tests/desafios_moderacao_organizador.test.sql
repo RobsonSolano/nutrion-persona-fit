@@ -1,7 +1,8 @@
 -- =====================================================================
 -- Teste do banco dos Desafios, Fase 2 / T44 (2026-12-31): revisão pelo organizador
--- Cobre: list_challenge_reports, resolve_report (as quatro ações), selo e reports_open somando
---        denúncias e a policy de storage que apaga a foto removida pela moderação.
+-- Cobre: list_challenge_reports, resolve_report (as quatro ações; remover participante e banir
+--        deixam o lançamento "removido" de vez), selo, reports_open do detalhe e de my_challenges
+--        contando itens (não denúncias) e a policy de storage que apaga a foto removida.
 --
 -- Transacional + ROLLBACK: não polui o banco. Rodar contra o LOCAL, depois de aplicar as
 -- migrations até 20261231130000_desafios_moderacao_organizador.sql:
@@ -152,6 +153,24 @@ begin
   return v;
 end;
 $$;
+create function public._t_meus(p_user int, p_c int) returns jsonb language plpgsql as $$
+declare v jsonb;
+begin
+  perform public._t_as(public._t_u(p_user));
+  select to_jsonb(m) into v from public.my_challenges() m where m.challenge_id = public._t_c(p_c);
+  perform public._t_as(null);
+  return v;
+end;
+$$;
+create function public._t_detalhe(p_user int, p_e int) returns jsonb language plpgsql as $$
+declare v jsonb;
+begin
+  perform public._t_as(public._t_u(p_user));
+  v := public.challenge_entry_detail(public._t_e(p_e));
+  perform public._t_as(null);
+  return v;
+end;
+$$;
 create function public._t_feed3(p_user int, p_c int, p_e int) returns jsonb language plpgsql as $$
 declare v jsonb;
 begin
@@ -255,14 +274,15 @@ declare v_fn text;
 begin
   foreach v_fn in array array[
     'public.list_challenge_reports(uuid)', 'public.resolve_report(uuid, text)',
-    'public.challenge_pending_badge()', 'public.challenge_detail(uuid)',
+    'public.challenge_pending_badge()', 'public.challenge_detail(uuid)', 'public.my_challenges()',
     'public._challenge_media_pode_apagar_moderacao(text)'
   ] loop
     assert has_function_privilege('authenticated', v_fn, 'execute')
        and not has_function_privilege('anon', v_fn, 'execute'), 'grants: ' || v_fn;
   end loop;
   foreach v_fn in array array[
-    'public._challenge_resolver_denuncias(text, uuid, text)', 'public._challenge_denuncias_a_revisar(uuid)'
+    'public._challenge_resolver_denuncias(text, uuid, text)', 'public._challenge_denuncias_a_revisar(uuid)',
+    'public._challenge_remover_lancamento(uuid)'
   ] loop
     assert not has_function_privilege('authenticated', v_fn, 'execute')
        and not has_function_privilege('anon', v_fn, 'execute'), 'interna: ' || v_fn;
@@ -305,17 +325,21 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------------
--- 3. Selo e reports_open somam denúncias
+-- 3. Selo, reports_open e my_challenges contam ITENS a revisar (o 10 tem 3 denúncias = 1 item)
 -- ---------------------------------------------------------------------
 do $$
 declare v jsonb;
 begin
-  assert public._t_selo(1) = 5, 'selo: 1 pedido + 4 denúncias, veio ' || public._t_selo(1);
+  assert public._t_selo(1) = 3, 'selo: 1 pedido + 2 itens, veio ' || public._t_selo(1);
   assert public._t_selo(3) = 0, 'selo de membro';
   v := public._t_desafio(1, 1);
-  assert (v ->> 'reports_open')::int = 4 and (v ->> 'pending_requests')::int = 1
+  assert (v ->> 'reports_open')::int = 2 and (v ->> 'pending_requests')::int = 1
      and (v ->> 'capa_em_moderacao')::boolean, 'detalhe do dono: ' || v;
   assert (public._t_desafio(3, 1) ->> 'reports_open')::int = 0, 'detalhe de membro';
+  v := public._t_meus(1, 1);
+  assert (v ->> 'reports_open')::int = 2 and (v ->> 'pending_requests')::int = 1, 'my_challenges do dono: ' || v;
+  assert (public._t_meus(1, 2) ->> 'reports_open')::int = 1, 'my_challenges do encerrado';
+  assert (public._t_meus(3, 1) ->> 'reports_open')::int = 0, 'my_challenges de membro';
   raise notice 'OK 3: selo e reports_open';
 end $$;
 
@@ -360,7 +384,8 @@ begin
             from public.challenge_reports where entry_id = public._t_e(10)), 'denúncias fechadas';
   assert public._t_reserr(1, 10, 'manter') = 'denuncia_nao_encontrada', 'de novo';
   assert public._t_selo(1) = 2, 'selo depois: ' || public._t_selo(1);
-  assert (public._t_desafio(1, 1) ->> 'reports_open')::int = 1, 'reports_open depois';
+  assert (public._t_desafio(1, 1) ->> 'reports_open')::int = 1
+     and (public._t_meus(1, 1) ->> 'reports_open')::int = 1, 'reports_open depois';
   assert jsonb_array_length(public._t_lista(1, 1)) = 1, 'saiu da lista';
 
   -- Sem foto visível: não há o que remover; a lista não devolve o caminho.
@@ -396,24 +421,44 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------------
--- 7. Remover participante e banir: o conteúdo segue oculto
+-- 7. Remover participante e banir: o lançamento sai de vez ("removido"), não fica "em revisão"
 -- ---------------------------------------------------------------------
 do $$
-declare v jsonb; v_codigo text;
+declare v jsonb; v_codigo text; v_pts int;
 begin
   select invite_code into v_codigo from public.challenges where id = public._t_c(1);
+  select points_raw into v_pts from public.challenge_entries where id = public._t_e(12);
 
-  update public.challenge_entries set hidden_at = now() where id = public._t_e(12);
+  -- O 12 tem 1 denúncia só: não estava oculto.
   v := public._t_resolve(1, 12, 'remover_participante');
-  assert v = '{"acao":"remover_participante","foto_para_apagar":null}', 'retorno: ' || v;
+  assert v = jsonb_build_object('acao', 'remover_participante', 'foto_para_apagar', public._t_path(1, 3, 12)),
+    'retorno: ' || v;
   assert (select status = 'removed' and decided_by = public._t_u(1) and decided_at is not null
             from public.challenge_members where challenge_id = public._t_c(1) and user_id = public._t_u(3)), 'removed';
-  assert (select hidden_at is not null from public.challenge_entries where id = public._t_e(12)), 'segue oculto';
+  assert (select removed_at is not null and hidden_at is not null and photo_status = 'removed' and points_raw = v_pts
+            from public.challenge_entries where id = public._t_e(12)), 'removido de vez';
   assert (select bool_and(resolution = 'remover_participante' and resolved_by = public._t_u(1))
             from public.challenge_reports where entry_id = public._t_e(12)), 'fechadas';
   assert public._t_err(3, format('select public.request_join_challenge(%L)', v_codigo)) is null, 'pode pedir';
   assert (select status = 'pending' from public.challenge_members
            where challenge_id = public._t_c(1) and user_id = public._t_u(3)), 'pediu de novo';
+
+  -- Volta ao desafio: "removido" para ele e para os outros, sem foto nem título, sem denunciar de novo.
+  update public.challenge_members set status = 'active', decided_at = now()
+   where challenge_id = public._t_c(1) and user_id = public._t_u(3);
+  v := public._t_feed3(3, 1, 12);
+  assert v ->> 'moderacao' = 'removido' and v ->> 'title' = '' and v ->> 'photo_path' is null, 'autor: ' || v;
+  v := public._t_feed3(4, 1, 12);
+  assert v ->> 'moderacao' = 'removido' and v ->> 'title' = '' and v ->> 'photo_path' is null, 'outro: ' || v;
+  v := public._t_detalhe(3, 12);
+  assert v ->> 'moderacao' = 'removido' and not (v ->> 'pode_editar')::boolean and v ->> 'title' = '', 'detalhe do autor: ' || v;
+  v := public._t_detalhe(4, 12);
+  assert v ->> 'moderacao' = 'removido' and not (v ->> 'pode_denunciar')::boolean, 'detalhe de outro: ' || v;
+  assert public._t_err(4, format('select public.report_content(''entry'', %L, ''spam'')', public._t_e(12)))
+         = 'denuncia_invalida', 'não volta para a revisão';
+  assert public._t_rls(3, format('delete from public.challenge_entries where id = %L', public._t_e(12))) = 0,
+    'autor não apaga';
+  assert jsonb_array_length(public._t_lista(1, 1)) = 0, 'fora da lista';
 end $$;
 
 do $$
@@ -424,10 +469,11 @@ begin
   perform public._t_denuncia(4, 'entry', public._t_e(15));
   update public.challenge_entries set hidden_at = now() where id = public._t_e(15);
   v := public._t_resolve(1, 15, 'banir');
-  assert v = '{"acao":"banir","foto_para_apagar":null}', 'retorno: ' || v;
+  assert v = jsonb_build_object('acao', 'banir', 'foto_para_apagar', public._t_path(1, 5, 15)), 'retorno: ' || v;
   assert (select status = 'banned' and decided_by = public._t_u(1)
             from public.challenge_members where challenge_id = public._t_c(1) and user_id = public._t_u(5)), 'banned';
-  assert (select hidden_at is not null from public.challenge_entries where id = public._t_e(15)), 'segue oculto';
+  assert (select removed_at is not null and hidden_at is not null and photo_status = 'removed'
+            from public.challenge_entries where id = public._t_e(15)), 'removido de vez';
   assert exists (select 1 from public.challenge_reports
                   where entry_id = public._t_e(15) and reporter_id = public._t_u(4)
                     and resolution = 'banir' and resolved_by = public._t_u(1)), 'fechada';
@@ -442,8 +488,8 @@ end $$;
 do $$
 begin
   assert (public._t_desafio(1, 2) ->> 'reports_open')::int = 1, 'encerrado ainda revisável';
-  -- Desafio 1: só o pedido do 6 e o novo do 3; o encerrado (pedido e denúncia) não entra.
-  assert public._t_selo(1) = 2, 'selo sem o encerrado: ' || public._t_selo(1);
+  -- Desafio 1: só o pedido do 6 (o 3 voltou na seção 7); o encerrado (pedido e denúncia) não entra.
+  assert public._t_selo(1) = 1, 'selo sem o encerrado: ' || public._t_selo(1);
   raise notice 'OK 8: encerrado';
 end $$;
 

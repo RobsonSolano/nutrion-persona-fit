@@ -40,20 +40,23 @@ export const TEXTO_OCULTO = 'Conteúdo em revisão';
 export const TEXTO_EM_REVISAO_AUTOR =
   'Seu lançamento recebeu denúncias e está em revisão. Só você vê a foto e o título até o organizador revisar. Os pontos continuam contando.';
 export const TEXTO_FOTO_REMOVIDA = 'Foto removida pela moderação.';
+/** Remover participante ou banir: estado final, para todos (inclusive o autor, se voltar). */
+export const TEXTO_REMOVIDO = 'Removido pela moderação';
 
 const TEXTOS_MODERACAO: Record<ModeracaoItem, string> = {
   denunciado: TEXTO_DENUNCIADO,
   oculto: TEXTO_OCULTO,
   em_revisao: TEXTO_EM_REVISAO_AUTOR,
+  removido: TEXTO_REMOVIDO,
 };
 
 export function textoModeracao(m: ModeracaoItem | null | undefined): string | null {
   return m ? TEXTOS_MODERACAO[m] : null;
 }
 
-/** Foto e textos livres escondidos para quem vê (o autor em revisão continua vendo). */
+/** Foto e textos livres escondidos para quem vê (o autor em revisão continua vendo; removido, não). */
 export function conteudoMascarado(m: ModeracaoItem | null | undefined): boolean {
-  return m === 'denunciado' || m === 'oculto';
+  return m === 'denunciado' || m === 'oculto' || m === 'removido';
 }
 
 export type OpcaoMenuLancamento = 'denunciar' | 'bloquear';
@@ -97,7 +100,8 @@ export function confirmacaoAcao(
   const textos: Record<AcaoOrganizador, { titulo: string; mensagem: string }> = {
     manter: {
       titulo: 'Manter o lançamento?',
-      mensagem: 'A foto e o título voltam a aparecer para todos e as denúncias são encerradas.',
+      mensagem:
+        'A foto e o título voltam a aparecer para todos, menos para quem denunciou, e as denúncias são encerradas.',
     },
     remover_foto: {
       titulo: 'Remover a foto?',

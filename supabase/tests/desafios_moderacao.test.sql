@@ -240,7 +240,7 @@ begin
        and not has_function_privilege('anon', v_fn, 'execute'), 'grants: ' || v_fn;
   end loop;
   foreach v_fn in array array[
-    'public._challenge_moderacao(timestamptz, uuid, uuid, boolean)', 'public._challenge_bloqueei(uuid)',
+    'public._challenge_moderacao(timestamptz, uuid, uuid, boolean, boolean)', 'public._challenge_bloqueei(uuid)',
     'public._challenge_mascarado(text)', 'public._challenge_denunciei(text, uuid)',
     'public._challenge_lancamento_em_moderacao(timestamptz, text)',
     'public._challenge_denunciantes_abertos(text, uuid)', 'public._challenge_capa_em_moderacao(uuid)'
@@ -506,13 +506,12 @@ begin
   -- C lançou ontem; o topo de "Meus desafios" é do dia: um lançamento de hoje.
   insert into public.challenge_entries (id, challenge_id, user_id, title, started_at, total_minutes, local_day, points_raw)
   values (public._t_e(30), public._t_c(2), public._t_u(4), 'Hoje onda1', now(), 30, public._t_hoje(), 10);
-  select x into v from jsonb_array_elements(public._t_meus(5, 2) -> 'top_members') x
-   where x ->> 'user_id' = public._t_u(4)::text;
-  assert v ->> 'avatar_url' is null and v ->> 'full_name' = 'Moderação 4 onda1' and (v ->> 'points')::int > 0,
-    'top_members: ' || v;
+  -- Quem eu bloqueei não aparece no topo do card (nem sem foto).
+  assert not exists (select 1 from jsonb_array_elements(public._t_meus(5, 2) -> 'top_members') x
+                      where x ->> 'user_id' = public._t_u(4)::text), 'top_members sem o bloqueado';
   select x into v from jsonb_array_elements(public._t_meus(3, 2) -> 'top_members') x
    where x ->> 'user_id' = public._t_u(4)::text;
-  assert v ->> 'avatar_url' = 'avatar-4-onda1', 'top_members dos outros';
+  assert v ->> 'avatar_url' = 'avatar-4-onda1' and (v ->> 'points')::int > 0, 'top_members dos outros: ' || v;
 
   perform public._t_as(public._t_u(5));
   assert (select count(*) from public.list_blocked_users()) = 1
@@ -525,7 +524,9 @@ begin
   assert public._t_err(5, format('select public.unblock_user(%L)', public._t_u(4))) is null
      and public._t_err(5, format('select public.unblock_user(%L)', public._t_u(4))) is null, 'idempotente';
   assert public._t_feed3(5, 1, 14) is not null and public._t_antigos(5, 2, 20) = 2
-     and public._t_rank(5, 1, 4) ->> 'avatar_url' = 'avatar-4-onda1', 'volta tudo';
+     and public._t_rank(5, 1, 4) ->> 'avatar_url' = 'avatar-4-onda1'
+     and exists (select 1 from jsonb_array_elements(public._t_meus(5, 2) -> 'top_members') x
+                  where x ->> 'user_id' = public._t_u(4)::text), 'volta tudo';
   raise notice 'OK 7: bloqueio';
 end $$;
 

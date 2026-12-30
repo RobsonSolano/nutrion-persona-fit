@@ -2,8 +2,11 @@
 -- Persona Fit — Desafios, Fase 2: revisão pelo organizador (T44, 2026-12-31)
 --
 -- Lista de denúncias do desafio e revisão (manter, remover foto, remover participante, banir),
--- selo e detalhe somando as denúncias abertas, e a policy de storage que deixa o organizador
--- apagar a foto que ele removeu (e o admin, qualquer arquivo do bucket, para o painel).
+-- selo, detalhe e "Meus desafios" contando os itens a revisar, e a policy de storage que deixa o
+-- organizador apagar a foto que ele removeu (e o admin, qualquer arquivo do bucket, para o painel).
+--
+-- my_challenges ganha a coluna reports_open no fim (drop + create, como na 20261221120000): o app
+-- publicado ignora a coluna nova.
 --
 -- O SQL não apaga de storage.objects: o app apaga o arquivo depois da RPC; o que sobrar sai na
 -- limpeza do fim do desafio.
@@ -34,8 +37,9 @@ begin
 end;
 $$;
 
--- "Denúncias aguardando revisão" do organizador (selo e reports_open): conta DENÚNCIAS, não
--- lançamentos. Fora: capa, lançamento do próprio dono e de autor que não está mais ativo.
+-- "Para revisar" do organizador (selo, reports_open do detalhe e de my_challenges): conta ITENS
+-- (lançamentos distintos com denúncia aberta), não denúncias: 1 lançamento com 2 denúncias = 1.
+-- Fora: capa, lançamento do próprio dono e de autor que não está mais ativo.
 create or replace function public._challenge_denuncias_a_revisar(p_challenge_id uuid)
 returns int
 language sql
@@ -43,7 +47,7 @@ stable
 security definer
 set search_path = public
 as $$
-  select count(*)::int
+  select count(distinct r.entry_id)::int
     from public.challenge_reports r
     join public.challenge_entries e on e.id = r.entry_id
     join public.challenges c on c.id = e.challenge_id
@@ -55,9 +59,33 @@ as $$
      and e.user_id is distinct from c.owner_id;
 $$;
 
+-- Remover participante e banir: o lançamento sai de vez ("Removido pela moderação"), para todos e
+-- também para o autor se ele voltar. hidden_at fica preenchido: as leituras, a policy e as travas
+-- do oculto continuam valendo. A foto visível vira 'removed' e o caminho volta para o app apagar.
+create or replace function public._challenge_remover_lancamento(p_entry_id uuid)
+returns text
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_foto text;
+begin
+  select case when e.photo_status = 'visible' then e.photo_path end into v_foto
+    from public.challenge_entries e where e.id = p_entry_id;
+  update public.challenge_entries
+     set removed_at = coalesce(removed_at, now()),
+         hidden_at = coalesce(hidden_at, now()),
+         photo_status = case when photo_status = 'visible' then 'removed' else photo_status end
+   where id = p_entry_id;
+  return v_foto;
+end;
+$$;
+
 revoke all on function
   public._challenge_resolver_denuncias(text, uuid, text),
-  public._challenge_denuncias_a_revisar(uuid)
+  public._challenge_denuncias_a_revisar(uuid),
+  public._challenge_remover_lancamento(uuid)
   from public, anon, authenticated;
 
 -- ---------------------------------------------------------------------
@@ -188,11 +216,13 @@ begin
     -- O photo_path fica: é o que libera o app a apagar o arquivo (seção 6).
     update public.challenge_entries set photo_status = 'removed', hidden_at = null where id = p_entry_id;
     v_foto := v_e.photo_path;
-  elsif p_action = 'remover_participante' then
-    -- hidden_at fica: o conteúdo segue oculto se a pessoa voltar.
-    perform public.remove_member(v_cid, v_e.user_id);
   else
-    perform public.ban_member(v_cid, v_e.user_id);
+    v_foto := public._challenge_remover_lancamento(p_entry_id);
+    if p_action = 'remover_participante' then
+      perform public.remove_member(v_cid, v_e.user_id);
+    else
+      perform public.ban_member(v_cid, v_e.user_id);
+    end if;
   end if;
 
   perform public._challenge_resolver_denuncias('entry', p_entry_id, p_action);
@@ -202,7 +232,7 @@ end;
 $$;
 
 -- ---------------------------------------------------------------------
--- 4. Selo da aba (DS-03, DS-28): pedidos pendentes + denúncias abertas
+-- 4. Selo da aba (DS-03, DS-28): pedidos pendentes + itens a revisar
 --    Mesma assinatura da 20261220140000.
 -- ---------------------------------------------------------------------
 create or replace function public.challenge_pending_badge()
@@ -299,6 +329,81 @@ end;
 $$;
 
 -- ---------------------------------------------------------------------
+-- 5b. my_challenges: corpo copiado da 20261222120000; só acrescenta a capa mascarada (em revisão
+--     ou denunciada por mim), tira do topo quem eu bloqueei e acrescenta reports_open (itens a
+--     revisar, só para o dono).
+-- ---------------------------------------------------------------------
+drop function if exists public.my_challenges();
+
+create function public.my_challenges()
+returns table (
+  challenge_id uuid, name text, cover_preset text, starts_on date, ends_on date, estado text,
+  my_status text, my_role text, members_count int, my_rank int, pending_requests int,
+  top_members jsonb, cover_path text, reports_open int
+)
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+#variable_conflict use_column
+begin
+  return query
+  select x.challenge_id, x.name, x.cover_preset, x.starts_on, x.ends_on, x.estado,
+         x.my_status, x.my_role, x.members_count,
+         case
+           when x.my_status <> 'active' then null::int
+           when x.estado = 'andamento' then
+             (select r.rank from public._challenge_ranking(x.challenge_id, 'day', null) r
+               where r.user_id = auth.uid())
+           when x.estado = 'encerrado' then
+             (select r.rank from public._challenge_ranking(x.challenge_id, 'all', null) r
+               where r.user_id = auth.uid())
+           else null::int
+         end as my_rank,
+         x.pending_requests,
+         case
+           when x.my_status <> 'active' or x.estado = 'futuro' then '[]'::jsonb
+           else coalesce((
+             select jsonb_agg(jsonb_build_object('user_id', t.user_id, 'full_name', t.full_name,
+                                                 'avatar_url', t.avatar_url, 'points', t.points)
+                              order by t.rank)
+               from (
+                 select r.rank, r.user_id, r.full_name, r.avatar_url, r.points
+                   from public._challenge_ranking(x.challenge_id,
+                          case when x.estado = 'encerrado' then 'all' else 'day' end, null) r
+                  -- Quem eu bloqueei não aparece no topo do card.
+                  where r.rank <= 3 and r.points > 0 and not public._challenge_bloqueei(r.user_id)
+               ) t
+           ), '[]'::jsonb)
+         end as top_members,
+         x.cover_path,
+         x.reports_open
+    from (
+      select c.id as challenge_id, c.name, c.cover_preset,
+             case when c.cover_hidden_at is null and not public._challenge_denunciei('cover', c.id)
+                  then c.cover_path end as cover_path,
+             c.starts_on, c.ends_on,
+             public._challenge_estado(c.starts_on, c.ends_on, c.timezone) as estado,
+             m.status as my_status, m.role as my_role,
+             (select count(*)::int from public.challenge_members a
+               where a.challenge_id = c.id and a.status = 'active') as members_count,
+             case when m.role = 'owner' and m.status = 'active' then
+               (select count(*)::int from public.challenge_members q
+                 where q.challenge_id = c.id and q.status = 'pending')
+             else 0 end as pending_requests,
+             case when m.role = 'owner' and m.status = 'active' then
+               public._challenge_denuncias_a_revisar(c.id)
+             else 0 end as reports_open
+        from public.challenge_members m
+        join public.challenges c on c.id = m.challenge_id
+       where m.user_id = auth.uid() and m.status in ('active', 'pending')
+    ) x
+   order by case x.estado when 'andamento' then 0 when 'futuro' then 1 else 2 end, x.starts_on desc, x.name;
+end;
+$$;
+
+-- ---------------------------------------------------------------------
 -- 6. Storage: apagar o que a moderação removeu
 --    Soma-se às policies de delete do autor e da capa, que não mudam.
 -- ---------------------------------------------------------------------
@@ -349,6 +454,7 @@ revoke all on function
   public.resolve_report(uuid, text),
   public.challenge_pending_badge(),
   public.challenge_detail(uuid),
+  public.my_challenges(),
   public._challenge_media_pode_apagar_moderacao(text)
   from public, anon;
 
@@ -357,5 +463,6 @@ grant execute on function
   public.resolve_report(uuid, text),
   public.challenge_pending_badge(),
   public.challenge_detail(uuid),
+  public.my_challenges(),
   public._challenge_media_pode_apagar_moderacao(text)
   to authenticated;

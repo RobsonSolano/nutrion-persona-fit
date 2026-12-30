@@ -32,8 +32,10 @@ export type DesafioResumo = {
   my_rank: number | null;
   /** Só para o dono; 0 para os demais. */
   pending_requests: number;
-  /** Até 3 do topo do ranking (mesmo período do `my_rank`); vazio em futuro/pendente. */
+  /** Até 3 do topo do ranking (mesmo período do `my_rank`), sem quem eu bloqueei; vazio em futuro/pendente. */
   top_members?: TopoMembro[];
+  /** Itens (lançamentos) com denúncia a revisar; só para o dono. Ausente no servidor antigo. */
+  reports_open?: number;
 };
 
 /** Item de `my_challenges().top_members`. */
@@ -100,7 +102,7 @@ export type DesafioDetalhe = {
   pode_denunciar_capa?: boolean;
   /** Só para o dono: não pode trocar nem remover a capa. */
   capa_em_moderacao?: boolean;
-  /** Número de denúncias abertas (não de lançamentos). */
+  /** Itens (lançamentos) com denúncia a revisar, não o número de denúncias. */
   reports_open?: number;
 };
 
@@ -321,7 +323,7 @@ export type AtividadeCatalogo = {
 };
 
 /** Como o lançamento aparece para quem está vendo. */
-export type ModeracaoItem = 'em_revisao' | 'denunciado' | 'oculto';
+export type ModeracaoItem = 'em_revisao' | 'denunciado' | 'oculto' | 'removido';
 
 export type MotivoDenuncia = 'nudez' | 'violencia' | 'odio_assedio' | 'spam' | 'nao_e_atividade' | 'outro';
 

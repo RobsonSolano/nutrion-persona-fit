@@ -57,6 +57,20 @@ comment on column public.challenge_entries.hidden_at is
 create index if not exists challenge_entries_hidden_idx
   on public.challenge_entries (challenge_id) where hidden_at is not null;
 
+alter table public.challenge_entries
+  add column if not exists removed_at timestamptz;
+
+comment on column public.challenge_entries.removed_at is
+  'Removido pela moderação (remover participante ou banir): foto e textos ocultos de vez, para '
+  'todos e também para o autor. Vem junto com hidden_at, que mantém as travas e leituras do oculto.';
+
+-- Removido sem hidden_at soltaria as travas e as leituras do oculto.
+alter table public.challenge_entries
+  drop constraint if exists challenge_entries_removed_hidden_check;
+alter table public.challenge_entries
+  add constraint challenge_entries_removed_hidden_check
+  check (removed_at is null or hidden_at is not null);
+
 create table if not exists public.challenge_reports (
   id uuid primary key default gen_random_uuid(),
   challenge_id uuid not null references public.challenges(id) on delete cascade,
@@ -143,7 +157,7 @@ create policy "challenge_entries_delete_own" on public.challenge_entries
 -- ---------------------------------------------------------------------
 -- "Quem vê o quê": fonte única para o feed e o detalhe.
 create or replace function public._challenge_moderacao(
-  p_hidden_at timestamptz, p_author uuid, p_viewer uuid, p_denunciei boolean
+  p_hidden_at timestamptz, p_author uuid, p_viewer uuid, p_denunciei boolean, p_removido boolean
 )
 returns text
 language sql
@@ -151,6 +165,7 @@ immutable
 set search_path = public
 as $$
   select case
+    when p_removido then 'removido'
     when p_author = p_viewer then case when p_hidden_at is not null then 'em_revisao' end
     when p_denunciei then 'denunciado'
     when p_hidden_at is not null then 'oculto'
@@ -164,7 +179,7 @@ language sql
 immutable
 set search_path = public
 as $$
-  select coalesce(p_moderacao in ('denunciado', 'oculto'), false);
+  select coalesce(p_moderacao in ('denunciado', 'oculto', 'removido'), false);
 $$;
 
 -- "Eu denunciei": conta também a denúncia já resolvida. Um ramo por alvo, para usar o índice único.
@@ -231,7 +246,7 @@ as $$
 $$;
 
 revoke all on function
-  public._challenge_moderacao(timestamptz, uuid, uuid, boolean),
+  public._challenge_moderacao(timestamptz, uuid, uuid, boolean, boolean),
   public._challenge_mascarado(text),
   public._challenge_denunciei(text, uuid),
   public._challenge_lancamento_em_moderacao(timestamptz, text),
@@ -280,7 +295,8 @@ begin
     v_cid := v_e.challenge_id;
     perform public._desafio_exigir_membro(v_cid);
     select * into v_c from public.challenges c where c.id = v_cid;
-    if v_e.user_id = v_uid then
+    -- Removido pela moderação já foi decidido: não volta para a revisão.
+    if v_e.user_id = v_uid or v_e.removed_at is not null then
       raise exception 'denuncia_invalida';
     end if;
     v_oculto := v_e.hidden_at is not null;
@@ -414,7 +430,8 @@ begin
      and not public._challenge_bloqueei(e.user_id)
      -- O app publicado não sabe mostrar a máscara: denunciado e oculto não vêm.
      and not public._challenge_mascarado(public._challenge_moderacao(
-           e.hidden_at, e.user_id, auth.uid(), public._challenge_denunciei('entry', e.id)))
+           e.hidden_at, e.user_id, auth.uid(), public._challenge_denunciei('entry', e.id),
+           e.removed_at is not null))
      and (p_before is null
           or e.started_at < p_before
           or (e.started_at = p_before and p_before_id is not null and e.id < p_before_id))
@@ -470,7 +487,8 @@ begin
      and not public._challenge_bloqueei(e.user_id)
      -- O app publicado não sabe mostrar a máscara: denunciado e oculto não vêm.
      and not public._challenge_mascarado(public._challenge_moderacao(
-           e.hidden_at, e.user_id, auth.uid(), public._challenge_denunciei('entry', e.id)))
+           e.hidden_at, e.user_id, auth.uid(), public._challenge_denunciei('entry', e.id),
+           e.removed_at is not null))
      and (p_before is null
           or e.started_at < p_before
           or (e.started_at = p_before and p_before_id is not null and e.id < p_before_id))
@@ -512,7 +530,8 @@ begin
     join public.profiles p on p.id = e.user_id
     cross join lateral (
       select public._challenge_moderacao(
-               e.hidden_at, e.user_id, auth.uid(), public._challenge_denunciei('entry', e.id)) as moderacao
+               e.hidden_at, e.user_id, auth.uid(), public._challenge_denunciei('entry', e.id),
+               e.removed_at is not null) as moderacao
       offset 0 -- não achatar: a moderação é calculada uma vez por linha
     ) mo
     cross join lateral (
@@ -583,7 +602,8 @@ begin
   end if;
 
   v_denunciei := public._challenge_denunciei('entry', v_e.id);
-  v_moderacao := public._challenge_moderacao(v_e.hidden_at, v_e.user_id, v_uid, v_denunciei);
+  v_moderacao := public._challenge_moderacao(
+    v_e.hidden_at, v_e.user_id, v_uid, v_denunciei, v_e.removed_at is not null);
   v_mascarado := public._challenge_mascarado(v_moderacao);
 
   select * into v_c from public.challenges c where c.id = v_e.challenge_id;
@@ -635,7 +655,7 @@ begin
       and not public._challenge_lancamento_em_moderacao(v_e.hidden_at, v_e.photo_status)
       and public._challenge_lancamento_editavel(v_e.created_at, v_c.starts_on, v_c.ends_on, v_c.timezone),
     'moderacao', v_moderacao,
-    'pode_denunciar', v_e.user_id <> v_uid and not v_denunciei,
+    'pode_denunciar', v_e.user_id <> v_uid and not v_denunciei and v_moderacao is distinct from 'removido',
     'foto_removida', v_e.photo_status = 'removed',
     'activities', v_lista_atividades,
     -- As regras ficam travadas depois que o desafio começa, então as parcelas somam o
@@ -948,8 +968,8 @@ end;
 $$;
 
 -- ---------------------------------------------------------------------
--- 13. challenge_detail e my_challenges: capa mascarada e foto de bloqueado fora.
---     Corpos copiados da 20261222120000.
+-- 13. challenge_detail: capa mascarada. Corpo copiado da 20261222120000.
+--     (my_challenges, com a capa mascarada e sem bloqueados no topo, foi para a 20261231130000.)
 -- ---------------------------------------------------------------------
 
 create or replace function public.challenge_detail(p_challenge_id uuid)
@@ -1021,71 +1041,6 @@ begin
 end;
 $$;
 
-create or replace function public.my_challenges()
-returns table (
-  challenge_id uuid, name text, cover_preset text, starts_on date, ends_on date, estado text,
-  my_status text, my_role text, members_count int, my_rank int, pending_requests int,
-  top_members jsonb, cover_path text
-)
-language plpgsql
-stable
-security definer
-set search_path = public
-as $$
-#variable_conflict use_column
-begin
-  return query
-  select x.challenge_id, x.name, x.cover_preset, x.starts_on, x.ends_on, x.estado,
-         x.my_status, x.my_role, x.members_count,
-         case
-           when x.my_status <> 'active' then null::int
-           when x.estado = 'andamento' then
-             (select r.rank from public._challenge_ranking(x.challenge_id, 'day', null) r
-               where r.user_id = auth.uid())
-           when x.estado = 'encerrado' then
-             (select r.rank from public._challenge_ranking(x.challenge_id, 'all', null) r
-               where r.user_id = auth.uid())
-           else null::int
-         end as my_rank,
-         x.pending_requests,
-         case
-           when x.my_status <> 'active' or x.estado = 'futuro' then '[]'::jsonb
-           else coalesce((
-             select jsonb_agg(jsonb_build_object('user_id', t.user_id, 'full_name', t.full_name,
-                                                 'avatar_url',
-                                                 case when public._challenge_bloqueei(t.user_id) then null
-                                                      else t.avatar_url end,
-                                                 'points', t.points) order by t.rank)
-               from (
-                 select r.rank, r.user_id, r.full_name, r.avatar_url, r.points
-                   from public._challenge_ranking(x.challenge_id,
-                          case when x.estado = 'encerrado' then 'all' else 'day' end, null) r
-                  where r.rank <= 3 and r.points > 0
-               ) t
-           ), '[]'::jsonb)
-         end as top_members,
-         x.cover_path
-    from (
-      select c.id as challenge_id, c.name, c.cover_preset,
-             case when c.cover_hidden_at is null and not public._challenge_denunciei('cover', c.id)
-                  then c.cover_path end as cover_path,
-             c.starts_on, c.ends_on,
-             public._challenge_estado(c.starts_on, c.ends_on, c.timezone) as estado,
-             m.status as my_status, m.role as my_role,
-             (select count(*)::int from public.challenge_members a
-               where a.challenge_id = c.id and a.status = 'active') as members_count,
-             case when m.role = 'owner' and m.status = 'active' then
-               (select count(*)::int from public.challenge_members q
-                 where q.challenge_id = c.id and q.status = 'pending')
-             else 0 end as pending_requests
-        from public.challenge_members m
-        join public.challenges c on c.id = m.challenge_id
-       where m.user_id = auth.uid() and m.status in ('active', 'pending')
-    ) x
-   order by case x.estado when 'andamento' then 0 when 'futuro' then 1 else 2 end, x.starts_on desc, x.name;
-end;
-$$;
-
 -- ---------------------------------------------------------------------
 -- 14. Grants das RPCs públicas (as redefinidas acima mantêm os que já tinham; repetidos
 --     para não depender disso)
@@ -1103,8 +1058,7 @@ revoke all on function
   public.delete_challenge_entry(uuid),
   public.challenge_leaderboard(uuid, text, date),
   public.set_challenge_cover(uuid, boolean),
-  public.challenge_detail(uuid),
-  public.my_challenges()
+  public.challenge_detail(uuid)
   from public, anon;
 
 grant execute on function
@@ -1120,6 +1074,5 @@ grant execute on function
   public.delete_challenge_entry(uuid),
   public.challenge_leaderboard(uuid, text, date),
   public.set_challenge_cover(uuid, boolean),
-  public.challenge_detail(uuid),
-  public.my_challenges()
+  public.challenge_detail(uuid)
   to authenticated;

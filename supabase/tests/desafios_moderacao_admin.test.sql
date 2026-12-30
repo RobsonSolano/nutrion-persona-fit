@@ -399,7 +399,10 @@ begin
    where challenge_id = public._t_c(1) and user_id = public._t_u(5);
 
   v := public._t_adm('entry', public._t_e(14), 'banir');
-  assert v = '{"acao":"banir","foto_para_apagar":null,"desafios_banidos":1}'::jsonb, 'retorno: ' || v;
+  assert v = jsonb_build_object('acao', 'banir', 'foto_para_apagar', public._t_path(1, 5, 14), 'desafios_banidos', 1),
+    'retorno: ' || v::text;
+  assert (select removed_at is not null and hidden_at is not null and photo_status = 'removed'
+            from public.challenge_entries where id = public._t_e(14)), 'removido de vez';
   assert public._t_status(1, 5) = 'banned'
      and (select decided_by = public._t_u(9) from public.challenge_members
            where challenge_id = public._t_c(1) and user_id = public._t_u(5)), 'banido';
@@ -417,12 +420,14 @@ declare v jsonb;
 begin
   update public.challenge_entries set hidden_at = now() where id = public._t_e(13);
   v := public._t_adm('entry', public._t_e(13), 'bloquear', '  abuso onda3  ');
-  assert v = '{"acao":"bloquear","foto_para_apagar":null,"desafios_banidos":3}'::jsonb, 'retorno: ' || v;
+  assert v = jsonb_build_object('acao', 'bloquear', 'foto_para_apagar', public._t_path(1, 4, 13), 'desafios_banidos', 3),
+    'retorno: ' || v::text;
   assert public._t_status(1, 4) = 'banned' and public._t_status(2, 4) = 'banned'
      and public._t_status(3, 4) = 'banned', 'banido em todos';
   assert (select motivo = 'abuso onda3' and blocked_by = public._t_u(9)
             from public.desafios_bloqueados where user_id = public._t_u(4)), 'linha';
-  assert (select hidden_at is not null from public.challenge_entries where id = public._t_e(13)), 'segue oculto';
+  assert (select removed_at is not null and hidden_at is not null and photo_status = 'removed'
+            from public.challenge_entries where id = public._t_e(13)), 'removido de vez';
   assert public._t_fechadas('entry', public._t_e(13), 'bloquear'), 'fechadas';
 
   perform public._t_denuncia(3, 'cover', public._t_c(2));

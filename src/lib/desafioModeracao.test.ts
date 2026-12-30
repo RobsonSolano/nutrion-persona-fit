@@ -7,6 +7,7 @@ import {
   TEXTO_EM_REVISAO_AUTOR,
   TEXTO_FOTO_REMOVIDA,
   TEXTO_OCULTO,
+  TEXTO_REMOVIDO,
   confirmacaoAcao,
   conteudoMascarado,
   opcoesMenuLancamento,
@@ -65,11 +66,14 @@ describe('textos de máscara', () => {
     expect(TEXTO_DENUNCIADO).toBe(textoModeracao('denunciado'));
     expect(TEXTO_OCULTO).toBe(textoModeracao('oculto'));
     expect(TEXTO_EM_REVISAO_AUTOR).toBe(textoModeracao('em_revisao'));
+    expect(textoModeracao('removido')).toBe('Removido pela moderação');
+    expect(TEXTO_REMOVIDO).toBe(textoModeracao('removido'));
     expect(TEXTO_FOTO_REMOVIDA).toBe('Foto removida pela moderação.');
   });
-  it('conteudoMascarado só para denunciado e oculto', () => {
+  it('conteudoMascarado para denunciado, oculto e removido', () => {
     expect(conteudoMascarado('denunciado')).toBe(true);
     expect(conteudoMascarado('oculto')).toBe(true);
+    expect(conteudoMascarado('removido')).toBe(true);
     expect(conteudoMascarado('em_revisao')).toBe(false);
     expect(conteudoMascarado(null)).toBe(false);
     expect(conteudoMascarado(undefined)).toBe(false);
@@ -119,7 +123,8 @@ describe('ações do organizador', () => {
     expect(confirmacaoAcao('manter', 'Ana')).toEqual({
       rotulo: 'Manter',
       titulo: 'Manter o lançamento?',
-      mensagem: 'A foto e o título voltam a aparecer para todos e as denúncias são encerradas.',
+      mensagem:
+        'A foto e o título voltam a aparecer para todos, menos para quem denunciou, e as denúncias são encerradas.',
     });
     expect(confirmacaoAcao('remover_foto', 'Ana')).toEqual({
       rotulo: 'Remover foto',

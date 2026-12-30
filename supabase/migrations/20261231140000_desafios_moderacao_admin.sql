@@ -15,7 +15,8 @@
 --   admin_resolve_report(p_target, p_id, p_action, p_motivo default null)
 --     p_action: 'restaurar' | 'remover_foto' | 'banir' (só lançamento) | 'bloquear'.
 --     Devolve {acao, foto_para_apagar, desafios_banidos}. Se foto_para_apagar vier preenchido,
---     o painel apaga o arquivo pelo storage com a sessão do admin.
+--     o painel apaga o arquivo pelo storage com a sessão do admin. Banir e bloquear um lançamento
+--     o deixam "Removido pela moderação" de vez (foto apagada, título oculto para todos).
 --     Erros: denuncia_acao_invalida, denuncia_nao_encontrada.
 --
 --   admin_block_user(p_user_id, p_motivo default null)   -> {desafios_banidos}
@@ -389,6 +390,11 @@ begin
 
   else
     v_banidos := (public.admin_block_user(v_autor, p_motivo) ->> 'desafios_banidos')::int;
+  end if;
+
+  -- Banir e bloquear tiram o lançamento de vez, como no organizador (20261231130000).
+  if p_target = 'entry' and p_action in ('banir', 'bloquear') then
+    v_foto := public._challenge_remover_lancamento(p_id);
   end if;
 
   perform public._challenge_resolver_denuncias(p_target, p_id, p_action);
