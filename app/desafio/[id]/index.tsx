@@ -18,6 +18,8 @@ import AbaAtividades from '@/components/desafios/detalhe/AbaAtividades';
 import AbaRanking from '@/components/desafios/detalhe/AbaRanking';
 import AbaRegras from '@/components/desafios/detalhe/AbaRegras';
 import FaixaLiderVoce from '@/components/desafios/detalhe/FaixaLiderVoce';
+import { ESTILO_AVISO } from '@/components/desafios/moderacao/AvisoModeracao';
+import MenuCapa from '@/components/desafios/moderacao/MenuCapa';
 import { useAuth } from '@/hooks/useAuth';
 import { useDesafio } from '@/hooks/useDesafioDetalhe';
 import { useGuardaDesafios } from '@/hooks/useGuardaDesafios';
@@ -209,15 +211,28 @@ export default function DesafioDetalheScreen() {
                     <Pencil size={16} color="#FFFFFF" />
                   </Pressable>
                 )}
+                <MenuCapa desafio={d} />
               </View>
               <FaixaLiderVoce desafio={d} meuUserId={meuUserId} />
             </View>
+
+            {ehDono && d.capa_em_revisao && (
+              <View
+                testID="desafio-capa-em-revisao"
+                className="rounded-2xl border px-4 py-3"
+                style={ESTILO_AVISO}
+              >
+                <Text className="text-sm font-semibold" style={{ color: colors.warn }}>
+                  Sua capa recebeu denúncias e está em revisão. Enquanto isso, o grupo vê a capa pronta.
+                </Text>
+              </View>
+            )}
 
             {d.estado === 'futuro' && (
               <View
                 testID="desafio-aviso-futuro"
                 className="rounded-2xl border px-4 py-3"
-                style={{ borderColor: 'rgba(245,158,11,0.4)', backgroundColor: 'rgba(245,158,11,0.08)' }}
+                style={ESTILO_AVISO}
               >
                 <Text className="text-sm font-semibold" style={{ color: colors.warn }}>
                   Começa em {rotuloPeriodoDesafio(d.starts_on, d.starts_on)}

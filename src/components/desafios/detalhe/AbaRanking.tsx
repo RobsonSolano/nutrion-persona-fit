@@ -1,8 +1,12 @@
 import { useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
-import { ChevronRight, Trophy } from 'lucide-react-native';
+import { Ban, ChevronRight, Trophy } from 'lucide-react-native';
+import { useAlert } from '@/components/GlobalAlertProvider';
+import ConfirmarBloqueio from '@/components/desafios/moderacao/ConfirmarBloqueio';
+import FolhaAcoes from '@/components/desafios/moderacao/FolhaAcoes';
 import { Avatar, Button, Card, SegmentedControl } from '@/components/ui';
 import { useRankingDesafio } from '@/hooks/useDesafioDetalhe';
+import { ALERTA_BLOQUEADO, podeBloquearNoRanking } from '@/lib/desafioBloqueioCapa';
 import { montarVisaoRanking, type LinhaPosicionada } from '@/lib/challengeRanking';
 import { ROTULO_PERIODO, rotuloPeriodoDesafio } from '@/lib/challengePeriods';
 import { friendlyMessage } from '@/lib/friendlyError';
@@ -24,11 +28,13 @@ const TOP_LIDER: Record<PeriodoRanking, string> = {
 
 const diasAtivos = (n: number) => `${n} ${n === 1 ? 'dia ativo' : 'dias ativos'}`;
 
-function LinhaItem({ linha, meu }: { linha: Linha; meu: boolean }) {
+function LinhaItem({ linha, meu, onPress }: { linha: Linha; meu: boolean; onPress?: () => void }) {
   return (
-    <View
+    <Pressable
       testID={`desafio-ranking-linha-${linha.posicao}`}
-      className="flex-row items-center gap-3 rounded-2xl px-3 py-2.5"
+      onPress={onPress}
+      disabled={!onPress}
+      className="flex-row items-center gap-3 rounded-2xl px-3 py-2.5 active:opacity-70"
       style={meu ? { backgroundColor: 'rgba(57,255,20,0.10)' } : undefined}
     >
       <Text
@@ -47,7 +53,7 @@ function LinhaItem({ linha, meu }: { linha: Linha; meu: boolean }) {
       <Text className="text-sm font-bold" style={{ color: meu ? colors.accent : colors.text }}>
         {linha.points}
       </Text>
-    </View>
+    </Pressable>
   );
 }
 
@@ -55,6 +61,19 @@ export default function AbaRanking({ desafio, meuUserId }: Props) {
   const [periodo, setPeriodo] = useState<PeriodoRanking>(desafio.main_period);
   const [verTodos, setVerTodos] = useState(false);
   const ranking = useRankingDesafio(desafio.id, periodo);
+  const alert = useAlert();
+  // A pessoa continua guardada depois que a folha fecha (o título não some na animação).
+  const [alvo, setAlvo] = useState<{ userId: string; nome: string | null } | null>(null);
+  const [menuAberto, setMenuAberto] = useState(false);
+  const [confirmando, setConfirmando] = useState(false);
+
+  const aoTocar = (l: Linha) =>
+    podeBloquearNoRanking(l.user_id, meuUserId)
+      ? () => {
+          setAlvo({ userId: l.user_id, nome: l.full_name });
+          setMenuAberto(true);
+        }
+      : undefined;
 
   const total = ranking.data?.length ?? 0;
   const visao = useMemo(
@@ -102,7 +121,12 @@ export default function AbaRanking({ desafio, meuUserId }: Props) {
       ) : (
         <>
           <Card glow padding="sm">
-            <View className="flex-row items-center gap-3" testID="desafio-ranking-lider">
+            <Pressable
+              className="flex-row items-center gap-3 active:opacity-70"
+              testID="desafio-ranking-lider"
+              onPress={aoTocar(lider)}
+              disabled={!aoTocar(lider)}
+            >
               <View>
                 <Avatar url={lider.avatar_url} name={lider.full_name} size={56} accent="violet" />
                 <View
@@ -134,13 +158,13 @@ export default function AbaRanking({ desafio, meuUserId }: Props) {
                   {lider.points} pts · {diasAtivos(lider.active_days)}
                 </Text>
               </View>
-            </View>
+            </Pressable>
           </Card>
 
           {(lista.length > 0 || visao.voce) && (
             <Card padding="sm" style={{ padding: 6 }}>
               {lista.map((l) => (
-                <LinhaItem key={l.user_id} linha={l} meu={l.user_id === meuUserId} />
+                <LinhaItem key={l.user_id} linha={l} meu={l.user_id === meuUserId} onPress={aoTocar(l)} />
               ))}
               {visao.voce && (
                 <>
@@ -166,6 +190,29 @@ export default function AbaRanking({ desafio, meuUserId }: Props) {
           )}
         </>
       )}
+
+      <FolhaAcoes
+        title={alvo?.nome?.trim() || 'Participante'}
+        visible={menuAberto}
+        onClose={() => setMenuAberto(false)}
+        acoes={[
+          {
+            rotulo: 'Bloquear',
+            Icone: Ban,
+            cor: colors.danger,
+            testID: 'ranking-menu-bloquear',
+            onPress: () => setConfirmando(true),
+          },
+        ]}
+      />
+
+      <ConfirmarBloqueio
+        visible={confirmando}
+        onClose={() => setConfirmando(false)}
+        userId={alvo?.userId ?? ''}
+        nome={alvo?.nome ?? null}
+        onBloqueado={() => alert.showAlert(ALERTA_BLOQUEADO)}
+      />
     </View>
   );
 }
