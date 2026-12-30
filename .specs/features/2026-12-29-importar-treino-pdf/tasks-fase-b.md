@@ -381,7 +381,7 @@ export async function renderPdfPages(uri: string, pages: number[]): Promise<Arra
 **Notas:** Nada aplicado nem publicado. Se o spike disser `base64`, esta tarefa não existe na prática: só atualizar o status para `dispensada`.
 
 ### T20 — PDF escaneado: páginas viram imagens no celular e seguem pela visão em duas etapas
-**Onda:** 4 · **Visual:** sim · **Depende de:** T18, T19, T21, T25, T24 (a T24 só conta se o spike registrou `modo: bucket`; com `modo: base64` ela está `dispensada` e não bloqueia) · **Status:** pendente
+**Onda:** 4 · **Visual:** sim · **Depende de:** T18, T19, T21, T25, T24 (a T24 só conta se o spike registrou `modo: bucket`; com `modo: base64` ela está `dispensada` e não bloqueia) · **Status:** bloqueado — não fechou na onda 4
 **O quê:** Quando a edge responde `needs_page_images`, o app renderiza essas páginas em JPEG (largura 1280, compressão 0,8) com o módulo próprio `PdfPages` (T25) e faz o 2º envio com as imagens, o texto das outras páginas e o total de páginas; a edge transcreve cada página no modelo de visão (respeitando o OTPM, marcando `--- Página N ---`), junta com o texto das páginas que tinham texto na ordem das páginas e estrutura numa chamada só, contando **uma** importação na cota. O que não couber na espera vira "Ficha muito grande". As imagens renderizadas e o PDF são apagados do cache ao terminar. Também liga o "Importar os 5 primeiros treinos" para PDF acima de 10 MB (renderiza as primeiras páginas e manda como imagens). Só se o spike registrou `modo: bucket`: o PDF passa a subir para o bucket `coach-import-tmp` (com `uploadImportPdf` da T24) e a edge baixa e apaga no `finally`. Só se o spike registrou o plano B (e o dono aprovou): a conversão do escaneado é feita na edge com `pdf-lib`, no lugar do celular.
 **Arquivos:** `app/(coach)/import-workout.tsx`, `src/lib/pdfNative.ts`, `src/lib/pdfImport.ts`, `src/lib/pdfImport.test.ts`, `src/services/workoutImport.ts`, `supabase/functions/coach-import-workout-ai/index.ts`, `supabase/functions/_shared/importPdf.ts`, `supabase/functions/_shared/importPdf.test.ts`
 **Da spec:**
@@ -416,7 +416,7 @@ export async function renderPdfPages(uri: string, pages: number[]): Promise<Arra
 **Notas:** Não contar o 1º envio (o que devolveu `needs_page_images`) na cota: ele não grava `ai_usage_log`. O OTPM de 1.000 tokens da visão no plano grátis faz caber ~1–2 páginas por minuto: com 3+ páginas escaneadas, o normal é a espera estourar 65 s e cair em "Ficha muito grande" (com "Importar os 5 primeiros treinos" valendo até onde deu) — é o comportamento combinado no CA-18, não bug. Em `importVision.ts`, só exportar o teste de "SEM TEXTO" se `mergePdfMaterial` precisar dele (não copiar a expressão). Não mexer em `app.config.ts` (T23 nesta onda) nem no `package.json` (dependências só na T15a; remoção na T25) nem em `modules/pdf-pages` (T25). Não editar `src/services/importPdfUpload.ts` (T24): só importar.
 
 ### T23 — Lançamento: versão 1.7.0 e roteiro de loja
-**Onda:** 4 · **Visual:** não · **Depende de:** T15a, T25 · **Status:** pendente
+**Onda:** 4 · **Visual:** não · **Depende de:** T15a, T25 · **Status:** finalizado
 **O quê:** Sobe a versão do app para 1.7.0 (runtime novo, porque entram módulos nativos), atualiza o comentário da versão e as notas, e escreve o roteiro de lançamento que o chat principal segue (build, lojas, `recommended_version`), sem rodar nada disso.
 **Arquivos:** `app.config.ts`, `.specs/features/2026-12-29-importar-treino-pdf/lancamento-1.7.0.md`
 **Da spec:**
