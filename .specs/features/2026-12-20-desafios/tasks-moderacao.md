@@ -324,7 +324,7 @@ autor_bloqueado boolean  -- autor em desafios_bloqueados
 - Não mude o comportamento dos dois eventos existentes.
 
 ### T43 — App: Denunciar e Bloquear no lançamento, conteúdo mascarado na lista e no detalhe
-**Onda:** 2 · **Visual:** não · **Depende de:** T40, T41, T42 · **Status:** pendente
+**Onda:** 2 · **Visual:** não · **Depende de:** T40, T41, T42 · **Status:** finalizado
 **O quê:** No detalhe de um lançamento de outra pessoa, um botão "…" abre o menu com **Denunciar** e **Bloquear**. Denunciar abre a folha da T41; se a denúncia ocultou o lançamento, dispara o push ao organizador. Bloquear confirma, bloqueia e volta para o desafio. A lista de Atividades passa a usar o feed novo (`challenge_feed_v3`) e mostra a máscara: "Você denunciou este conteúdo" para quem denunciou, "Conteúdo em revisão" para os demais, e um selo "Em revisão" para o autor. O detalhe mostra o mesmo, o aviso de revisão para o autor e "Foto removida pela moderação." quando for o caso; os pontos continuam aparecendo.
 **Arquivos:** `app/desafio/[id]/lancamento/[entryId].tsx`, `src/components/desafios/lancamento/MenuLancamento.tsx`, `src/components/desafios/moderacao/AvisoModeracao.tsx`, `src/components/desafios/detalhe/ItemAtividade.tsx`, `src/services/desafioDetalhe.ts`
 **Da spec:**
@@ -360,7 +360,7 @@ autor_bloqueado boolean  -- autor em desafios_bloqueados
 - `listarFeedV2` mantém o nome; só a RPC muda para `challenge_feed_v3` (o tipo `LancamentoFeedV2` já tem `moderacao?` pela T41).
 
 ### T44 — Banco: revisão pelo organizador, selo com denúncias e apagar foto removida
-**Onda:** 2 · **Visual:** não · **Depende de:** T40 · **Status:** pendente
+**Onda:** 2 · **Visual:** não · **Depende de:** T40 · **Status:** finalizado
 **O quê:** Migration nova com a lista de denúncias do desafio para o organizador (conteúdo sem máscara, motivos, quantas pessoas, se está oculto) e a ação de revisar (Manter, Remover foto, Remover participante, Banir), fechando as denúncias com quem resolveu e quando. O selo da aba e o detalhe do desafio passam a somar as denúncias abertas. Uma policy de storage deixa o organizador apagar a foto que ele removeu (e o admin apagar qualquer foto do bucket, para o painel). Com teste SQL.
 **Arquivos:** `supabase/migrations/20261231130000_desafios_moderacao_organizador.sql`, `supabase/tests/desafios_moderacao_organizador.test.sql`
 **Da spec:**
@@ -394,7 +394,7 @@ autor_bloqueado boolean  -- autor em desafios_bloqueados
 - `_challenge_resolver_denuncias` é usada de novo pela T47 (painel): mantenha a assinatura do contrato.
 
 ### T45 — App: Bloquear no ranking, Denunciar capa e lista de pessoas bloqueadas
-**Onda:** 2 · **Visual:** não · **Depende de:** T40, T41 · **Status:** pendente
+**Onda:** 2 · **Visual:** não · **Depende de:** T40, T41 · **Status:** finalizado
 **O quê:** Tocar na linha de outra pessoa no ranking (ou no card do líder) abre a folha com **Bloquear**. Na tela do desafio, quem não é o organizador tem um botão "…" sobre a capa com **Denunciar capa** (quando há capa por foto e ainda não denunciou). O organizador vê o aviso "Capa em revisão" quando a capa dele foi ocultada, e nos Ajustes não consegue trocar a capa enquanto ela tem denúncia aberta ou está oculta. Nova tela **Pessoas bloqueadas** com "Desbloquear", aberta por Ajustes do desafio > Privacidade (para o dono **e** para quem não é dono).
 **Arquivos:** `src/components/desafios/detalhe/AbaRanking.tsx`, `app/desafio/[id]/index.tsx`, `app/desafio/[id]/ajustes.tsx`, `app/desafio/bloqueados.tsx`
 **Da spec:**
