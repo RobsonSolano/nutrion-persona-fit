@@ -75,6 +75,41 @@ const COACH_DISCOVERY: PaywallContent = {
   priceHint: PRICE_HINT,
 };
 
+const CHALLENGE_MULTI: PaywallContent = {
+  title: 'Participe de vários desafios com o Premium',
+  subtitle: 'No plano grátis você pode estar em 1 desafio por vez.',
+  bullets: [
+    'Crie e participe de vários desafios ao mesmo tempo',
+    'Seus desafios atuais continuam sem mudança',
+    'Tudo do Pro incluído',
+  ],
+  planLabel: 'Plano Pessoal Premium',
+  priceHint: PRICE_HINT,
+};
+
+/** Recursos que só o Premium libera: vender o Pro não resolve e o selo não pode dizer "PRO". */
+export function featureSoPremium(feature: string | undefined): boolean {
+  return feature === 'coach_discovery' || feature === 'challenge_multi';
+}
+
+export type AlunoNotice = { title: string; message: string };
+
+/** Aviso do paywall para aluno (que não compra plano): a IA depende do professor; Desafios não. */
+export function alunoNotice(feature: string | undefined): AlunoNotice {
+  if (feature === 'challenge_multi') {
+    return {
+      title: 'Vários desafios',
+      message:
+        'Participar de vários desafios ao mesmo tempo é um recurso do Premium.',
+    };
+  }
+  return {
+    title: 'Acesso pelo seu professor',
+    message:
+      'Seu acesso à IA depende do plano do seu professor. Fale com ele(a) pra liberar esses recursos no seu acompanhamento.',
+  };
+}
+
 /** 'upgrade' = o usuário abriu o paywall por conta própria (não bateu no limite). */
 export type PaywallOrigin = 'upgrade';
 
@@ -98,6 +133,8 @@ export function paywallContent(
       return origin === 'upgrade' ? STUDENT_LIMIT_UPGRADE : STUDENT_LIMIT;
     case 'coach_discovery':
       return COACH_DISCOVERY;
+    case 'challenge_multi':
+      return CHALLENGE_MULTI;
     default:
       // Fallback seguro: trata como upsell pessoal (caso mais comum) sem quebrar a tela.
       return PERSONAL;
@@ -142,6 +179,7 @@ export function planContent(tier: 'pro' | 'premium' | 'elite', role: Role): Plan
       bullets: [
         'Tudo do Pro',
         'Encontre um professor no app',
+        'Participe de vários desafios',
         '20 mensagens e 15 análises de prato por dia',
       ],
     };

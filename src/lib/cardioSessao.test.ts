@@ -17,8 +17,8 @@ import {
   type SessaoGps,
 } from './cardioSessao';
 import { gerarLeiturasSimuladas } from './cardioGps.fixture';
-import { decodePolyline } from './polyline';
-import type { PontoGps } from './cardioGps';
+import { decodePolyline, segmentosDaRota } from './polyline';
+import { haversineM, type PontoGps } from './cardioGps';
 
 const T0 = 1_700_000_000_000;
 
@@ -168,15 +168,61 @@ describe('recuperação, finalização e rota', () => {
     expect(dec.length).toBe(r.simplificados);
     expect(r.brutos).toBe(gravados.length);
     expect(r.simplificados).toBeLessThan(r.brutos);
-    expect(r.startLat).toBe(gravados[0].lat);
-    expect(r.startLng).toBe(gravados[0].lng);
-    expect(Math.abs(dec[0].lat - gravados[0].lat)).toBeLessThan(1e-5);
-    for (const p of gravados) {
-      expect(p.lat).toBeGreaterThanOrEqual(r.bbox.minLat - 1e-9);
-      expect(p.lat).toBeLessThanOrEqual(r.bbox.maxLat + 1e-9);
-      expect(p.lng).toBeGreaterThanOrEqual(r.bbox.minLng - 1e-9);
-      expect(p.lng).toBeLessThanOrEqual(r.bbox.maxLng + 1e-9);
+    // A rota é suavizada: o início é o começo da linha (perto da 1ª leitura) e a caixa contém a linha.
+    expect(Math.abs(dec[0].lat - r.startLat)).toBeLessThan(1e-5);
+    expect(Math.abs(dec[0].lng - r.startLng)).toBeLessThan(1e-5);
+    expect(haversineM({ lat: r.startLat, lng: r.startLng }, gravados[0])).toBeLessThan(15);
+    for (const p of dec) {
+      expect(p.lat).toBeGreaterThanOrEqual(r.bbox.minLat - 1e-5);
+      expect(p.lat).toBeLessThanOrEqual(r.bbox.maxLat + 1e-5);
+      expect(p.lng).toBeGreaterThanOrEqual(r.bbox.minLng - 1e-5);
+      expect(p.lng).toBeLessThanOrEqual(r.bbox.maxLng + 1e-5);
     }
+  });
+
+  it('finalizarRota sem buraco nem pausa: quebras vazias', () => {
+    const pontos: PontoGps[] = Array.from({ length: 30 }, (_, i) => ({
+      ts: T0 + i * 2000,
+      lat: -23.58 + (i * 6) / 110540,
+      lng: -46.66 + ((i % 2) * 3) / 100000,
+      acc: 5,
+      alt: null,
+      speed: null,
+      segment: 0,
+    }));
+    expect(finalizarRota(pontos)?.quebras).toEqual([]);
+  });
+
+  it('finalizarRota com as paradas da auto-pausa: uma quebra a cada segmento novo', () => {
+    const { gravados } = rodar(iniciarSessao('corrida', T0, true), corrida());
+    const r = finalizarRota(gravados);
+    expect(r?.quebras).toHaveLength((r?.segmentos.length ?? 0) - 1);
+    expect(r?.quebras.length).toBeGreaterThan(0);
+  });
+
+  it('finalizarRota guarda onde cada trecho começa: a rota salva volta separada', () => {
+    // Três trechos andando para o norte: buraco de GPS (40 s, 200 m) e depois uma pausa.
+    const M = 1 / 110540;
+    const reta = (t0: number, y0: number, segment: number): PontoGps[] =>
+      Array.from({ length: 15 }, (_, i) => ({
+        ts: t0 + i * 2000,
+        lat: -23.58 + (y0 + i * 6) * M,
+        lng: -46.66 + (i % 2) * 3 * M * 1.1,
+        acc: 5,
+        alt: null,
+        speed: null,
+        segment,
+      }));
+    const pontos = [...reta(T0, 0, 0), ...reta(T0 + 68_000, 284, 0), ...reta(T0 + 200_000, 600, 1)];
+    const r = finalizarRota(pontos);
+    expect(r).not.toBeNull();
+    if (!r) return;
+    expect(r.segmentos).toHaveLength(3);
+    expect(r.quebras).toHaveLength(2);
+    const tamanhos = r.segmentos.map((g) => g.length);
+    expect(r.quebras).toEqual([tamanhos[0], tamanhos[0] + tamanhos[1]]);
+    const voltou = segmentosDaRota(r.polyline, r.quebras);
+    expect(voltou.map((g) => g.length)).toEqual(tamanhos);
   });
 
   it('finalizarRota com menos de 2 pontos devolve null', () => {

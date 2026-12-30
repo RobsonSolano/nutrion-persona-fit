@@ -1,10 +1,12 @@
 import { useMemo } from 'react';
 import Svg, { Path, Rect } from 'react-native-svg';
 import { colors } from '@/lib/theme';
-import { decodePolyline, rotaParaPathSvg } from '@/lib/polyline';
+import { rotaParaPathSvg, segmentosDaRota } from '@/lib/polyline';
 
 type Props = {
   polyline: string;
+  /** Quebras da rota salva: cada trecho vira um subpath (sem reta no buraco de GPS ou na pausa). */
+  quebras?: number[] | null;
   size?: number;
   strokeColor?: string;
   strokeWidth?: number;
@@ -13,17 +15,18 @@ type Props = {
 /** Rota em SVG (encoded polyline). Polyline vazia ou inválida renderiza só o fundo. */
 export default function MiniRota({
   polyline,
+  quebras,
   size = 44,
   strokeColor = colors.accent,
   strokeWidth = 2,
 }: Props) {
   const d = useMemo(() => {
     try {
-      return rotaParaPathSvg(decodePolyline(polyline), size, size, Math.max(4, size * 0.12));
+      return rotaParaPathSvg(segmentosDaRota(polyline, quebras), size, size, Math.max(4, size * 0.12));
     } catch {
       return '';
     }
-  }, [polyline, size]);
+  }, [polyline, quebras, size]);
 
   return (
     <Svg width={size} height={size}>

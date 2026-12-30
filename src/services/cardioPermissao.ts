@@ -1,6 +1,8 @@
-import { Linking } from 'react-native';
+import { Linking, Platform } from 'react-native';
 import * as Location from 'expo-location';
 import type { PermissaoLocalizacao } from '@/lib/cardioInicio';
+import { devePedirNotificacaoGps } from '@/lib/cardioNotificacaoRegra';
+import { loadNotifications } from '@/services/pushNotifications';
 
 export type ResultadoPermissao = {
   estado: PermissaoLocalizacao;
@@ -35,6 +37,23 @@ export async function pedirPermissaoLocalizacao(): Promise<ResultadoPermissao> {
     return traduzir(await Location.requestForegroundPermissionsAsync());
   } catch {
     return { estado: 'negada', precisa: false };
+  }
+}
+
+/**
+ * Pede a permissão de notificação ao iniciar o cárdio GPS, sem registrar token de push. Melhor
+ * esforço: nunca lança e nunca bloqueia a gravação (ver `devePedirNotificacaoGps`).
+ */
+export async function pedirPermissaoNotificacaoGps(): Promise<void> {
+  const Notifications = loadNotifications();
+  if (!Notifications) return;
+  try {
+    const atual = await Notifications.getPermissionsAsync();
+    if (devePedirNotificacaoGps(Platform.OS, atual)) {
+      await Notifications.requestPermissionsAsync();
+    }
+  } catch {
+    // Sem a permissão a gravação segue; só a notificação fixa não aparece.
   }
 }
 

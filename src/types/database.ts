@@ -174,6 +174,9 @@ export const MODALITY_LABELS: Record<Modality, string> = {
 /** exclusivo = só o dono e os alunos dele; publico = catálogo global. */
 export type ExerciseVisibility = 'exclusivo' | 'publico';
 
+/** Situação do pedido de inclusão no catálogo. */
+export type ExercisePublicRequestStatus = 'pendente' | 'aprovado' | 'recusado';
+
 export type Exercise = {
   id: string;
   group_id: string;
@@ -209,6 +212,17 @@ export type Exercise = {
   classified_manually: boolean;
   /** Oculto do catálogo (seletor e gerador). Treinos existentes seguem. */
   archived_at: string | null;
+  /** Pedido de inclusão no catálogo. `null` = nunca pediu. Quem não é admin
+   *  só pede ou cancela: o banco (trigger) decide o resto. */
+  public_request_status: ExercisePublicRequestStatus | null;
+  /** Quando o pedido atual foi feito. */
+  public_requested_at: string | null;
+  /** Quando o admin aprovou ou recusou. */
+  public_reviewed_at: string | null;
+  /** Motivo da recusa (até 200 caracteres). */
+  public_review_note: string | null;
+  /** Professor que criou; continua preenchido após a aprovação. */
+  created_by: string | null;
 };
 
 export type ExerciseMuscleFocus = 'gluteo' | 'quadriceps' | 'posterior';
@@ -501,7 +515,12 @@ export type PushType =
   | 'daily_workout_check'
   | 'streak_warning'
   | 'student_account_deleted'
-  | 'coach_unlinked';
+  | 'coach_unlinked'
+  | 'enrollment_accepted'
+  | 'enrollment_declined'
+  | 'student_left_coach'
+  | 'challenge_join_request'
+  | 'challenge_join_approved';
 
 export type PushPreference = {
   user_id: string;
@@ -631,6 +650,8 @@ export type CardioActivity = {
     maxLat: number;
     maxLng: number;
   } | null;
+  /** Onde começa cada trecho da polyline a partir do 2º (pausa, buraco de GPS); null em cárdio antigo. */
+  route_breaks: number[] | null;
   start_lat: number | null;
   start_lng: number | null;
   splits: CardioSplit[] | null;

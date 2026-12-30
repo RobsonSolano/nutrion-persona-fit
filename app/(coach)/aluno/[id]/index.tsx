@@ -753,7 +753,7 @@ function HistoricoTab({
               </Text>
               <Text className="text-text-muted text-[11px] mt-0.5">
                 {notesCount > 0
-                  ? `${notesCount} anotação${notesCount === 1 ? '' : 'ões'} · só você vê`
+                  ? `${notesCount} ${notesCount === 1 ? 'anotação' : 'anotações'} · só você vê`
                   : 'Nenhuma anotação · só você vê'}
               </Text>
             </View>
@@ -913,9 +913,9 @@ function TodayCard({
         </View>
         <View className="mt-1">
           <Text className="text-text-muted text-[11px]">
-            {today.foodLogs.length} refeição
-            {today.foodLogs.length === 1 ? '' : 'ões'} registrada
-            {today.foodLogs.length === 1 ? '' : 's'}
+            {today.foodLogs.length === 1
+              ? '1 refeição registrada'
+              : `${today.foodLogs.length} refeições registradas`}
           </Text>
         </View>
       </View>

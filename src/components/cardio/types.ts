@@ -21,6 +21,8 @@ export type CardioExibivel = {
   steps: number | null;
   avg_cadence_spm: number | null;
   route_polyline: string | null;
+  /** Quebras da rota (ver segmentosDaRota); ausente/null em cárdio antigo. */
+  route_breaks?: number[] | null;
   splits: CardioSplit[] | null;
   notes: string | null;
 };

@@ -9,11 +9,13 @@ import {
   haversineM,
   ritmoAtualSegKm,
   ritmoMedioSegKm,
+  segmentosParaDesenho,
   trajetoVazio,
   velocidadeAtualMps,
   type PontoGps,
   type Trajeto,
 } from './cardioGps';
+import { aparaEsporas } from './cardioRotaSuave';
 import { bboxDe, encodePolyline, simplificarRota, type Bbox, type Ponto } from './polyline';
 
 export type LeituraGps = {
@@ -321,7 +323,15 @@ export function metricasAoVivo(
 }
 
 export type RotaFinal = {
+  /** A linha por segmento (o que o resumo desenha); a polyline é ela concatenada. */
+  segmentos: Ponto[][];
   polyline: string;
+  /**
+   * Índices (nos pontos da polyline) onde começa cada trecho a partir do 2º: sem eles a rota
+   * salva ligaria em reta o fim de um trecho ao começo do outro (pausa, buraco de GPS). Sem
+   * quebra → []. Ver segmentosDaRota.
+   */
+  quebras: number[];
   bbox: Bbox;
   startLat: number;
   startLng: number;
@@ -329,28 +339,36 @@ export type RotaFinal = {
   simplificados: number;
 };
 
-/** Simplifica cada segmento (Douglas-Peucker), concatena e codifica; bbox dos pontos completos. Menos de 2 pontos → null. */
+/**
+ * Rota final por segmento: desenho suavizado (segmentosParaDesenho), simplificado (Douglas-Peucker)
+ * e sem esporas nas pontas (aparaEsporas). É o que se salva e o que o resumo mostra.
+ */
+export function segmentosFinais(pontos: PontoGps[], toleranciaM = 4): Ponto[][] {
+  return segmentosParaDesenho(pontos)
+    .map((g) => aparaEsporas(simplificarRota(g, toleranciaM)))
+    .filter((g) => g.length >= 2);
+}
+
+/** Codifica a rota final; início e caixa vêm dela (o marcador fica no começo da linha). Sem rota → null. */
 export function finalizarRota(pontos: PontoGps[], toleranciaM = 4): RotaFinal | null {
-  if (pontos.length < 2) return null;
-  const grupos: Ponto[][] = [];
-  let seg: number | null = null;
-  for (const p of pontos) {
-    if (seg === null || p.segment !== seg) {
-      grupos.push([]);
-      seg = p.segment;
-    }
-    grupos[grupos.length - 1].push({ lat: p.lat, lng: p.lng });
-  }
-  const simplificada = grupos.flatMap((g) => simplificarRota(g, toleranciaM));
-  // A caixa vem dos pontos aceitos (não dos simplificados) para conter todo o trajeto.
-  const bbox = bboxDe(pontos);
+  const grupos = segmentosFinais(pontos, toleranciaM);
+  const desenho = grupos.flat();
+  const bbox = bboxDe(desenho);
   if (!bbox) return null;
+  const quebras: number[] = [];
+  let acumulado = 0;
+  for (const g of grupos.slice(0, -1)) {
+    acumulado += g.length;
+    quebras.push(acumulado);
+  }
   return {
-    polyline: encodePolyline(simplificada),
+    segmentos: grupos,
+    polyline: encodePolyline(desenho),
+    quebras,
     bbox,
-    startLat: pontos[0].lat,
-    startLng: pontos[0].lng,
+    startLat: desenho[0].lat,
+    startLng: desenho[0].lng,
     brutos: pontos.length,
-    simplificados: simplificada.length,
+    simplificados: desenho.length,
   };
 }

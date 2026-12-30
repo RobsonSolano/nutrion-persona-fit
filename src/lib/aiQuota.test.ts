@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dailyAiQuota, quotaState } from './aiQuota';
+import { coachImportQuota, dailyAiQuota, quotaState } from './aiQuota';
 
 describe('aiQuota (cliente)', () => {
   it.each([
@@ -51,6 +51,30 @@ describe('aiQuota (cliente)', () => {
       expect(dailyAiQuota(own_tier)).toEqual(
         serverQuota({ own_tier }),
       );
+    }
+  });
+});
+
+describe('coachImportQuota (cliente)', () => {
+  it.each([
+    ['free', 0],
+    ['pro', 1],
+    ['premium', 5],
+    ['elite', 10],
+    ['x', 0],
+    [null, 0],
+    [undefined, 0],
+  ] as const)('CA-16 tier %s: %i importações por dia', (tier, limit) => {
+    expect(coachImportQuota(tier)).toBe(limit);
+  });
+
+  it('CA-16 espelho do cliente bate com o helper das edge functions', async () => {
+    const serverPath = '../../supabase/functions/_shared/aiQuota.ts';
+    const { coachImportQuota: serverQuota } = (await import(/* @vite-ignore */ serverPath)) as {
+      coachImportQuota: (tier: string | null | undefined) => number;
+    };
+    for (const tier of ['free', 'pro', 'premium', 'elite', undefined, null, 'x']) {
+      expect(coachImportQuota(tier)).toBe(serverQuota(tier));
     }
   });
 });

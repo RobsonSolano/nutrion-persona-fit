@@ -1,0 +1,14 @@
+{
+  "model": "qwen/qwen3.8-27b",
+  "finish_reason": "stop",
+  "usage": {
+    "queue_time": 0.341444649,
+    "prompt_tokens": 1948,
+    "prompt_time": 0.217208092,
+    "completion_tokens": 92,
+    "completion_time": 0.305121146,
+    "total_tokens": 2040,
+    "total_time": 0.522329238
+  },
+  "content": "Treino A - Peito e ombros\nAluna: Lia Modelo Prado - (41) 90000-3333\nSupino reto 4x10\nSupino inclinado 3x12\nPeck deck 3x15\nDesenvolvimento 4x10\nElevação lateral 3x12\nDescanso de 60s entre as séries"
+}

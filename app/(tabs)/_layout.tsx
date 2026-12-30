@@ -1,6 +1,8 @@
 import { Redirect, Tabs, type Href } from 'expo-router';
-import { Home, MessageCircle, Dumbbell, User } from 'lucide-react-native';
-import { Platform, View } from 'react-native';
+import { useEffect } from 'react';
+import { Home, MessageCircle, Dumbbell, Trophy, User } from 'lucide-react-native';
+import { AppState, Platform, Text, View } from 'react-native';
+import { useQueryClient } from '@tanstack/react-query';
 import { BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '@/hooks/useAuth';
@@ -10,6 +12,11 @@ import { useAutoRequestPushPermission } from '@/hooks/useAutoRequestPushPermissi
 import { useActiveWorkoutHeartbeat } from '@/hooks/useActiveWorkoutHeartbeat';
 import { useCardioFila } from '@/hooks/useCardioEnvio';
 import { useAccessGate } from '@/hooks/useAccessGate';
+import { useDesafiosLiberado } from '@/hooks/useDesafiosLiberado';
+import { pendentesAcessivel } from '@/lib/desafioTextos';
+import { useDesafiosBadge } from '@/hooks/useMeusDesafios';
+import { abaDesafiosVisivel } from '@/lib/desafiosLiberacao';
+import { queryKeys } from '@/lib/queryKeys';
 import { PendingWorkoutModal } from '@/components/workout/PendingWorkoutModal';
 import CardioRecuperacaoModal from '@/components/cardio/CardioRecuperacaoModal';
 import EnrollmentOutcomeGate from '@/components/coach/EnrollmentOutcomeGate';
@@ -30,6 +37,27 @@ export default function TabsLayout() {
   useAutoRequestPushPermission();
   useActiveWorkoutHeartbeat();
   useCardioFila();
+
+  // Aba Desafios (DS-01..03): só com a flag respondendo true; sem piscar.
+  const qc = useQueryClient();
+  const userId = useAuth().user?.id;
+  const desafiosVisivel = abaDesafiosVisivel({
+    liberado: useDesafiosLiberado(),
+    role: profileQ.data?.role,
+  });
+  const desafiosBadge = useDesafiosBadge();
+
+  // Selo: refaz a consulta quando o app volta para active.
+  useEffect(() => {
+    if (!userId) return;
+    // A montagem do useDesafiosBadge já busca; aqui só ao voltar para active.
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        void qc.invalidateQueries({ queryKey: queryKeys.desafiosBadge(userId) });
+      }
+    });
+    return () => sub.remove();
+  }, [qc, userId]);
 
   if (isBootstrapping) return null;
   // Trava redirects enquanto signup-professor está em curso (evita
@@ -138,6 +166,48 @@ export default function TabsLayout() {
           tabBarIcon: ({ color, focused }) => (
             <TabIcon focused={focused}>
               <Dumbbell color={color} size={22} strokeWidth={focused ? 2.5 : 2} />
+            </TabIcon>
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="desafios"
+        options={{
+          title: 'Desafios',
+          href: desafiosVisivel ? undefined : null,
+          // Uma linha só, encolhendo se faltar espaço (360 dp), sem quebrar.
+          tabBarLabel: ({ color, children }) => (
+            <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.8}
+              style={{
+                color,
+                fontSize: 11,
+                fontWeight: '600',
+                letterSpacing: 0.5,
+                textTransform: 'uppercase',
+                marginTop: 2,
+              }}
+            >
+              {children}
+            </Text>
+          ),
+          tabBarAccessibilityLabel:
+            desafiosBadge > 0 ? `Desafios, ${pendentesAcessivel(desafiosBadge)}` : 'Desafios',
+          tabBarBadge: desafiosBadge > 0 ? desafiosBadge : undefined,
+          tabBarBadgeStyle: {
+            backgroundColor: colors.accent,
+            color: colors.textInverse,
+            fontSize: 10,
+            fontWeight: '700',
+            minWidth: 18,
+            height: 18,
+            lineHeight: 16,
+          },
+          tabBarIcon: ({ color, focused }) => (
+            <TabIcon focused={focused}>
+              <Trophy color={color} size={22} strokeWidth={focused ? 2.5 : 2} />
             </TabIcon>
           ),
         }}

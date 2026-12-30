@@ -394,6 +394,13 @@ describe('montarPayloadGps', () => {
     });
   });
 
+  it('rota com quebras manda route_breaks; sem quebras (ou vazias) não manda o campo', () => {
+    const com = montarPayloadGps({ ...base, rota: { ...base.rota, quebras: [12, 40] } });
+    expect(com.route_breaks).toEqual([12, 40]);
+    expect('route_breaks' in montarPayloadGps({ ...base, rota: { ...base.rota, quebras: [] } })).toBe(false);
+    expect('route_breaks' in montarPayloadGps(base)).toBe(false);
+  });
+
   it('cadência: arredonda, limita e zera fora da faixa ou sem temCadencia', () => {
     const c = montarPayloadGps({ ...base, cadencia: { passos: 5120.4, mediaSpm: 168.4 } });
     expect(c.steps).toBe(5120);

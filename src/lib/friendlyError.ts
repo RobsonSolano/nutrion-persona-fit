@@ -8,6 +8,7 @@
 // em 2026-11-09.
 
 import { MSG_CARDIO } from '@/lib/cardioActivity';
+import { mensagemDesafio } from '@/lib/desafiosErro';
 
 export const INSTABILIDADE =
   'Tivemos uma instabilidade neste recurso. Por favor, tente novamente mais tarde.';
@@ -114,6 +115,9 @@ export function parseError(err: unknown): { title: string; message: string } {
   for (const [codigo, message] of cardio) {
     if (lower.includes(codigo)) return { title: 'Confira os números', message };
   }
+  // Códigos dos Desafios (RPCs de desafio e lançamento).
+  const desafio = mensagemDesafio(raw);
+  if (desafio) return desafio;
   if (lower.includes('rate_limit') || lower.match(/^429\b/)) {
     // Extrai segundos do detail (ex: "Aguarda ~45s e tenta de novo")
     const secondsMatch = raw.match(/~?(\d+)\s*s\b/);

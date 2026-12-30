@@ -1,0 +1,251 @@
+{
+ "arquivo": "02-texto-corrido/ficha.pdf",
+ "total_pages": 1,
+ "pages": [
+  {
+   "page": 1,
+   "width": 595,
+   "height": 842,
+   "items": [
+    {
+     "str": "Programa de treino da semana",
+     "transform": [
+      13,
+      0,
+      0,
+      13,
+      40,
+      782
+     ],
+     "width": 190.01060000000007,
+     "height": 13,
+     "hasEOL": true
+    },
+    {
+     "str": "Segunda - peito e tríceps",
+     "transform": [
+      13,
+      0,
+      0,
+      13,
+      40,
+      746
+     ],
+     "width": 154.58040000000003,
+     "height": 13,
+     "hasEOL": false
+    },
+    {
+     "str": "",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      728
+     ],
+     "width": 0,
+     "height": 0,
+     "hasEOL": true
+    },
+    {
+     "str": "Segunda — peito e tríceps: supino reto 4x10-8, supino inclinado com halteres 3x12,",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      728
+     ],
+     "width": 408.4894000000004,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "crucifixo reto 3x15 e tríceps na polia 3x12. Descansar 60s entre as séries.",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      710
+     ],
+     "width": 360.7516000000004,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "No supino reto, segurar a descida e não tirar o quadril do banco.",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      692
+     ],
+     "width": 314.32060000000035,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": "",
+     "transform": [
+      13,
+      0,
+      0,
+      13,
+      40,
+      656
+     ],
+     "width": 0,
+     "height": 0,
+     "hasEOL": true
+    },
+    {
+     "str": "Quarta - costas e bíceps",
+     "transform": [
+      13,
+      0,
+      0,
+      13,
+      40,
+      656
+     ],
+     "width": 150.28000000000011,
+     "height": 13,
+     "hasEOL": false
+    },
+    {
+     "str": "",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      638
+     ],
+     "width": 0,
+     "height": 0,
+     "hasEOL": true
+    },
+    {
+     "str": "Quarta — costas e bíceps: puxada frontal 4x10, remada unilateral 3x12,",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      638
+     ],
+     "width": 350.99240000000054,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "pulldown com corda 3x15 e rosca direta 3x10. Descansar 90s na puxada.",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      620
+     ],
+     "width": 358.3382000000005,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Manter o peito aberto nas remadas.",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      602
+     ],
+     "width": 174.2730000000001,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": "",
+     "transform": [
+      13,
+      0,
+      0,
+      13,
+      40,
+      566
+     ],
+     "width": 0,
+     "height": 0,
+     "hasEOL": true
+    },
+    {
+     "str": "Sexta - pernas",
+     "transform": [
+      13,
+      0,
+      0,
+      13,
+      40,
+      566
+     ],
+     "width": 88.87320000000001,
+     "height": 13,
+     "hasEOL": false
+    },
+    {
+     "str": "",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      548
+     ],
+     "width": 0,
+     "height": 0,
+     "hasEOL": true
+    },
+    {
+     "str": "Sexta — pernas: agachamento livre 4x8, leg press 45° 4x12, stiff 3x10 e",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      548
+     ],
+     "width": 352.1320000000002,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "panturrilha sentado 4x20. Aquecer os joelhos antes de começar.",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      530
+     ],
+     "width": 313.1172000000003,
+     "height": 11,
+     "hasEOL": false
+    }
+   ]
+  }
+ ]
+}

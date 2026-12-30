@@ -27,6 +27,7 @@ export default function DetalheCardio() {
       movingS: cardio.moving_s,
       kcal: cardio.calories_kcal,
       polyline: cardio.route_polyline,
+      quebras: cardio.route_breaks,
     });
   }
 

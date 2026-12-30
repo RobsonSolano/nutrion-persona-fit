@@ -40,6 +40,12 @@ describe('selectProductId', () => {
     expect(sel('comum', 'free', 'coach_discovery')).toBe('nutrion_comum_premium');
   });
 
+  it('DS-07 challenge_multi leva ao Premium: free e pro compram, premium não', () => {
+    expect(sel('comum', 'free', 'challenge_multi')).toBe('nutrion_comum_premium');
+    expect(sel('comum', 'pro', 'challenge_multi')).toBe('nutrion_comum_premium');
+    expect(sel('comum', 'premium', 'challenge_multi')).toBeNull();
+  });
+
   it('PREM-04 comum pro → nutrion_comum_premium', () => {
     expect(sel('comum', 'pro', 'chat')).toBe('nutrion_comum_premium');
     expect(sel('comum', 'pro', 'coach_discovery')).toBe('nutrion_comum_premium');

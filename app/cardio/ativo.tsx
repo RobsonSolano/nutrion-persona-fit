@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, Switch, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, Switch, Text, View } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { ChevronDown, Pause, Play } from 'lucide-react-native';
 import { Button, Screen } from '@/components/ui';
 import { useAlert } from '@/components/GlobalAlertProvider';
+import AvisoGpsBateria from '@/components/cardio/AvisoGpsBateria';
 import BotaoSegurar from '@/components/cardio/BotaoSegurar';
 import MapaAoVivo from '@/components/cardio/MapaAoVivo';
 import MetricasAoVivo from '@/components/cardio/MetricasAoVivo';
+import { useAgoraTick } from '@/hooks/useAgoraTick';
 import { useAguardarGps } from '@/hooks/useAguardarGps';
 import { useAuth } from '@/hooks/useAuth';
 import { useGuardaCardioLiberado } from '@/hooks/useGuardaCardio';
@@ -21,9 +24,10 @@ import {
   subtituloGravacao,
   tipoGpsDoParametro,
 } from '@/lib/cardioAoVivo';
-import { PRECISAO_MAX_M, gpsPronto } from '@/lib/cardioGps';
+import { PRECISAO_MAX_M, gpsPronto, segundosSemGps } from '@/lib/cardioGps';
 import { metricasAoVivo, type SessaoGps } from '@/lib/cardioSessao';
 import { colors } from '@/lib/theme';
+import { pedirPermissaoNotificacaoGps } from '@/services/cardioPermissao';
 import { useCadenciaAoVivo, useCadenciaStore } from '@/stores/useCadenciaStore';
 import { gpsEmAndamento, useCardioGpsStore } from '@/stores/useCardioGpsStore';
 
@@ -54,12 +58,7 @@ function MetricasComTick({
   pesoKg: number | null;
   usaKmh: boolean;
 }) {
-  const [, setTick] = useState(0);
-  useEffect(() => {
-    const id = setInterval(() => setTick((t) => t + 1), 1000);
-    return () => clearInterval(id);
-  }, []);
-  const agora = Date.now();
+  const agora = useAgoraTick();
   const cadenciaSpm = useCadenciaAoVivo(agora);
   return (
     <MetricasAoVivo
@@ -68,6 +67,42 @@ function MetricasComTick({
       cadenciaSpm={cadenciaSpm}
     />
   );
+}
+
+/** Sem leitura boa por 30 s gravando: provável GPS cortado pela economia de bateria. */
+const SEM_GPS_AVISO_S = 30;
+
+/** Aviso ao vivo (tique de 1 s próprio): o celular parou de entregar o GPS durante a gravação. */
+function AvisoGpsPausado({ sessao }: { sessao: SessaoGps }) {
+  const agora = useAgoraTick();
+  const semGps = segundosSemGps(sessao.trajeto, agora);
+  if (sessao.pausa !== null || semGps === null || semGps < SEM_GPS_AVISO_S) return null;
+  return (
+    <View className="pt-2">
+      <AvisoGpsBateria
+        testID="cardio-aviso-gps-pausado"
+        texto={`Sem leitura do GPS há ${semGps} s. Se você está em movimento, a economia de bateria do celular pode estar pausando o GPS.`}
+      />
+    </View>
+  );
+}
+
+const DICA_BATERIA_KEY = 'cardio:dica-bateria-vista';
+
+/** Dica de bateria (só Android, uma vez): mostrar enquanto não for dispensada. */
+function useDicaBateria(): [boolean, () => void] {
+  const [mostrar, setMostrar] = useState(false);
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    AsyncStorage.getItem(DICA_BATERIA_KEY)
+      .then((v) => setMostrar(v === null))
+      .catch(() => setMostrar(false));
+  }, []);
+  const dispensar = () => {
+    setMostrar(false);
+    void AsyncStorage.setItem(DICA_BATERIA_KEY, '1').catch(() => undefined);
+  };
+  return [mostrar, dispensar];
 }
 
 function LinhaAutoPausa({ valor, onChange }: { valor: boolean; onChange: (v: boolean) => void }) {
@@ -110,6 +145,7 @@ export default function CardioAtivoScreen() {
   const gravacao = gpsEmAndamento({ fase });
 
   const [autoPausa, setAutoPausa] = useState(false);
+  const [dicaBateria, dispensarDicaBateria] = useDicaBateria();
   const [iniciando, setIniciando] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
   const iniciandoRef = useRef(false);
@@ -151,7 +187,9 @@ export default function CardioAtivoScreen() {
     iniciandoRef.current = true;
     setIniciando(true); // desliga o observador antes de iniciar o rastreio
     try {
-      // Pede a permissão de movimento no início, em paralelo: não bloqueia a gravação nem lança.
+      // Notificação primeiro e aguardada: o diálogo fecha antes do foreground service ligar e
+      // não disputa a tela com o de movimento. Nenhum dos dois bloqueia a gravação nem lança.
+      await pedirPermissaoNotificacaoGps();
       void useCadenciaStore.getState().prepararCadencia(tipoParam);
       await useCardioGpsStore.getState().iniciar({ tipo: tipoParam, autoPausa, userId: user.id });
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -226,6 +264,13 @@ export default function CardioAtivoScreen() {
             <Selo texto={selo.texto} ok={selo.pronto} />
             <Text className="text-text-dim text-[13px] mt-1">{fraseAguardando(pronto)}</Text>
           </View>
+          {dicaBateria ? (
+            <AvisoGpsBateria
+              testID="cardio-dica-bateria"
+              texto="No Android, a economia de bateria pode pausar o GPS com a tela bloqueada e o trajeto fica incompleto."
+              onEntendi={dispensarDicaBateria}
+            />
+          ) : null}
           <LinhaAutoPausa valor={autoPausa} onChange={setAutoPausa} />
           <View className="px-5 pb-4 gap-2">
             <Button
@@ -294,6 +339,7 @@ export default function CardioAtivoScreen() {
         <Selo texto={seloGravando(ultimaLeitura?.acc ?? null, descartado)} ok={!descartado} />
         {aviso ? <Text className="text-warn text-[12px] font-semibold">{aviso}</Text> : null}
       </View>
+      <AvisoGpsPausado sessao={sessao} />
 
       <ScrollView className="flex-1" showsVerticalScrollIndicator={false}>
         <MetricasComTick sessao={sessao} pesoKg={profileQ.data?.weight_kg ?? null} usaKmh={usaKmh} />

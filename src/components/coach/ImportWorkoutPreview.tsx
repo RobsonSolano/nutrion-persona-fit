@@ -15,12 +15,40 @@ import {
   Trash2,
 } from 'lucide-react-native';
 import { Button, Card, Screen } from '@/components/ui';
+import ExercisePickerModal from '@/components/routine/ExercisePickerModal';
+import { useExerciseGroups } from '@/hooks/useExercises';
+import ImportExerciseMatch from '@/components/coach/ImportExerciseMatch';
+import ImportGeneralNotes from '@/components/coach/ImportGeneralNotes';
+import ImportUnparsedSegments from '@/components/coach/ImportUnparsedSegments';
+import PillPicker from '@/components/coach/PillPicker';
+import SerieConjuntaBadge from '@/components/routine/SerieConjuntaBadge';
+import { agruparConjuntos } from '@/lib/conjuntos';
 import { colors } from '@/lib/theme';
-import type {
-  ImportResult,
-  SavedWorkout,
-  SavedExerciseRef,
-} from '@/services/workoutImport';
+import ImportNewExerciseVisibility, {
+  VisibilityChips,
+} from '@/components/coach/ImportNewExerciseVisibility';
+import {
+  addSegmentAsExercise,
+  applyGeneralNotes,
+  buildSavePayload,
+  commonNewVisibility,
+  countNewExercises,
+  exerciseFlags,
+  ignoreSegment,
+  keepAsNew,
+  newExercisesSummary,
+  newLocalExercise,
+  newLocalWorkout,
+  setAllNewVisibility,
+  sourcePagesLabel,
+  swapToExisting,
+  toLocalWorkouts,
+  toSegments,
+  unpairExercise,
+  type LocalExercise,
+  type LocalWorkout,
+} from '@/lib/importPreview';
+import type { ImportResult, SavedWorkout } from '@/services/workoutImport';
 import type { Modality } from '@/types/database';
 
 const GROUP_OPTIONS: { slug: string; label: string }[] = [
@@ -43,27 +71,7 @@ const MODALITY_OPTIONS: { value: Modality; label: string }[] = [
   { value: 'generico', label: 'Genérico' },
 ];
 
-type LocalExercise = {
-  id: string; // local key
-  name: string;
-  equipment: string | null;
-  sets: number | null;
-  reps_min: number | null;
-  reps_max: number | null;
-  duration_min: number | null;
-  notes: string | null;
-  group_slug: string;
-  matched_exercise_id: string | null;
-  confidence: 'high' | 'medium' | 'low';
-};
-
-type LocalWorkout = {
-  id: string;
-  name: string;
-  modality: Modality;
-  group_slug: string | null;
-  exercises: LocalExercise[];
-};
+const NO_ADDED_IDS = new Set<string>();
 
 type Props = {
   result: ImportResult;
@@ -81,34 +89,32 @@ export default function ImportWorkoutPreview({
   saving,
 }: Props) {
   const [workouts, setWorkouts] = useState<LocalWorkout[]>(() =>
-    result.workouts.map((w, wi) => ({
-      id: `w-${wi}`,
-      name: w.name || `Treino ${String.fromCharCode(65 + wi)}`,
-      modality: w.modality ?? 'musculacao',
-      group_slug: w.group_slug ?? null,
-      exercises: (w.exercises ?? []).map((ex, ei) => ({
-        id: `w-${wi}-e-${ei}`,
-        name: ex.name,
-        equipment: ex.equipment,
-        sets: ex.sets,
-        reps_min: ex.reps_min,
-        reps_max: ex.reps_max,
-        duration_min: ex.duration_min,
-        notes: ex.notes,
-        group_slug: ex.suggested_group_slug ?? 'full_body',
-        matched_exercise_id: ex.matched_exercise_id,
-        confidence: ex.match_confidence,
-      })),
-    })),
+    toLocalWorkouts(result),
   );
+  const [segments, setSegments] = useState(() => toSegments(result));
+  const [copyNotes, setCopyNotes] = useState(false);
+  const generalNotes = result.general_notes?.trim() || null;
 
-  const totalNew = useMemo(
-    () =>
-      workouts
-        .flatMap((w) => w.exercises)
-        .filter((e) => !e.matched_exercise_id).length,
-    [workouts],
+  const totalNew = useMemo(() => countNewExercises(workouts), [workouts]);
+  const newSummary = useMemo(() => newExercisesSummary(workouts), [workouts]);
+
+  /** Exercício do último "Trocar". Continua depois de fechar, para o picker
+   *  não mudar de modalidade/grupo (e consultar o banco) já fechado. */
+  const [swapTarget, setSwapTarget] = useState<{
+    workoutId: string;
+    exId: string;
+  } | null>(null);
+  const [swapOpen, setSwapOpen] = useState(false);
+  const groupsQ = useExerciseGroups();
+  const swapWorkout = workouts.find((w) => w.id === swapTarget?.workoutId);
+  const swapExercise = swapWorkout?.exercises.find(
+    (e) => e.id === swapTarget?.exId,
   );
+  const swapGroupId =
+    groupsQ.data?.find((g) => g.slug === swapExercise?.group_slug)?.id ?? null;
+
+  /** Marcado no atalho só quando todos os novos têm a mesma escolha. */
+  const allNewVisibility = useMemo(() => commonNewVisibility(workouts), [workouts]);
 
   function updateWorkout(id: string, patch: Partial<LocalWorkout>) {
     setWorkouts((prev) =>
@@ -160,19 +166,7 @@ export default function ImportWorkoutPreview({
               ...wk,
               exercises: [
                 ...wk.exercises,
-                {
-                  id: newId,
-                  name: '',
-                  equipment: null,
-                  sets: 3,
-                  reps_min: 8,
-                  reps_max: 12,
-                  duration_min: null,
-                  notes: null,
-                  group_slug: w?.group_slug ?? 'full_body',
-                  matched_exercise_id: null,
-                  confidence: 'low',
-                },
+                newLocalExercise(newId, w?.group_slug ?? 'full_body'),
               ],
             },
       ),
@@ -180,53 +174,36 @@ export default function ImportWorkoutPreview({
   }
 
   function addWorkout() {
-    const letter = String.fromCharCode(65 + workouts.length);
-    setWorkouts((prev) => [
-      ...prev,
-      {
-        id: `w-${Date.now()}`,
-        name: `Treino ${letter}`,
-        modality: 'musculacao',
-        group_slug: null,
-        exercises: [],
-      },
-    ]);
+    const added = newLocalWorkout(
+      `w-${Date.now()}`,
+      workouts.length,
+      copyNotes ? generalNotes : null,
+    );
+    setWorkouts((prev) => [...prev, added]);
+  }
+
+  function toggleCopyNotes(copy: boolean) {
+    setCopyNotes(copy);
+    setWorkouts((prev) => applyGeneralNotes(prev, generalNotes, copy));
+  }
+
+  function addFromSegment(index: number, workoutId?: string) {
+    const segment = segments[index];
+    if (!segment) return;
+    const exerciseId = `e-trecho-${Date.now()}`;
+    setWorkouts((prev) =>
+      addSegmentAsExercise(prev, segment, {
+        exerciseId,
+        workoutId,
+        // Treino criado agora segue a escolha das observações gerais.
+        newWorkoutDescription: copyNotes ? generalNotes : null,
+      }),
+    );
+    setSegments((prev) => ignoreSegment(prev, index));
   }
 
   function handleConfirm() {
-    const payload: SavedWorkout[] = workouts
-      .filter((w) => w.exercises.length > 0)
-      .map((w) => ({
-        name: w.name.trim() || 'Treino',
-        modality: w.modality,
-        group_slug: w.group_slug,
-        exercises: w.exercises
-          .filter((e) => e.name.trim().length > 0)
-          .map((e) => {
-            const ref: SavedExerciseRef = e.matched_exercise_id
-              ? { kind: 'existing', exercise_id: e.matched_exercise_id }
-              : {
-                  kind: 'new',
-                  name: e.name.trim(),
-                  group_slug: e.group_slug,
-                  modality: w.modality,
-                  equipment: e.equipment,
-                };
-            return {
-              ref,
-              exercise_name: e.name.trim(),
-              equipment: e.equipment,
-              sets: e.sets,
-              reps_min: e.reps_min,
-              reps_max: e.reps_max,
-              duration_min: e.duration_min,
-              notes: e.notes,
-            };
-          }),
-      }))
-      .filter((w) => w.exercises.length > 0);
-
-    onConfirm(payload);
+    onConfirm(buildSavePayload(workouts));
   }
 
   const canConfirm =
@@ -250,11 +227,12 @@ export default function ImportWorkoutPreview({
           <Text className="text-text font-semibold text-base">
             Revisar treino
           </Text>
-          {totalNew > 0 && (
-            <Text className="text-violet-soft text-[11px] mt-0.5">
-              {totalNew} exercício{totalNew === 1 ? '' : 's'} novo
-              {totalNew === 1 ? '' : 's'} {totalNew === 1 ? 'será' : 'serão'}{' '}
-              adicionado{totalNew === 1 ? '' : 's'} à base
+          {newSummary && (
+            <Text
+              testID="import-resumo-novos"
+              className="text-violet-soft text-[11px] mt-0.5"
+            >
+              {newSummary}
             </Text>
           )}
         </View>
@@ -273,10 +251,54 @@ export default function ImportWorkoutPreview({
         <View className="flex-row items-start gap-2 rounded-2xl border border-violet/30 bg-violet/5 px-3 py-2.5">
           <Sparkles size={14} color={colors.violetSoft} />
           <Text className="text-text-dim text-[12px] flex-1 leading-relaxed">
-            Edite o que precisar. Exercícios novos serão criados na base com o
-            grupo muscular que a IA inferiu.
+            Edite o que precisar. Exercícios novos são criados com o grupo
+            muscular que a IA inferiu.
           </Text>
         </View>
+
+        {generalNotes && (
+          <ImportGeneralNotes
+            notes={generalNotes}
+            copy={copyNotes}
+            onChangeCopy={toggleCopyNotes}
+            disabled={saving}
+          />
+        )}
+
+        {segments.length > 0 && (
+          <ImportUnparsedSegments
+            segments={segments}
+            workouts={workouts}
+            onAdd={addFromSegment}
+            onIgnore={(i) => setSegments((prev) => ignoreSegment(prev, i))}
+            disabled={saving}
+          />
+        )}
+
+        {workouts.length === 0 && (
+          <Text testID="import-previa-vazia" className="text-text-muted text-xs text-center py-2">
+            Nenhum treino montado. Adicione os trechos como exercício ou crie um treino.
+          </Text>
+        )}
+
+        {totalNew >= 2 && (
+          <View
+            testID="import-marcar-todos"
+            className="flex-row items-center flex-wrap gap-2"
+          >
+            <Text className="text-text-dim text-[12px]">
+              Marcar todos os novos como…
+            </Text>
+            <VisibilityChips
+              value={allNewVisibility}
+              onChange={(v) =>
+                setWorkouts((prev) => setAllNewVisibility(prev, v))
+              }
+              disabled={saving}
+              testIDPrefix="import-marcar-todos"
+            />
+          </View>
+        )}
 
         {workouts.map((w, wi) => (
           <WorkoutBlock
@@ -290,6 +312,13 @@ export default function ImportWorkoutPreview({
             }
             onRemoveExercise={(exId) => removeExercise(w.id, exId)}
             onAddExercise={() => addExercise(w.id)}
+            onUnpair={(pairKey) =>
+              setWorkouts((prev) => unpairExercise(prev, pairKey))
+            }
+            onOpenPicker={(exId) => {
+              setSwapTarget({ workoutId: w.id, exId });
+              setSwapOpen(true);
+            }}
             disabled={saving}
           />
         ))}
@@ -314,6 +343,27 @@ export default function ImportWorkoutPreview({
           icon={<Check size={18} color={colors.textInverse} />}
         />
       </ScrollView>
+
+      {/* Só monta no primeiro "Trocar": o picker carrega o catálogo. */}
+      {swapTarget && (
+        <ExercisePickerModal
+          visible={swapOpen && !!swapExercise}
+          onClose={() => setSwapOpen(false)}
+          modality={swapWorkout?.modality ?? 'musculacao'}
+          preferredGroupId={swapGroupId}
+          addedExerciseIds={NO_ADDED_IDS}
+          onSelect={(picked) => {
+            if (swapWorkout && swapExercise) {
+              updateExercise(
+                swapWorkout.id,
+                swapExercise.id,
+                swapToExisting(swapExercise, picked),
+              );
+            }
+            setSwapOpen(false);
+          }}
+        />
+      )}
     </Screen>
   );
 }
@@ -326,6 +376,8 @@ function WorkoutBlock({
   onUpdateExercise,
   onRemoveExercise,
   onAddExercise,
+  onOpenPicker,
+  onUnpair,
   disabled,
 }: {
   workout: LocalWorkout;
@@ -335,8 +387,24 @@ function WorkoutBlock({
   onUpdateExercise: (exId: string, patch: Partial<LocalExercise>) => void;
   onRemoveExercise: (exId: string) => void;
   onAddExercise: () => void;
+  onOpenPicker: (exId: string) => void;
+  onUnpair: (pairKey: string) => void;
   disabled: boolean;
 }) {
+  const cards = agruparConjuntos(workout.exercises);
+  const pageLabel = sourcePagesLabel(workout.source_pages);
+  const renderExercise = (ex: LocalExercise) => (
+    <ExerciseBlock
+      key={ex.id}
+      exercise={ex}
+      number={workout.exercises.indexOf(ex) + 1}
+      onUpdate={(patch) => onUpdateExercise(ex.id, patch)}
+      onRemove={() => onRemoveExercise(ex.id)}
+      onOpenPicker={() => onOpenPicker(ex.id)}
+      disabled={disabled}
+    />
+  );
+
   return (
     <Card padding="md" glow accent="violet">
       <View className="flex-row items-center gap-2 mb-3">
@@ -369,6 +437,29 @@ function WorkoutBlock({
         </Pressable>
       </View>
 
+      {pageLabel && (
+        <Text testID="import-treino-pagina" className="text-text-muted text-[11px] ml-9 -mt-2 mb-3">
+          {pageLabel}
+        </Text>
+      )}
+
+      <Text className="text-text-dim text-[11px] uppercase tracking-widest mb-2">
+        Descrição
+      </Text>
+      <View className="rounded-xl border border-border bg-surface mb-3">
+        <TextInput
+          testID={`import-descricao-${index}`}
+          value={workout.description ?? ''}
+          onChangeText={(v) => onUpdate({ description: v })}
+          placeholder="Observações do treino (opcional)"
+          placeholderTextColor={colors.textMuted}
+          multiline
+          textAlignVertical="top"
+          style={{ color: colors.text, fontSize: 13, padding: 10, minHeight: 40 }}
+          editable={!disabled}
+        />
+      </View>
+
       <Text className="text-text-dim text-[11px] uppercase tracking-widest mb-2">
         Modalidade
       </Text>
@@ -391,16 +482,33 @@ function WorkoutBlock({
       )}
 
       <View className="gap-2">
-        {workout.exercises.map((ex, ei) => (
-          <ExerciseBlock
-            key={ex.id}
-            exercise={ex}
-            number={ei + 1}
-            onUpdate={(patch) => onUpdateExercise(ex.id, patch)}
-            onRemove={() => onRemoveExercise(ex.id)}
-            disabled={disabled}
-          />
-        ))}
+        {cards.map(({ principal, conjunto }) => {
+          const pairKey = principal.pair_key;
+          if (!conjunto || !pairKey) return renderExercise(principal);
+          return (
+            <View
+              key={pairKey}
+              className="rounded-2xl border border-accent/30 p-1.5 gap-1.5"
+            >
+              <View className="flex-row items-center justify-between px-1">
+                <SerieConjuntaBadge />
+                <Pressable
+                  testID="import-desfazer-par"
+                  onPress={() => onUnpair(pairKey)}
+                  hitSlop={8}
+                  disabled={disabled}
+                  className="active:opacity-70"
+                >
+                  <Text className="text-text-dim text-[11px] font-semibold">
+                    Desfazer par
+                  </Text>
+                </Pressable>
+              </View>
+              {renderExercise(principal)}
+              {renderExercise(conjunto)}
+            </View>
+          );
+        })}
       </View>
 
       <Pressable
@@ -422,12 +530,14 @@ function ExerciseBlock({
   number,
   onUpdate,
   onRemove,
+  onOpenPicker,
   disabled,
 }: {
   exercise: LocalExercise;
   number: number;
   onUpdate: (patch: Partial<LocalExercise>) => void;
   onRemove: () => void;
+  onOpenPicker: () => void;
   disabled: boolean;
 }) {
   const [showGroupPicker, setShowGroupPicker] = useState(false);
@@ -436,13 +546,27 @@ function ExerciseBlock({
     GROUP_OPTIONS.find((g) => g.slug === exercise.group_slug)?.label ??
     'Grupo';
 
+  const { revise } = exerciseFlags(exercise);
+
   return (
-    <View className="rounded-2xl border border-border bg-surface-muted px-3 py-2.5">
+    <View
+      className={`rounded-2xl border bg-surface-muted px-3 py-2.5 ${
+        revise ? 'border-warn' : 'border-border'
+      }`}
+    >
       <View className="flex-row items-start gap-2">
         <Text className="text-text-muted text-xs font-semibold mt-2">
           {number}.
         </Text>
         <View className="flex-1">
+          {revise && (
+            <Text
+              testID="import-selo-revise"
+              className="text-warn text-[10px] font-bold uppercase tracking-widest"
+            >
+              Revise
+            </Text>
+          )}
           <TextInput
             value={exercise.name}
             onChangeText={(v) => onUpdate({ name: v })}
@@ -479,6 +603,14 @@ function ExerciseBlock({
             )}
           </View>
 
+          <ImportExerciseMatch
+            exercise={exercise}
+            onSwap={(target) => onUpdate(swapToExisting(exercise, target))}
+            onOpenPicker={onOpenPicker}
+            onKeepNew={() => onUpdate(keepAsNew(exercise))}
+            disabled={disabled}
+          />
+
           {showGroupPicker && (
             <View className="mt-2">
               <PillPicker
@@ -494,6 +626,14 @@ function ExerciseBlock({
                 disabled={disabled}
               />
             </View>
+          )}
+
+          {isNew && (
+            <ImportNewExerciseVisibility
+              value={exercise.visibility}
+              onChange={(visibility) => onUpdate({ visibility })}
+              disabled={disabled}
+            />
           )}
 
           <View className="flex-row gap-2 mt-2">
@@ -559,48 +699,6 @@ function ExerciseBlock({
         </Pressable>
       </View>
     </View>
-  );
-}
-
-function PillPicker({
-  options,
-  value,
-  onChange,
-  disabled,
-}: {
-  options: { value: string; label: string }[];
-  value: string | null;
-  onChange: (v: string) => void;
-  disabled?: boolean;
-}) {
-  return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-      <View className="flex-row gap-1.5">
-        {options.map((opt) => {
-          const active = opt.value === value;
-          return (
-            <Pressable
-              key={opt.value}
-              onPress={() => onChange(opt.value)}
-              disabled={disabled}
-              className={`rounded-full px-3 py-1.5 border ${
-                active
-                  ? 'bg-accent/15 border-accent/60'
-                  : 'bg-surface border-border'
-              } active:opacity-70`}
-            >
-              <Text
-                className={`text-[11px] font-semibold ${
-                  active ? 'text-accent' : 'text-text-dim'
-                }`}
-              >
-                {opt.label}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
-    </ScrollView>
   );
 }
 

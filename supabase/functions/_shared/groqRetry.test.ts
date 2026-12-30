@@ -147,6 +147,29 @@ describe('groqFetchWithFailover', () => {
     vi.unstubAllGlobals();
   });
 
+  it('logBody: false não põe o corpo do erro no log, só modelo, status e tamanho', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const body = JSON.stringify({
+      error: { code: 'json_validate_failed', failed_generation: 'SEGREDO DA FICHA' },
+    });
+    mockFetch([respond(400, body), respond(200, okBody)]);
+    await groqFetchWithFailover('u', 'k', ['a', 'b'], payload, { ...opts, logBody: false });
+    const linha = warn.mock.calls.flat().join(' ');
+    expect(linha).not.toContain('SEGREDO');
+    expect(linha).not.toContain('json_validate_failed');
+    expect(linha).toContain('a 400 na tentativa 1');
+    expect(linha).toContain(`${body.length} caracteres`);
+    warn.mockRestore();
+  });
+
+  it('por padrão o log continua trazendo o corpo do erro', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    mockFetch([respond(503, 'corpo-do-erro'), respond(200, okBody)]);
+    await run(['a', 'b']);
+    expect(warn.mock.calls.flat().join(' ')).toContain('corpo-do-erro');
+    warn.mockRestore();
+  });
+
   it('sucesso de primeira não repete e diz quem respondeu', async () => {
     const calls = mockFetch([respond(200, okBody)]);
     const { res, model } = await run(['a', 'b']);

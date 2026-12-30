@@ -87,11 +87,10 @@ const config: ExpoConfig = {
   name: 'Persona Fit',
   slug: 'nutrion',
   scheme: 'nutrion',
-  // 1.6.0: módulos nativos novos (expo-location, expo-task-manager, react-native-maps,
-  // expo-sqlite) = runtime novo. Fase 3 do cárdio: react-native-view-shot,
-  // expo-sharing e expo-sensors. view-shot e sharing não têm plugin; o expo-sensors
-  // está configurado em `plugins`. O binário 1.5.0 não recebe este JS por OTA.
-  version: '1.6.0',
+  // 1.7.0: módulos nativos novos (expo-document-picker e o módulo local PdfPages)
+  // para a importação de treino por PDF = runtime novo. O binário 1.6.0 não recebe
+  // este JS por OTA. Roteiro: .specs/features/2026-12-29-importar-treino-pdf/lancamento-1.7.0.md
+  version: '1.7.0',
   // Destravado por recomendação do Play Console (telas grandes): app travado
   // em portrait é tratado como não-adaptativo em tablet e foldable. Nada no
   // app declara `resizeableActivity=false` — a trava de orientação era a
@@ -172,14 +171,13 @@ const config: ExpoConfig = {
     // no aparelho. Ou seja: quem estiver num bundle sem a feature de notas
     // (tudo publicado antes de 2026-08-26) vê o modal genérico — as notas
     // aparecem do update seguinte em diante.
-    // 2026-12-19: "Gerar novo treino" (spec 2026-12-18-gerar-novo-treino).
-    // A migration 20261218120000 e a edge generate-workout já estão em
-    // produção (publicadas e testadas em 19/12) — pode publicar o OTA.
     releaseNotes: {
+      // Trocar A CADA OTA (vai no manifest e aparece no modal de atualização).
+      // Sem novidade real, deixar as três listas vazias: o modal usa o texto genérico.
       novidades: [
-        '✨ Gerar novo treino com IA: na aba Treinos, peça uma semana completa pelo seu objetivo ou um treino focado (peito, pernas, glúteo, corrida, em casa e mais).',
+        '📄 Professores: agora dá para importar a ficha do aluno em PDF, inclusive escaneada.',
       ],
-      melhorias: ['🗑️ Agora dá para excluir um treino segurando o dedo sobre ele na lista.'],
+      melhorias: [],
       ajustes: [],
     },
   },

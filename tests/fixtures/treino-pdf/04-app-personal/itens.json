@@ -1,0 +1,615 @@
+{
+ "arquivo": "04-app-personal/ficha.pdf",
+ "total_pages": 3,
+ "pages": [
+  {
+   "page": 1,
+   "width": 595,
+   "height": 842,
+   "items": [
+    {
+     "str": "Aluna: Marina Teste Vilela",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      802
+     ],
+     "width": 126.79369999999997,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Tel: (31) 90000-2222",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      788
+     ],
+     "width": 101.51680000000003,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      141.51680000000002,
+      788
+     ],
+     "width": 0.8336000000000002,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "E-mail: marina.teste@exemplo.com",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      150.68640000000002,
+      788
+     ],
+     "width": 174.39290000000003,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "CPF: 000.111.222-33",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      774
+     ],
+     "width": 103.56060000000004,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": "",
+     "transform": [
+      13,
+      0,
+      0,
+      13,
+      40,
+      712
+     ],
+     "width": 0,
+     "height": 0,
+     "hasEOL": true
+    },
+    {
+     "str": "Treino A - Inferiores",
+     "transform": [
+      13,
+      0,
+      0,
+      13,
+      40,
+      712
+     ],
+     "width": 121.85289999999996,
+     "height": 13,
+     "hasEOL": false
+    },
+    {
+     "str": "",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      690
+     ],
+     "width": 0,
+     "height": 0,
+     "hasEOL": true
+    },
+    {
+     "str": "1. Agachamento no Smith - 4x10 - descanso 90s",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      690
+     ],
+     "width": 237.26450000000014,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "2. Leg press 45° - 4x12 - descanso 90s",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      668
+     ],
+     "width": 191.5177000000001,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "3. Cadeira extensora - 3x15 - descanso 45s",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      646
+     ],
+     "width": 213.40660000000005,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "4. Cadeira abdutora - 3x20 - descanso 45s",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      624
+     ],
+     "width": 208.52480000000006,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Obs: joelhos alinhados com os pés.",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      602
+     ],
+     "width": 173.66140000000007,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Gerado por AppPersonal — página 1 de 3",
+     "transform": [
+      9,
+      0,
+      0,
+      9,
+      40,
+      30
+     ],
+     "width": 167.6259000000001,
+     "height": 9,
+     "hasEOL": false
+    }
+   ]
+  },
+  {
+   "page": 2,
+   "width": 595,
+   "height": 842,
+   "items": [
+    {
+     "str": "Aluna: Marina Teste Vilela",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      802
+     ],
+     "width": 126.79369999999997,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Tel: (31) 90000-2222",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      788
+     ],
+     "width": 101.51680000000003,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      141.51680000000002,
+      788
+     ],
+     "width": 0.8336000000000002,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "E-mail: marina.teste@exemplo.com",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      150.68640000000002,
+      788
+     ],
+     "width": 174.39290000000003,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "CPF: 000.111.222-33",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      774
+     ],
+     "width": 103.56060000000004,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": "",
+     "transform": [
+      13,
+      0,
+      0,
+      13,
+      40,
+      712
+     ],
+     "width": 0,
+     "height": 0,
+     "hasEOL": true
+    },
+    {
+     "str": "Treino B - Superiores",
+     "transform": [
+      13,
+      0,
+      0,
+      13,
+      40,
+      712
+     ],
+     "width": 131.47680000000003,
+     "height": 13,
+     "hasEOL": false
+    },
+    {
+     "str": "",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      690
+     ],
+     "width": 0,
+     "height": 0,
+     "hasEOL": true
+    },
+    {
+     "str": "1. Puxada frente - 4x10 - descanso 60s",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      690
+     ],
+     "width": 192.01160000000004,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "2. Supino reto com halteres - 4x10 - descanso 60s",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      668
+     ],
+     "width": 245.81040000000016,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "3. Desenvolvimento com halteres - 3x12 - descanso 60s",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      646
+     ],
+     "width": 273.92420000000027,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "4. Elevação lateral - 3x15 - descanso 45s",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      624
+     ],
+     "width": 201.78840000000005,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Obs: não balançar o tronco.",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      602
+     ],
+     "width": 135.75540000000007,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Gerado por AppPersonal — página 2 de 3",
+     "transform": [
+      9,
+      0,
+      0,
+      9,
+      40,
+      30
+     ],
+     "width": 167.6259000000001,
+     "height": 9,
+     "hasEOL": false
+    }
+   ]
+  },
+  {
+   "page": 3,
+   "width": 595,
+   "height": 842,
+   "items": [
+    {
+     "str": "Aluna: Marina Teste Vilela",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      802
+     ],
+     "width": 126.79369999999997,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Tel: (31) 90000-2222",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      788
+     ],
+     "width": 101.51680000000003,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      141.51680000000002,
+      788
+     ],
+     "width": 0.8336000000000002,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "E-mail: marina.teste@exemplo.com",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      150.68640000000002,
+      788
+     ],
+     "width": 174.39290000000003,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "CPF: 000.111.222-33",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      774
+     ],
+     "width": 103.56060000000004,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": "",
+     "transform": [
+      13,
+      0,
+      0,
+      13,
+      40,
+      712
+     ],
+     "width": 0,
+     "height": 0,
+     "hasEOL": true
+    },
+    {
+     "str": "Treino C - Glúteos e core",
+     "transform": [
+      13,
+      0,
+      0,
+      13,
+      40,
+      712
+     ],
+     "width": 153.87059999999997,
+     "height": 13,
+     "hasEOL": false
+    },
+    {
+     "str": "",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      690
+     ],
+     "width": 0,
+     "height": 0,
+     "hasEOL": true
+    },
+    {
+     "str": "1. Elevação pélvica - 4x12 - descanso 90s",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      690
+     ],
+     "width": 206.0696000000001,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "2. Stiff com barra - 3x10 - descanso 60s",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      668
+     ],
+     "width": 194.84630000000007,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "3. Mesa flexora - 3x12 - descanso 45s",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      646
+     ],
+     "width": 186.48960000000005,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "4. Prancha - 3x30\" - descanso 30s",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      624
+     ],
+     "width": 168.39460000000005,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Obs: contrair o glúteo no topo.",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      40,
+      602
+     ],
+     "width": 147.98520000000005,
+     "height": 11,
+     "hasEOL": true
+    },
+    {
+     "str": "Gerado por AppPersonal — página 3 de 3",
+     "transform": [
+      9,
+      0,
+      0,
+      9,
+      40,
+      30
+     ],
+     "width": 167.6259000000001,
+     "height": 9,
+     "hasEOL": false
+    }
+   ]
+  }
+ ]
+}

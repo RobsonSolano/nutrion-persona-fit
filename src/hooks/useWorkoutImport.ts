@@ -4,12 +4,24 @@ import {
   saveImportedWorkout,
   type SavedWorkout,
 } from '@/services/workoutImport';
-import { queryKeys } from '@/lib/queryKeys';
+import { queryKeys, todayKey } from '@/lib/queryKeys';
 import { useAuth } from './useAuth';
+import { studentDetailKey } from './useStudents';
 
 export function useImportWorkoutAi() {
+  const qc = useQueryClient();
+  const { user } = useAuth();
+
   return useMutation({
     mutationFn: importWorkoutFromAi,
+    // As variáveis levam o base64 do PDF: não ficam no cache depois do uso.
+    gcTime: 0,
+    onSuccess: () => {
+      if (!user?.id) return;
+      void qc.invalidateQueries({
+        queryKey: queryKeys.aiUsage(user.id, 'coach_import_workout', todayKey()),
+      });
+    },
   });
 }
 
@@ -26,7 +38,7 @@ export function useSaveImportedWorkout() {
     onSuccess: (_data, vars) => {
       if (vars.destination === 'aluno' && vars.studentId) {
         void qc.invalidateQueries({
-          queryKey: ['student-detail', vars.studentId],
+          queryKey: studentDetailKey(vars.studentId),
         });
         void qc.invalidateQueries({
           queryKey: queryKeys.routines(vars.studentId),

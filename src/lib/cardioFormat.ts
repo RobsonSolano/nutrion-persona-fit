@@ -11,7 +11,7 @@ export type CardioSplit = {
 export type FonteCalorias = 'estimated' | 'user' | null | undefined;
 
 const DIAS_SEMANA = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
-const MESES = [
+export const MESES = [
   'jan', 'fev', 'mar', 'abr', 'mai', 'jun',
   'jul', 'ago', 'set', 'out', 'nov', 'dez',
 ];
@@ -141,6 +141,12 @@ export function quandoFoiIso(iso: string, agora: Date): string {
 function partesIso(iso: string): { a: number; m: number; d: number } {
   const [a, m, d] = iso.split('-').map(Number);
   return { a, m, d };
+}
+
+/** "05 jan 2027" a partir de AAAA-MM-DD. */
+export function rotuloData(iso: string): string {
+  const { a, m, d } = partesIso(iso);
+  return `${String(d).padStart(2, '0')} ${MESES[m - 1]} ${a}`;
 }
 
 /** Seletor de data: "Hoje, 19 dez", "Ontem, 18 dez", "Qui, 17 dez". Entradas AAAA-MM-DD. */

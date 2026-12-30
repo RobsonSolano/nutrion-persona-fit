@@ -33,4 +33,5 @@ export type FeatureKey =
   | 'coach_generate_plan'
   | 'coach_import_workout'
   | 'student_limit'
-  | 'coach_discovery'; // busca de professores (Pessoal Premium)
+  | 'coach_discovery' // busca de professores (Pessoal Premium)
+  | 'challenge_multi'; // vários desafios ao mesmo tempo (Pessoal Premium)

@@ -1,31 +1,74 @@
 // NutriOn — Edge Function coach-import-workout-ai
-// Recebe até 3 imagens (base64) + texto livre descrevendo um ou mais
-// treinos. Chama Llama 4 Scout 17B (multimodal) ou Llama 3.3 70B (texto)
-// e devolve JSON estruturado com os treinos extraídos. Faz matching
-// server-side dos exercícios contra o catálogo global (`exercises`).
+// Recebe até 3 imagens ou um PDF (base64) + texto livre descrevendo um ou mais
+// treinos e devolve JSON estruturado com os treinos extraídos, já casados com
+// o catálogo visível ao professor. Foto vai em duas etapas: o modelo de visão
+// só transcreve (cabe no limite de saída por minuto dele) e o de texto
+// estrutura. A lógica mora em `_shared/importPipeline.ts` e
+// `_shared/importVision.ts` (testadas); aqui só a orquestração.
+//
+// PDF com texto é lido aqui (`_shared/importPdf.ts` + `pdfLayout.ts`) e segue
+// pelo caminho de texto. Com página escaneada responde `needs_page_images`, sem
+// IA e sem cota. PDF que não abre → 422. No 2º envio (`page_images`) cada página
+// é transcrita como foto, junta com o texto das outras e conta uma importação.
+//
+// Ficha que não cabe → 413 `ficha_muito_grande` (não conta na cota) e o app
+// oferece importar só os primeiros treinos (`max_workouts`) ou enviar separado.
 //
 // NÃO persiste nada. O coach revisa e a edge `coach-save-imported-workout`
-// salva depois. Imagens são consumidas só em memória — nunca vão pra storage.
+// salva depois. Imagens e PDF são consumidos só em memória — nunca vão pra storage.
+// Nenhum log leva texto da ficha, resposta da IA ou corpo de erro do Groq.
 
 import { serve } from 'std/http/server.ts';
 import { createClient } from '@supabase/supabase-js';
-import { DEFAULT_TEXT_MODEL } from '../_shared/groqRetry.ts';
+import {
+  DEFAULT_TEXT_MODEL,
+  groqFetchWithFailover,
+  isRequestTooLarge,
+  parseRetryAfter,
+  textModelChain,
+} from '../_shared/groqRetry.ts';
+import {
+  DEFAULT_VISION_MODEL,
+  buildImportPayload,
+  coachCatalogFilter,
+  parseImportInput,
+  processImportOutput,
+  shouldFallbackToJsonObject,
+  toCatalogItem,
+  usageOutcome,
+} from '../_shared/importPipeline.ts';
+import { IMPORT_RESPONSE_FORMAT } from '../_shared/importSchema.ts';
+import {
+  fichaMuitoGrandeBody,
+  joinTranscriptions,
+  prepareMaterial,
+  transcribeImages,
+  type TooLargeReason,
+} from '../_shared/importVision.ts';
+import {
+  PDF_LIMITS,
+  base64ToBytes,
+  decodedSize,
+  extractPdfPages,
+  mergePdfMaterial,
+  parsePageImagesInput,
+  parsePdfInput,
+  planPdfImport,
+  type PdfInput,
+} from '../_shared/importPdf.ts';
+import { layoutPdf } from '../_shared/pdfLayout.ts';
 import { getAiCircuitState } from '../_shared/aiCircuit.ts';
 import { getEntitlement, needsUpgrade } from '../_shared/entitlement.ts';
+import { coachImportQuota } from '../_shared/aiQuota.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SUPABASE_ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY')!;
 const SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const GROQ_API_KEY = Deno.env.get('GROQ_API_KEY')!;
-const VISION_MODEL =
-  Deno.env.get('GROQ_VISION_MODEL') ??
-  'meta-llama/llama-4-scout-17b-16e-instruct';
+const VISION_MODEL = Deno.env.get('GROQ_VISION_MODEL') ?? DEFAULT_VISION_MODEL;
 const TEXT_MODEL = Deno.env.get('GROQ_MODEL') ?? DEFAULT_TEXT_MODEL;
 const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
-
-const MAX_IMAGES = 3;
-const MAX_TEXT_LEN = 4000;
-const MATCH_SCORE_THRESHOLD = 0.6;
+const CATALOG_PAGE = 1000;
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -34,80 +77,17 @@ const CORS = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
 
-type ImageInput = {
-  base64: string;
-  mime?: 'image/jpeg' | 'image/png' | 'image/webp';
-};
 type Body = {
-  images?: ImageInput[];
-  text?: string;
+  images?: unknown;
+  text?: unknown;
+  pdf?: unknown;
+  page_images?: unknown;
+  pdf_pages_text?: unknown;
+  pdf_total_pages?: unknown;
+  max_workouts?: unknown;
   destination: 'aluno' | 'template';
   student_id?: string;
 };
-
-type Modality =
-  | 'musculacao'
-  | 'calistenia'
-  | 'crossfit'
-  | 'corrida'
-  | 'generico';
-
-type ExerciseOut = {
-  name: string;
-  equipment: string | null;
-  sets: number | null;
-  reps_min: number | null;
-  reps_max: number | null;
-  duration_min: number | null;
-  notes: string | null;
-  suggested_group_slug: string;
-  matched_exercise_id: string | null;
-  match_confidence: 'high' | 'medium' | 'low';
-};
-
-type WorkoutOut = {
-  name: string;
-  modality: Modality;
-  group_slug: string | null;
-  exercises: ExerciseOut[];
-};
-
-const SYSTEM_PROMPT = `Você é um assistente que extrai treinos de fichas em papel, prints de outros apps de treino, planilhas ou descrições livres.
-
-Sua saída deve ser SOMENTE um JSON válido (sem markdown, sem prefixo, sem comentários) no formato:
-{
-  "workouts": [
-    {
-      "name": "A" | "Peito/Tríceps" | "Cardio HIIT" | ...,
-      "modality": "musculacao" | "calistenia" | "crossfit" | "corrida" | "generico",
-      "group_slug": "chest" | "back" | "legs" | "shoulders" | "biceps" | "triceps" | "core" | "full_body" | "cardio" | null,
-      "exercises": [
-        {
-          "name": "Supino reto com barra",
-          "equipment": "barra" | "halter" | "máquina" | "cabo" | "peso corporal" | "kettlebell" | null,
-          "sets": 4,
-          "reps_min": 8,
-          "reps_max": 12,
-          "duration_min": null,
-          "notes": "com pausa de 1s no peito" | null,
-          "suggested_group_slug": "chest"
-        }
-      ]
-    }
-  ]
-}
-
-Regras:
-- Se o usuário escreve "A1, A2, A3..." e depois "B1, B2..." significa que A e B são treinos separados.
-- Infira modalidade pelos exercícios: barra/halter/máquina = musculacao; peso corporal puro = calistenia; corrida/esteira/HIIT = corrida; mistura de movimentos olímpicos + condicionamento = crossfit; quando ambíguo use generico.
-- Infira o grupo muscular de CADA exercício (suggested_group_slug) sempre. Use chest, back, legs, shoulders, biceps, triceps, core, full_body, cardio.
-- Se reps vier como número único ("12"), use reps_min=12 e reps_max=12.
-- Se reps vier como faixa ("8-12"), use reps_min=8, reps_max=12.
-- Se for tempo ("30s", "1min"), preencha duration_min em minutos (30s = null se < 1min ou aproxime para 1).
-- Se não houver séries explícitas, deixe sets=null.
-- Notas: anote variações importantes (com pausa, lento na descida, unilateral, drop-set, etc).
-- NÃO invente exercícios que não estão na entrada. Se não consegue ler, retorne workouts: [].
-- Responda em português brasileiro.`;
 
 serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
@@ -156,13 +136,19 @@ serve(async (req: Request) => {
     const body = (await req.json().catch(() => null)) as Body | null;
     if (!body) return json({ error: 'invalid_body' }, 400);
 
-    const images = (body.images ?? []).slice(0, MAX_IMAGES);
-    const text = (body.text ?? '').slice(0, MAX_TEXT_LEN).trim();
-    if (images.length === 0 && !text) {
+    const input = parseImportInput(body);
+    if (!input) return json({ error: 'invalid_body' }, 400);
+    const { images, text, maxWorkouts } = input;
+    const pdfInput = parsePdfInput(body);
+    if (!pdfInput.ok) return json({ error: 'invalid_body' }, 400);
+    const { pdf } = pdfInput;
+    const scanned = parsePageImagesInput(body);
+    if (!scanned.ok) return json({ error: 'invalid_body' }, 400);
+    if (images.length === 0 && !text && !pdf && !scanned.pages) {
       return json(
         {
           error: 'empty_input',
-          detail: 'Envie ao menos uma imagem ou descrição.',
+          detail: 'Envie ao menos uma imagem, um PDF ou uma descrição.',
         },
         400,
       );
@@ -187,6 +173,98 @@ serve(async (req: Request) => {
       ) {
         return json({ error: 'forbidden' }, 403);
       }
+    }
+
+    // Cota diária por plano do professor (tier do entitlement). Conta só as
+    // importações entregues e é conferida antes de chamar a IA.
+    const limit = coachImportQuota(ent.tier);
+    if (limit === 0) return needsUpgrade('coach_import_workout', CORS);
+    const { count, error: usageErr } = await supabaseService
+      .from('ai_usage_log')
+      .select('id', { count: 'exact', head: true })
+      .eq('user_id', caller.id)
+      .eq('day', new Date().toISOString().slice(0, 10))
+      .eq('feature', 'coach_import_workout')
+      .eq('status', 'success');
+    if (usageErr) {
+      // Sem a contagem não dá para garantir a cota: não chama a IA.
+      console.error('[coach-import-workout-ai] usage count error:', usageErr.code);
+      return json(
+        {
+          error: 'quota_check_failed',
+          detail: 'Não foi possível conferir sua cota. Tente de novo em instantes.',
+        },
+        500,
+      );
+    }
+    if ((count ?? 0) >= limit) {
+      await logEvent(supabaseService, caller.id, startedAt, {
+        status: 'quota_exceeded',
+      });
+      return json({ error: 'daily_limit', limit, tier: ent.tier }, 429);
+    }
+
+    // Fotos ou páginas escaneadas do PDF (nunca as duas).
+    const visionImages = scanned.pages ?? images;
+    /** `pages` do aviso "Ficha muito grande": imagens enviadas ou páginas do PDF. */
+    let pageCount = scanned.pages ? scanned.totalPages : images.length;
+    /** Material lido pela visão, com o marcador de imagem ou de página. */
+    const visionMaterial = (transcriptions: string[]) =>
+      scanned.pages
+        ? mergePdfMaterial(
+            scanned.pdfPagesText,
+            transcriptions.map((t, i) => ({ page: scanned.pages[i].page, text: t })),
+          )
+        : joinTranscriptions(transcriptions);
+    let visionTokens = 0;
+    // Não conta na cota (só `success` conta) e o app mostra o aviso com opções.
+    const tooLarge = async (
+      reason: TooLargeReason,
+      material: string,
+      { tokens = visionTokens, partial = false } = {},
+    ) => {
+      console.error('[coach-import-workout-ai] ficha muito grande:', reason);
+      await logEvent(supabaseService, caller.id, startedAt, {
+        status: 'error',
+        errorCode: 'ficha_muito_grande',
+        tokens: tokens || null,
+      });
+      return json(fichaMuitoGrandeBody({ reason, pages: pageCount, material, partial }), 413);
+    };
+    // PDF: depois da cota e antes do circuit breaker (pedir as páginas
+    // escaneadas não usa IA).
+    let pdfText = '';
+    if (pdf) {
+      const size = decodedSize(pdf.base64);
+      if (size > PDF_LIMITS.maxBytes) return tooLarge('entrada', '');
+      const bytes = pdfBytesFrom(pdf, body);
+      if (!bytes) return pdfRejected('pdf_invalido', size);
+
+      const unpdf = await import('npm:unpdf@1.8.1');
+      const extracted = await extractPdfPages(bytes, unpdf, {
+        maxPages: PDF_LIMITS.maxPages,
+        maxWorkouts,
+      });
+      if (!extracted.ok) {
+        if (extracted.error !== 'muitas_paginas') return pdfRejected(extracted.error, size);
+        pageCount = extracted.totalPages ?? 0;
+        return tooLarge('paginas', '');
+      }
+      pageCount = extracted.totalPages;
+
+      const plan = planPdfImport(layoutPdf(extracted.pages), {
+        totalPages: extracted.totalPages,
+        maxWorkouts,
+      });
+      if (plan.kind === 'muito_grande') return tooLarge(plan.reason, '');
+      if (plan.kind === 'paginas') {
+        return json({
+          needs_page_images: plan.needs_page_images,
+          pdf_pages_text: plan.pdf_pages_text,
+          pdf_total_pages: extracted.totalPages,
+        });
+      }
+      pdfText = plan.text;
     }
 
     // Circuit breaker — protege a cota Groq.
@@ -214,106 +292,139 @@ serve(async (req: Request) => {
       );
     }
 
-    // Carrega exercícios pra matching (id, name, group_id, modality).
-    // Filtro explícito de visibilidade: service role IGNORA RLS, então a
-    // policy do banco não vale aqui. Sem isso, o exercício exclusivo de um
-    // professor entraria no prompt de outro.
-    const { data: catalog } = await supabaseService
-      .from('exercises')
-      .select('id, name, group_id, modality, equipment')
-      .or(`visibility.eq.publico,owner_id.eq.${caller.id}`);
-    const exercisesCatalog = (catalog ?? []) as Array<{
-      id: string;
-      name: string;
-      group_id: string;
-      modality: Modality;
-      equipment: string | null;
-    }>;
-
-    // Monta mensagem multimodal.
-    const isMultimodal = images.length > 0;
-    const modelToUse = isMultimodal ? VISION_MODEL : TEXT_MODEL;
-
-    const userTextParts: Array<{ type: string; text?: string; image_url?: { url: string } }> = [];
-    userTextParts.push({
-      type: 'text',
-      text:
-        text.length > 0
-          ? `Extraia os treinos a partir do material abaixo:\n\n${text}`
-          : 'Extraia os treinos a partir das imagens anexadas.',
-    });
-    for (const img of images) {
-      userTextParts.push({
-        type: 'image_url',
-        image_url: {
-          url: `data:${img.mime ?? 'image/jpeg'};base64,${img.base64}`,
-        },
-      });
-    }
-
-    const groqRes = await fetch(GROQ_URL, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${GROQ_API_KEY}`,
-      },
-      body: JSON.stringify({
-        model: modelToUse,
-        messages: [
-          { role: 'system', content: SYSTEM_PROMPT },
-          { role: 'user', content: isMultimodal ? userTextParts : userTextParts[0].text },
-        ],
-        temperature: 0.2,
-        response_format: { type: 'json_object' },
-        max_tokens: 2048,
-      }),
-    });
-
-    if (!groqRes.ok) {
-      const errText = await groqRes.text().catch(() => '');
-      console.error('[coach-import-workout-ai] groq error:', groqRes.status, errText);
-      if (groqRes.status === 429) {
-        const retryHeader = groqRes.headers.get('retry-after');
-        const retryAfter = parseRetryAfter(retryHeader) ?? 60;
-        await logEvent(supabaseService, caller.id, startedAt, {
-          status: 'error',
-          errorCode: 'rate_limit',
-        });
-        return new Response(
-          JSON.stringify({
-            error: 'rate_limit',
-            detail: `Muitas requisições. Aguarda ~${retryAfter}s.`,
-            retry_after_seconds: retryAfter,
-          }),
-          {
-            status: 429,
-            headers: {
-              ...CORS,
-              'Content-Type': 'application/json',
-              'Retry-After': String(retryAfter),
-            },
-          },
-        );
-      }
+    const rateLimited = async (retryAfter: number) => {
       await logEvent(supabaseService, caller.id, startedAt, {
         status: 'error',
-        errorCode: `groq_${groqRes.status}`,
+        errorCode: 'rate_limit',
       });
-      return json({ error: 'ai_failed', detail: errText.slice(0, 200) }, 502);
+      return new Response(
+        JSON.stringify({
+          error: 'rate_limit',
+          detail: `Muitas requisições. Aguarda ~${retryAfter}s.`,
+          retry_after_seconds: retryAfter,
+        }),
+        {
+          status: 429,
+          headers: {
+            ...CORS,
+            'Content-Type': 'application/json',
+            'Retry-After': String(retryAfter),
+          },
+        },
+      );
+    };
+    const aiFailed = async (status: number) => {
+      await logEvent(supabaseService, caller.id, startedAt, {
+        status: 'error',
+        errorCode: `groq_${status}`,
+        tokens: visionTokens || null,
+      });
+      return json({ error: 'ai_failed' }, 502);
+    };
+
+    // Etapa 1 (foto ou página escaneada): transcrever cada uma no modelo de visão.
+    let combined = [text, pdfText].filter(Boolean).join('\n\n');
+    if (visionImages.length > 0) {
+      const vision = await transcribeImages(visionImages, maxWorkouts, {
+        call: async (payload) =>
+          (
+            await groqFetchWithFailover(GROQ_URL, GROQ_API_KEY, [VISION_MODEL], payload, {
+              logBody: false,
+            })
+          ).res,
+      });
+      visionTokens = vision.tokens;
+      if (!vision.ok) {
+        if (vision.error === 'ficha_muito_grande') {
+          return tooLarge(vision.reason, visionMaterial(vision.pages), { partial: true });
+        }
+        console.error('[coach-import-workout-ai] vision:', vision.error);
+        if (vision.error === 'rate_limit') return rateLimited(vision.retryAfterSeconds);
+        return aiFailed(vision.status);
+      }
+      combined = [text, visionMaterial(vision.pages)].filter(Boolean).join('\n\n');
+    }
+
+    const prepared = prepareMaterial(combined, maxWorkouts);
+    if (!prepared.ok) return tooLarge('entrada', combined);
+    const { material } = prepared;
+
+    // Catálogo para o casamento. Filtro explícito de escopo: service role
+    // IGNORA RLS, então a policy do banco não vale aqui. Sem isso, o exercício
+    // exclusivo de um professor apareceria para outro. Ocultos ficam de fora.
+    // Paginado porque a API corta em 1000 linhas.
+    const catalog = [];
+    for (let from = 0; ; from += CATALOG_PAGE) {
+      const { data, error } = await supabaseService
+        .from('exercises')
+        .select('id, name, equipment, owner_id, exercise_groups(slug)')
+        .or(coachCatalogFilter(caller.id))
+        .is('archived_at', null)
+        .order('id')
+        .range(from, from + CATALOG_PAGE - 1);
+      if (error) {
+        console.error('[coach-import-workout-ai] catalog error:', error.code);
+        return json(
+          { error: 'catalog_failed', detail: 'Não foi possível ler os exercícios. Tente de novo.' },
+          500,
+        );
+      }
+      catalog.push(...data.map(toCatalogItem));
+      if (data.length < CATALOG_PAGE) break;
+    }
+
+    // Etapa 2: estruturar o texto no modelo de texto.
+    const callGroq = async (responseFormat: object) => {
+      const { res } = await groqFetchWithFailover(
+        GROQ_URL,
+        GROQ_API_KEY,
+        textModelChain(TEXT_MODEL),
+        buildImportPayload({ text: material, maxWorkouts, responseFormat }),
+        { logBody: false },
+      );
+      const errText = res.ok ? '' : await res.text().catch(() => '');
+      return { res, errText };
+    };
+
+    let { res: groqRes, errText } = await callGroq(IMPORT_RESPONSE_FORMAT);
+    if (shouldFallbackToJsonObject(groqRes.status, errText)) {
+      ({ res: groqRes, errText } = await callGroq({ type: 'json_object' }));
+    }
+
+    if (!groqRes.ok) {
+      console.error(
+        '[coach-import-workout-ai] groq error:',
+        groqRes.status,
+        `corpo de ${errText.length} caracteres`,
+      );
+      if (isRequestTooLarge(groqRes.status, errText)) return tooLarge('limite_tokens', material);
+      if (groqRes.status === 429) {
+        return rateLimited(parseRetryAfter(groqRes.headers.get('retry-after')) ?? 60);
+      }
+      return aiFailed(groqRes.status);
     }
 
     const groqJson = await groqRes.json();
     const content = groqJson.choices?.[0]?.message?.content ?? '';
-    const tokens = groqJson.usage?.total_tokens ?? null;
+    const tokens = visionTokens + (groqJson.usage?.total_tokens ?? 0) || null;
 
-    let parsed: { workouts?: WorkoutOut[] };
-    try {
-      parsed = JSON.parse(content);
-    } catch (err) {
-      console.error('[coach-import-workout-ai] parse error:', err, content);
+    // JSON cortado no max_tokens: a ficha rende mais saída do que cabe.
+    if (groqJson.choices?.[0]?.finish_reason === 'length') {
+      return tooLarge('saida', material, { tokens: tokens ?? 0 });
+    }
+
+    const result = processImportOutput(content, catalog, caller.id, {
+      maxWorkouts,
+      material,
+    });
+    if (!result.ok) {
+      console.error(
+        '[coach-import-workout-ai] parse error:',
+        `resposta de ${content.length} caracteres`,
+      );
       await logEvent(supabaseService, caller.id, startedAt, {
         status: 'error',
-        errorCode: 'parse_failed',
+        errorCode: result.reason,
         tokens,
       });
       return json(
@@ -322,122 +433,40 @@ serve(async (req: Request) => {
       );
     }
 
-    const workouts = Array.isArray(parsed.workouts) ? parsed.workouts : [];
-    const enriched = workouts.map((w) => enrichWorkout(w, exercisesCatalog));
-
     await logEvent(supabaseService, caller.id, startedAt, {
-      status: 'success',
+      ...usageOutcome(result.body),
       tokens,
     });
 
-    return json({ workouts: enriched });
+    return json(result.body);
   } catch (err) {
-    console.error('[coach-import-workout-ai] unexpected:', err);
+    // Só o tipo do erro: a mensagem pode citar o conteúdo processado.
+    console.error(
+      '[coach-import-workout-ai] unexpected:',
+      err instanceof Error ? err.name : typeof err,
+    );
     return json(
-      {
-        error: 'internal',
-        detail: err instanceof Error ? err.message : String(err),
-      },
+      { error: 'internal', detail: 'Não foi possível importar o treino. Tente de novo.' },
       500,
     );
   }
 });
 
 // =====================================================================
-// Matching server-side
-// =====================================================================
-function enrichWorkout(
-  w: WorkoutOut,
-  catalog: Array<{
-    id: string;
-    name: string;
-    group_id: string;
-    modality: Modality;
-    equipment: string | null;
-  }>,
-): WorkoutOut {
-  const enrichedExercises = (w.exercises ?? []).map((ex) => {
-    const match = findBestMatch(ex.name, catalog);
-    return {
-      ...ex,
-      matched_exercise_id: match.id,
-      match_confidence: match.confidence,
-    };
-  });
-  return { ...w, exercises: enrichedExercises };
-}
-
-function findBestMatch(
-  name: string,
-  catalog: Array<{ id: string; name: string }>,
-): { id: string | null; confidence: 'high' | 'medium' | 'low' } {
-  const target = normalize(name);
-  if (!target) return { id: null, confidence: 'low' };
-
-  let bestId: string | null = null;
-  let bestScore = 0;
-
-  for (const c of catalog) {
-    const candidate = normalize(c.name);
-    if (candidate === target) return { id: c.id, confidence: 'high' };
-
-    const score = jaccardTokens(target, candidate);
-    if (score > bestScore) {
-      bestScore = score;
-      bestId = c.id;
-    }
-  }
-
-  if (bestScore >= 0.85) return { id: bestId, confidence: 'high' };
-  if (bestScore >= MATCH_SCORE_THRESHOLD)
-    return { id: bestId, confidence: 'medium' };
-  return { id: null, confidence: 'low' };
-}
-
-function normalize(s: string): string {
-  return s
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/[()/,.\-]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-const STOPWORDS = new Set([
-  'com',
-  'de',
-  'do',
-  'da',
-  'no',
-  'na',
-  'e',
-  'o',
-  'a',
-  'em',
-]);
-
-function jaccardTokens(a: string, b: string): number {
-  const ta = new Set(a.split(' ').filter((t) => t && !STOPWORDS.has(t)));
-  const tb = new Set(b.split(' ').filter((t) => t && !STOPWORDS.has(t)));
-  if (ta.size === 0 || tb.size === 0) return 0;
-  let inter = 0;
-  for (const t of ta) if (tb.has(t)) inter++;
-  return inter / (ta.size + tb.size - inter);
-}
-
-// =====================================================================
 // Helpers
 // =====================================================================
-function parseRetryAfter(header: string | null): number | null {
-  if (!header) return null;
-  const n = Number(header);
-  if (Number.isFinite(n)) return Math.ceil(n);
-  const ts = Date.parse(header);
-  if (Number.isFinite(ts)) {
-    return Math.max(1, Math.ceil((ts - Date.now()) / 1000));
-  }
-  return null;
+/** Bytes do PDF recebido, soltando o base64 (limite de 256 MB da function). */
+function pdfBytesFrom(pdf: PdfInput, body: Body): Uint8Array | null {
+  const bytes = base64ToBytes(pdf.base64);
+  pdf.base64 = '';
+  delete body.pdf;
+  return bytes;
+}
+
+/** PDF que não abre: não chama a IA nem conta na cota. Log sem nada do arquivo. */
+function pdfRejected(error: 'pdf_protegido' | 'pdf_invalido', size: number) {
+  console.error('[coach-import-workout-ai] pdf:', error, `${size} bytes`);
+  return json({ error }, 422);
 }
 
 async function logEvent(
@@ -445,7 +474,7 @@ async function logEvent(
   userId: string,
   startedAt: number,
   params: {
-    status: 'success' | 'error';
+    status: 'success' | 'error' | 'quota_exceeded';
     tokens?: number | null;
     errorCode?: string | null;
   },
@@ -458,7 +487,7 @@ async function logEvent(
     status: params.status,
     error_code: params.errorCode ?? null,
   });
-  if (error) console.error('[coach-import-workout-ai] log error:', error);
+  if (error) console.error('[coach-import-workout-ai] log error:', error.code);
 }
 
 function json(payload: unknown, status = 200) {

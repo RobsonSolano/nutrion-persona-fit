@@ -8,7 +8,7 @@ import type * as DeviceType from 'expo-device';
 // Em Expo Go (SDK 53+) o `expo-notifications` warna no momento do import
 // ("Android Push notifications functionality... was removed from Expo Go"),
 // mesmo sem ser usado. Carregamos os módulos lazy só fora do Expo Go.
-function loadNotifications(): typeof NotificationsType | null {
+export function loadNotifications(): typeof NotificationsType | null {
   if (IS_EXPO_GO) return null;
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   return require('expo-notifications');

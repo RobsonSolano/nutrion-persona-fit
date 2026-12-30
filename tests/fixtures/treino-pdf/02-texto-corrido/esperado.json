@@ -1,0 +1,43 @@
+{
+  "workouts": [
+    {
+      "name": "Segunda - peito e tríceps",
+      "day": "segunda",
+      "source_pages": [1],
+      "exercises": [
+        {"names": ["supino reto"], "sets": 4, "reps_min": 8, "reps_max": 10, "rest_sec": 60},
+        {"names": ["supino inclinado"], "sets": 3, "reps_min": 12, "reps_max": 12, "rest_sec": 60},
+        {"names": ["crucifixo"], "sets": 3, "reps_min": 15, "reps_max": 15, "rest_sec": 60},
+        {"names": ["tríceps na polia", "tríceps pulley", "tríceps polia"], "sets": 3, "reps_min": 12, "reps_max": 12, "rest_sec": 60}
+      ],
+      "pairs": []
+    },
+    {
+      "name": "Quarta - costas e bíceps",
+      "day": "quarta",
+      "source_pages": [1],
+      "exercises": [
+        {"names": ["puxada frontal", "puxada frente", "pulley frente"], "sets": 4, "reps_min": 10, "reps_max": 10, "rest_sec": 90},
+        {"names": ["remada unilateral", "serrote"], "sets": 3, "reps_min": 12, "reps_max": 12},
+        {"names": ["pulldown", "pull-down"], "sets": 3, "reps_min": 15, "reps_max": 15},
+        {"names": ["rosca direta"], "sets": 3, "reps_min": 10, "reps_max": 10}
+      ],
+      "pairs": []
+    },
+    {
+      "name": "Sexta - pernas",
+      "day": "sexta",
+      "source_pages": [1],
+      "exercises": [
+        {"names": ["agachamento livre"], "sets": 4, "reps_min": 8, "reps_max": 8},
+        {"names": ["leg press"], "sets": 4, "reps_min": 12, "reps_max": 12},
+        {"names": ["stiff"], "sets": 3, "reps_min": 10, "reps_max": 10},
+        {"names": ["panturrilha"], "sets": 4, "reps_min": 20, "reps_max": 20}
+      ],
+      "pairs": []
+    }
+  ],
+  "notas_chave": ["não tirar o quadril do banco", "peito aberto", "Aquecer os joelhos"],
+  "unparsed_segments": [],
+  "dados_pessoais_ficticios": []
+}

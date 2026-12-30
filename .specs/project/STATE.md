@@ -1672,11 +1672,71 @@ expo-task-manager, react-native-maps, expo-sqlite, react-native-view-shot, expo-
   revisão Google). Liberar para todos: `update app_config set cardio_liberado = true` (sem build/OTA) + anunciar.
 - Corrigido antes da loja: GPS ficava impossível de salvar quando um salto de pontos passava do teto da modalidade
   (RPC recusava); agora GPS só tem limite de sanidade de 50 m/s (migration 20261220130000).
-- Vídeo da declaração de FGS da Play: `~/Desktop/persona-cardio-play.mp4` (emulador Pixel 8, APK preview build 9).
+- Vídeo da declaração de FGS da Play: https://youtube.com/shorts/8Daqm6q8yck (não listado); o arquivo local foi apagado em 21/12.
 
-### Próxima melhoria (OTA na 1.6.0, só JS)
-- O Cárdio GPS não pede `POST_NOTIFICATIONS`; no Android 13+ quem negou push não vê a notificação fixa "Caminhada em
-  andamento" (a gravação funciona). Pedir a permissão ao iniciar o GPS, sem bloquear se negar.
+### Envio às lojas (2026-12-20)
+- **Play:** 1.6.0 (versionCode 11) enviada em produção, rollout 100%, junto com Data safety (+ localização precisa;
+  condicionamento físico já estava), declaração Health apps (Activity and fitness + Nutrition; texto do
+  ACTIVITY_RECOGNITION = pedômetro do cárdio) e declaração de FGS (location, vídeo do YouTube). Managed publishing
+  desligado: **publica sozinha ao aprovar**. Backup do Data safety: `.specs/features/2026-12-20-desafios/assets/data-safety/data_safety_export.csv`.
+- **Apple:** 1.6.0 (build 7) enviada à revisão; Privacidade do app publicada com Localização precisa (funcionalidade,
+  vinculada, sem rastreamento); notas para o revisor reescritas (inclui o "Em breve" da liberação gradual).
+  Lançamento **manual**: depois de aprovada, o dev clica em lançar.
+- **Aprovadas:** Play publicou em 2026-12-20 16:58 (9 min após o envio); Apple aprovou e o dev lançou em 2026-12-21.
+  `recommended_version = '1.6.0'` aplicado em 2026-12-21, por decisão do dev, logo após o lançamento na Apple (a página
+  pública da App Store ainda mostrava 1.5.0 por algumas horas de propagação). `min_version` segue nulo.
+- **Liberado para todos em 2026-12-21** (`cardio_liberado = true`, a pedido do dev, depois do 2º teste na rua). A tabela
+  `cardio_liberados` segue com as 3 contas, sem efeito agora. Anúncio: 2 linhas em `announcements` (comum e aluno, CTA `/treino`, até 20/01/2027), rodadas pelo dev em 21/12.
+
+### OTA da 1.6.0: rota do GPS (2026-12-21)
+- Teste do dev na rua (caminhada até a academia): rota em zigue-zague "entrando nas casas" e linha verde borrada no card.
+  Causa: precisão média de 15 m com uma leitura a cada ~5 s (passo ~7 m, menor que o erro) e todos os pontos desenhados
+  crus. Correção: `src/lib/cardioRotaSuave.ts` (Kalman de velocidade constante + RTS, espetos perdem peso, aceleração
+  conforme a velocidade) em `finalizarRota`, `segmentosParaDesenho` e no desenho ao vivo. Traço: contorno escuro no
+  lugar do brilho verde, e no card de mapa a rota passou para cima do véu escuro (o véu apagava o verde em 35–80%).
+- Conferido no emulador (Pixel 8, APK preview 9 + OTA preview) com caminhada simulada: linha reta, esquina preservada,
+  verde cheio no card. Rotas salvas antes do OTA continuam como estavam (a polyline salva não tem horário/precisão).
+- OTA de produção publicado em 2026-12-21 ("Melhorias de desempenho e correções", commit 1b57658), junto com a
+  permissão de notificação no GPS e o plural da visão do professor.
+- **Fora do escopo, anotado:** a distância soma o tremido do GPS quando o ruído é maior que o passo (no emulador, 270 m
+  viraram 440 m; nas duas caminhadas reais do dev, ida 0,31 km e volta 0,37 km). Candidato: medir a distância sobre a
+  rota suavizada, com teste da fixture do Ibirapuera para não piorar o caso bom.
+- **2º teste na rua (corrida, 21/12, precisão média 9,7 m):** sem zigue-zague; restaram (1) espora de 7 m voltando a
+  128° no fim, corrigida em `aparaEsporas` (perna de ponta < 15 m com curva > 100° sai, depois do Douglas-Peucker;
+  `segmentosFinais` = rota salva e resumo) e publicada no OTA de 21/12 (commit 85d8265); (2) gancho perto do início,
+  provavelmente a travessia da rua (real); (3) trecho deslocado 10–15 m da R. Albuquerque Lins: desvio constante por
+  reflexo nos prédios, que suavização não corrige.
+- **Decisão do dev (21/12):** encaixar a rota na rua ("snap to road", ex.: Google Roads API) fica para o futuro, com
+  recurso pago. Antes de ligar: atualizar a política de privacidade e a Segurança dos dados (a rota passaria a ir a
+  terceiro) e levantar o custo por atividade salva.
+- **Armadilha:** publicar OTA sempre com `npm run update:production -- "<mensagem>"` (ou `update:preview`). Esses scripts
+  passam `--environment`, que injeta as `EXPO_PUBLIC_*` do EAS. `eas update` direto sai sem elas: o app cai ao abrir
+  ("EXPO_PUBLIC_SUPABASE_URL ... precisam estar definidos") e o expo-updates volta sozinho para o update anterior.
+- Pendente (não urgente): classificação etária da Apple (localização e encontros), obrigatória a partir de 15/01/2027.
+
+### Na develop, esperando o primeiro OTA da 1.6.0 (só JS)
+- **Permissão de notificação no GPS (20/12):** `comecar` (`app/cardio/ativo.tsx`) pede `POST_NOTIFICATIONS` antes do
+  `iniciar`, aguardado e antes do pedido de movimento (dois diálogos de permissão ao mesmo tempo no Android é arriscado).
+  Só Android, só se ainda pode perguntar; negar não bloqueia. Fica na tela, não no store: a recuperação de gravação
+  nunca abre diálogo. Regra em `src/lib/cardioNotificacaoRegra.ts`. **Conferido no emulador (Pixel 8, Android 16, 20/12):**
+  o diálogo só aparece no "Iniciar" (nem no login nem na tela do GPS); negar → grava normal; permitir → notificação
+  fixa "Corrida em andamento". Quem nega uma vez é perguntado de novo na próxima gravação; depois da 2ª, nunca mais.
+- **Plural na visão do aluno pelo professor (20/12):** "refeiçãoões" e "anotaçãoões" corrigidos.
+- Dev client local: `expo prebuild` precisa de `GOOGLE_MAPS_ANDROID_KEY` (pegar com `eas env:get preview
+  --variable-name GOOGLE_MAPS_ANDROID_KEY`), senão o app quebra ao abrir o mapa. O mapa fica em branco no build local
+  (a chave só aceita os SHA-1 dos builds oficiais). O emulador não tem sensor de passos: a cadência não pede permissão.
+- OTA só depois das duas lojas aprovarem: o da `develop` só chega a quem já tem a 1.6.0.
+
+### GPS cortado pelo celular no Android (2026-12-29)
+- Corrida na orla (24/12, Samsung M53, economia de bateria ligada, tela bloqueada no bolso): 69 leituras em 29 min
+  (2,4/min, 75% descartadas por precisão) → rota de 6 pontos com retas "dentro do mar" e 412 m. iPhone no mesmo
+  período: 32,5 leituras/min. Causa: o Android corta o GPS do app em segundo plano mesmo com o FGS e a notificação.
+- Entregue (OTA 29/12): `ehLacuna` (> 20 s com deslocamento > 60 m) mede buracos (`gps_quality.max_gap_s`/`gap_s`) e
+  quebra a linha; quebras salvas em `cardio_activities.route_breaks` (migration 20261229120000, rodada pelo dev em
+  29/12) e respeitadas no detalhe, histórico, miniatura, professor e card; aviso ao vivo após 30 s sem leitura; aviso
+  no resumo; dica única de bateria no Android (botão abre os ajustes do app → Bateria → Sem restrições). `LinhaRota`
+  com zIndex (o Android desenhava o contorno por cima ao recriar as linhas). Conferido no emulador ponta a ponta.
+- O que resolve de fato é o usuário tirar o app da economia de bateria; o app agora orienta e avisa.
 
 ### Lições
 - Maestro neste app: o tester é Playwright e o app não roda na web → marcar tudo `visual=false` e dizer no contexto que o
@@ -1685,3 +1745,99 @@ expo-task-manager, react-native-maps, expo-sqlite, react-native-view-shot, expo-
 - `commitar-onda.py` às vezes deixa de fora os `arquivos_fora_das_tarefas` (refactors do /simplify): conferir
   `git status` e commitar à mão.
 - `ios/` e `android/` são ignorados pelo git: dá para rodar prebuild + xcodebuild em paralelo com uma onda.
+
+## Desafios — Fase 1 (MVP sem fotos) implementada (2026-12-20)
+
+Spec `.specs/features/2026-12-20-desafios/` (spec.md, tasks.md, assets/poc.html), branch `feature/desafios`.
+Maestro: 4 ondas, 14 tarefas (T01–T14). Custo: onda 1 0,83 M / 10 agentes / 11 min; onda 2 0,77 M / 9 / 8 min;
+onda 3 0,95 M / 10 / 6 min; onda 4 0,83 M / 9 / 6 min (+ planejamento 0,65 M). Suíte 1268 testes.
+SQL validado num Supabase local (`npx supabase@latest`): migrations aplicam e os 22 testes SQL dão ALL PASS.
+
+### Em produção (2026-12-22)
+- Migrations `20261220140000_desafios_fase1`, `20261220150000_desafios_tentativas_codigo` e
+  `20261221120000_desafios_ajustes_teste` aplicadas (dry-run mostrou só elas). `desafios_liberado = false`.
+- `desafios_liberados`: dev, revisão Apple, revisão Google e a esposa do dev (`mah.rferreiira@hotmail.com`).
+- Edge `send-push-notification` publicada (pedido e aprovação de entrada).
+- App: `feature/desafios` mergeada na develop (f2ca9b0). OTA preview 0798ed31 conferido no emulador (sem ErrorRecovery,
+  aba escondida para não liberado) e OTA de **produção 6ce59abc** publicado em 22/12 (runtime 1.6.0).
+- Próximo: o dev e a esposa testam no celular; depois Fase 2 (fotos e moderação, pré-requisito para liberar a todos).
+
+### Ordem de deploy (planejada)
+1. Migrations `20261220140000_desafios_fase1.sql` e `20261220150000_desafios_tentativas_codigo.sql` (`db push --dry-run`
+   mostrando só elas). Flag `app_config.desafios_liberado = false`; lista `desafios_liberados` com dev + revisões.
+2. Deploy da edge `send-push-notification` (eventos de pedido e aprovação).
+3. App: sai por OTA na 1.6.0 (sem módulo nativo novo) — só depois da Apple aprovar a 1.6.0.
+4. Painel: branch `feature/desafios-lista` (repo painel) → merge + deploy depois da migration (deploy da Vercel bloqueado
+   por `TEAM_ACCESS_REQUIRED` até o dev verificar o e-mail do autor na conta Vercel).
+
+### Pendências
+- Teste de tela no Simulador/emulador dos fluxos da Fase 1 (nenhuma tela foi vista ainda).
+- Botão do lançamento diz "Lançar N pts" (spec: "Lançar" + prévia "Você ganha N pts") — conferir no teste de tela.
+- Fora do escopo: `20261220120000_cardio_liberacao.sql` quebra `db reset` local (insere 3 ids que só existem em produção);
+  trocar por `select … join auth.users` como a dos Desafios.
+- Free que pede de novo o mesmo desafio recebe paywall (gate do plano vem antes), a prévia já mostra "Pedido já enviado".
+
+## Desafios — capa por foto e lançamento com foto e várias atividades (2026-12-22)
+
+Pedidos do dono ao usar a Fase 1 no celular. Specs: `tasks-capa-foto.md` (T19–T23) e `tasks-lancamento-v2.md` (T24–T31),
+spec "Fase 1.5" (DS-60..68). Maestro: 5 ondas (~5 M tokens). Teste completo no emulador com Supabase local: fluxos a–h e os 6
+testes SQL dos Desafios ALL PASS; a migração preservou lançamentos antigos (1 atividade, mesmos pontos).
+
+### Em produção (22/12)
+- Migrations 20261222120000 (capa/bucket challenge-media/limpeza), 130000 (fila da limpeza), 140000 (lançamento v2 +
+  migração: 1 lançamento/10 pts → 1 atividade/10 pts, conferido), 150000 (compatibilidade do app antigo, feed_v2, storage).
+- Edge: challenge-photo-check (filtro de nudez; IA falha → publica), challenge-delete, cron-challenge-media-cleanup,
+  delete-my-account (agora apaga as fotos da pessoa). Job `nutrion-challenge-media-cleanup` às 03:15 UTC.
+- OTA preview c1d3c8c3 conferido no emulador; **OTA de produção 602f42b2** ("Melhorias de performance e aprimoramento da
+  nossa IA"), develop 8f776a3.
+
+### Pendências
+- Filtro de fotos sem chamada real ainda: conferir no log da challenge-photo-check se o modelo aceita WebP (se não,
+  FORMATO_FILTRO = 'jpeg').
+- Arrastar o modal (iOS) / voltar (Android) no lançamento descarta sem perguntar (o X pergunta); voltar durante
+  "Verificando foto…" da capa descarta a troca sem aviso; atividade que termina no futuro é aceita.
+- Duplicações a limpar: preparo de foto capa × lançamento, hooks useFotoCapa/useFotoLancamento, apagarArquivoMidia.
+- DS-30 (treino/cárdio lança sozinho) x foto obrigatória: decidir na Fase 3 (proposta: só pré-preencher).
+- Antes de liberar a todos: resto da Fase 2 (denúncia, ocultação, moderação, bloqueio, fila no painel) + classificação
+  etária Apple, conteúdo e Data safety da Play, política de privacidade.
+
+## Desafios — Fase 1.6: lista compacta, detalhe do lançamento e data da foto (2026-12-23)
+
+Pedido do dono (estilo GymRats; fiscalizar fotos tiradas em outro dia). Plano `tasks-detalhe-lancamento.md` (T32–T39),
+3 ondas (~2,6 M tokens) + polimento. Teste no emulador com Supabase local: 9 testes SQL ALL PASS, nenhuma RPC antiga
+mudou de assinatura, fluxos a–e OK. Merge na develop. Migrations 20261223120000 e 20261223130000 aplicadas em 23/12; OTA preview 02dd180c conferido e **OTA de produção e81b21fa**.
+Limitação: no Android o "Arquivo" mostra o nome que o sistema devolve (ex.: 34.jpg), não o nome original (exigiria
+módulo nativo); a data/hora da foto (EXIF) funciona.
+
+## Importação de treino — Fase A em produção (2026-12-30)
+
+Spec `.specs/features/2026-12-29-importar-treino-pdf/` (Fase A = T01–T14, 6 ondas ~4,5 M tokens, + duas etapas e polimento).
+- Exercício público vira pedido pendente (também no formulário manual); admin aprova/recusa/junta (funções admin_*);
+  fila no painel na branch `feature/exercicios-aprovacao` (deploy bloqueado pela Vercel: verificar e-mail do autor).
+- Importação por foto em DUAS ETAPAS: o modelo de visão (qwen3.8-27b, plano grátis do Groq com OTPM 1.000) só transcreve;
+  o de texto (gpt-oss-120b) estrutura. Ficha grande → 413 `ficha_muito_grande` (não conta cota) com "Importar os 5
+  primeiros treinos"/"Enviar os treinos separados". Verificação real: transcrição 254 tokens; montagem ~8,1k tokens no
+  total (perto do limite por minuto do plano grátis do texto).
+- Cota por plano do professor (_shared/aiQuota.ts): Free 0, Pro 1, Premium 5, Elite 10 importações/dia.
+- Teste no emulador com Supabase local: fluxos a–f OK, 1 importação real (2 chamadas).
+- Produção 30/12: migrations 20261229120000_cardio_route_breaks (reaplicada; já estava valendo sem registro),
+  20261229160000/170000 (renumeradas — duplicavam a versão do cárdio); recriado 20261229150000_instagram_reels.sql a
+  partir do histórico (aplicada por outra sessão sem arquivo). Edges coach-import-workout-ai e coach-save-imported-workout.
+  OTA preview 5737a5b6 conferido; **OTA de produção 940f7066**.
+- Lição: outras sessões aplicam SQL sem registrar/commitar a migration. Antes de push, `db push --dry-run` e conferir
+  `schema_migrations`; nunca `migration repair` sem entender a origem.
+- Pendente: Fase B (PDF, módulo nativo, versão de loja); voltar do Android com teclado aberto sai da importação;
+  edges que usam _shared/groqRetry.ts/plan-generator.ts seguem com a versão antiga até o próximo deploy delas.
+
+## Importação de treino — Fase B (PDF, versão 1.7.0) pronta na branch (2026-12-30)
+
+Branch `feature/importar-treino-pdf-fase-b` (não mergeada: a develop segue em 1.6.0 para OTAs até as lojas aprovarem a 1.7.0).
+Plano `tasks-fase-b.md` (T15a–T25, 5 ondas ~5,5 M tokens). Spike: unpdf 1.8.1 (fixo) na edge, modo base64 aprovado (PDF até
+10 MB), expo-document-picker; renderizador = **módulo Expo próprio** `modules/pdf-pages` (PDFKit/PdfRenderer, respeita
+rotação) por decisão do dono (D6) no lugar do react-native-pdf-to-image. Verificação real: PDF com texto (sem erros vs
+esperado) e página escaneada (92 tokens). Máscara agora tira o nome do aluno das linhas "Aluno:/Nome:" (CA-17).
+Teste ponta a ponta no emulador (3 chamadas): PDF com texto, escaneado, limites (12 páginas, 10 MB, senha, corrompido) e
+privacidade OK. Casamento de nomes passou a preferir a variação padrão (supino reto → barra).
+Pendente: política de privacidade (PDF enviado à IA e não guardado); prebuild para o binário virar 1.7.0; builds e envio às
+lojas com o roteiro `lancamento-1.7.0.md`; deploy da edge coach-import-workout-ai (aceita o app 1.6.0); escaneado de 3+
+páginas tende a "Ficha muito grande" no plano grátis do Groq (avaliar Dev Tier).

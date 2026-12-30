@@ -15,10 +15,11 @@ import { useAbrirCompartilharCardio } from '@/hooks/useAbrirCompartilharCardio';
 import { useCadenciaDoResumo } from '@/hooks/useCadenciaDoResumo';
 import { useCardioGpsStore } from '@/stores/useCardioGpsStore';
 import { modalidade, rotuloModalidade } from '@/lib/cardioActivity';
-import { segmentosParaDesenho, type PontoGps } from '@/lib/cardioGps';
+import { qualidadeGps, type PontoGps } from '@/lib/cardioGps';
+import AvisoGpsBateria from '@/components/cardio/AvisoGpsBateria';
 import { mediasDoResumo } from '@/lib/cardioMedias';
 import { finalizarRota, metricasAoVivo } from '@/lib/cardioSessao';
-import { barrasParciais, montarPayloadResumo, textoQualidadeGps } from '@/lib/cardioResumo';
+import { avisoLacunaGps, barrasParciais, montarPayloadResumo, textoQualidadeGps } from '@/lib/cardioResumo';
 import {
   formatDistanciaKm,
   formatKcalValor,
@@ -101,7 +102,8 @@ export default function CardioResumoScreen() {
   const pronto = fase === 'finalizado' && !!sessao && sessao.finalizadoEm !== null && pontos !== null;
 
   const rota = useMemo(() => (pontos ? finalizarRota(pontos) : null), [pontos]);
-  const segmentos = useMemo(() => (pontos ? segmentosParaDesenho(pontos) : undefined), [pontos]);
+  // Mesma linha que vai ser salva (suavizada, simplificada e sem esporas nas pontas).
+  const segmentos = rota?.segmentos;
   const metricas = useMemo(
     () => (sessao && sessao.finalizadoEm !== null ? metricasAoVivo(sessao, sessao.finalizadoEm, pesoKg) : null),
     [sessao, pesoKg],
@@ -133,6 +135,7 @@ export default function CardioResumoScreen() {
   const comDistancia = metricas.distanciaM > 0;
   const maxMps = sessao.trajeto.maxVelocidadeMps;
   const barras = barrasParciais(metricas.splits, mod.usaKmh);
+  const avisoGps = avisoLacunaGps(qualidadeGps(sessao.trajeto), sessao.trajeto.tempoAtivoS);
   const titulo = `Resumo da ${rotuloModalidade(sessao.tipo).toLowerCase()}`;
   const subtitulo = quandoFoi(new Date(sessao.iniciadoEm), new Date());
 
@@ -190,6 +193,7 @@ export default function CardioResumoScreen() {
       movingS: metricas.movimentoS,
       kcal: metricas.kcal,
       polyline: rota?.polyline ?? null,
+      quebras: rota?.quebras ?? null,
     });
   }
 
@@ -289,6 +293,7 @@ export default function CardioResumoScreen() {
           <Text className="text-text-muted text-xs" testID="cardio-resumo-qualidade">
             {textoQualidadeGps(sessao.trajeto)}
           </Text>
+          {avisoGps ? <AvisoGpsBateria testID="cardio-resumo-aviso-gps" texto={avisoGps} comMargem={false} /> : null}
 
           <Input
             label="Notas"

@@ -13,6 +13,10 @@ export type Bbox = {
 
 const FATOR = 1e5;
 
+/** Metros por grau de latitude e de longitude (na latitude dada): projeção local, boa para poucos km. */
+export const M_POR_GRAU_LAT = 110540;
+export const metrosPorGrauLng = (lat: number): number => 111320 * Math.cos((lat * Math.PI) / 180);
+
 /** Decodifica o texto em pontos. Texto vazio/nulo → []; texto truncado ignora o ponto incompleto. */
 export function decodePolyline(encoded: string | null | undefined): Ponto[] {
   if (!encoded) return [];
@@ -89,25 +93,41 @@ export function bboxDe(pontos: Ponto[]): Bbox | null {
 
 const arred = (n: number) => Math.round(n * 10) / 10;
 
-/** Caminho SVG ("M x y L x y ...") de pontos já projetados, com 1 casa decimal. */
-export function pontosParaPathSvg(xy: { x: number; y: number }[]): string {
-  return xy.map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${arred(p.x)} ${arred(p.y)}`).join(' ');
+type XY = { x: number; y: number };
+
+/**
+ * Caminho SVG ("M x y L x y ...") de pontos já projetados, com 1 casa decimal. Com uma lista de
+ * trechos, cada trecho abre com um "M" novo (a linha não liga o fim de um ao começo do outro).
+ */
+export function pontosParaPathSvg(xy: XY[] | XY[][]): string {
+  const trechos = ehListaDeTrechos(xy) ? xy : [xy];
+  return trechos
+    .map((t) => t.map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${arred(p.x)} ${arred(p.y)}`).join(' '))
+    .filter((d) => d !== '')
+    .join(' ');
+}
+
+function ehListaDeTrechos<T>(v: T[] | T[][]): v is T[][] {
+  return v.length > 0 && Array.isArray(v[0]);
 }
 
 /**
  * Caminho SVG ("M x y L x y ...") da rota dentro de largura x altura, com margem.
  * Projeção equiretangular local: a longitude é corrigida por cos(latitude média),
  * a proporção é mantida e a rota fica centralizada. Norte em cima.
- * Rota vazia ou com 1 ponto → string vazia.
+ * Aceita a rota num trecho só ou em vários (buraco de GPS, pausa): a caixa e a escala são as
+ * de todos juntos e cada trecho vira um subpath. Trecho com menos de 2 pontos sai; sem nada
+ * desenhável → string vazia.
  */
 export function rotaParaPathSvg(
-  pontos: Ponto[],
+  pontos: Ponto[] | Ponto[][],
   largura: number,
   altura: number,
   margem: number,
 ): string {
-  const box = bboxDe(pontos);
-  if (!box || pontos.length < 2) return '';
+  const trechos = (ehListaDeTrechos(pontos) ? pontos : [pontos]).filter((t) => t.length >= 2);
+  const box = bboxDe(trechos.flat());
+  if (!box) return '';
 
   const cos = Math.cos((((box.minLat + box.maxLat) / 2) * Math.PI) / 180);
   const dx = (box.maxLng - box.minLng) * cos;
@@ -124,11 +144,39 @@ export function rotaParaPathSvg(
   const offY = margem + (livreY - dy * escala) / 2;
 
   return pontosParaPathSvg(
-    pontos.map((p) => ({
-      x: offX + (p.lng - box.minLng) * cos * escala,
-      y: offY + (box.maxLat - p.lat) * escala,
-    })),
+    trechos.map((t) =>
+      t.map((p) => ({
+        x: offX + (p.lng - box.minLng) * cos * escala,
+        y: offY + (box.maxLat - p.lat) * escala,
+      })),
+    ),
   );
+}
+
+/**
+ * Trechos da rota salva: decodifica a polyline e corta nos índices de `quebras` (onde começa cada
+ * trecho a partir do 2º, no array de pontos concatenado). Índices inválidos (não inteiros, fora
+ * de 1..n-1, repetidos ou fora de ordem) são ignorados; trechos com menos de 2 pontos saem.
+ * Sem quebras (cárdio antigo) → a rota inteira num trecho só.
+ */
+export function segmentosDaRota(
+  polyline: string | null | undefined,
+  quebras?: number[] | null,
+): Ponto[][] {
+  const pontos = decodePolyline(polyline);
+  if (pontos.length < 2) return [];
+  const cortes: number[] = [];
+  for (const q of Array.isArray(quebras) ? quebras : []) {
+    const anterior = cortes.length > 0 ? cortes[cortes.length - 1] : 0;
+    if (Number.isInteger(q) && q > anterior && q < pontos.length) cortes.push(q);
+  }
+  const trechos: Ponto[][] = [];
+  let inicio = 0;
+  for (const fim of [...cortes, pontos.length]) {
+    trechos.push(pontos.slice(inicio, fim));
+    inicio = fim;
+  }
+  return trechos.filter((t) => t.length >= 2);
 }
 
 /**
@@ -140,9 +188,9 @@ export function simplificarRota(pontos: Ponto[], toleranciaM: number): Ponto[] {
   const n = pontos.length;
   if (n < 3) return pontos.map((p) => ({ ...p }));
 
-  const cos = Math.cos((pontos[0].lat * Math.PI) / 180);
-  const xs = pontos.map((p) => p.lng * 111320 * cos);
-  const ys = pontos.map((p) => p.lat * 110540);
+  const mLng = metrosPorGrauLng(pontos[0].lat);
+  const xs = pontos.map((p) => p.lng * mLng);
+  const ys = pontos.map((p) => p.lat * M_POR_GRAU_LAT);
 
   const distSegmento = (i: number, a: number, b: number): number => {
     const dx = xs[b] - xs[a];

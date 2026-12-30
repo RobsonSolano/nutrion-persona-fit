@@ -3,6 +3,7 @@
 import { modalidade, type CardioActivityType } from './cardioActivity';
 import type { CardioSplit } from './cardioFormat';
 import type { Ponto } from './polyline';
+import { suavizarPontos } from './cardioRotaSuave';
 
 export type PontoGps = {
   ts: number; // milissegundos
@@ -18,6 +19,14 @@ export const PRECISAO_MAX_M = 25;
 export const PRECISAO_PRONTO_M = 20;
 
 const RAIO_TERRA_M = 6371008.8;
+/**
+ * Buraco de GPS (o celular cortou as leituras, ex.: economia de bateria com a tela bloqueada):
+ * intervalo de mais de LACUNA_GPS_S entre duas leituras do mesmo segmento E deslocamento de mais
+ * de LACUNA_DESLOCAMENTO_M. O deslocamento separa do "parado no semáforo", que também fica sem
+ * leitura (distanceInterval). Vale para a métrica (gap_s) e para o desenho (quebra a linha).
+ */
+export const LACUNA_GPS_S = 20;
+export const LACUNA_DESLOCAMENTO_M = 60;
 const JANELA_HISTORICO_S = 120;
 
 export function gpsPronto(acc: number | null | undefined): boolean {
@@ -86,6 +95,10 @@ export type Trajeto = {
   somaPrecisao: number;
   aceitos: number;
   historico: { t: number; d: number }[];
+  /** Maior intervalo (s) entre leituras aceitas do mesmo segmento. Ausente em sessões antigas. */
+  maiorLacunaS?: number;
+  /** Soma (s) dos intervalos acima de LACUNA_GPS_S com deslocamento (não parado). Ausente em sessões antigas. */
+  lacunasS?: number;
 };
 
 export function trajetoVazio(): Trajeto {
@@ -103,6 +116,8 @@ export function trajetoVazio(): Trajeto {
     somaPrecisao: 0,
     aceitos: 0,
     historico: [],
+    maiorLacunaS: 0,
+    lacunasS: 0,
   };
 }
 
@@ -124,7 +139,10 @@ export function acumularPontos(
       continue;
     }
     if (n.ultimoAceito && n.ultimoAceito.segment === p.segment) {
-      n.tempoAtivoS += (p.ts - n.ultimoAceito.ts) / 1000;
+      const dt = (p.ts - n.ultimoAceito.ts) / 1000;
+      n.tempoAtivoS += dt;
+      n.maiorLacunaS = Math.max(n.maiorLacunaS ?? 0, dt);
+      if (ehLacuna(n.ultimoAceito, p)) n.lacunasS = (n.lacunasS ?? 0) + dt;
     }
     if (r.somaM > 0) {
       const antes = n.distanciaM;
@@ -186,20 +204,53 @@ export function qualidadeGps(t: Trajeto): {
   points: number;
   discarded: number;
   avg_accuracy_m: number | null;
+  /** Maior intervalo sem leitura boa (s). */
+  max_gap_s: number;
+  /** Tempo total em buracos de mais de LACUNA_GPS_S com deslocamento (s). */
+  gap_s: number;
 } {
   return {
     points: t.recebidos,
     discarded: t.descartados,
     avg_accuracy_m: t.aceitos > 0 ? Math.round((t.somaPrecisao / t.aceitos) * 10) / 10 : null,
+    max_gap_s: Math.round(t.maiorLacunaS ?? 0),
+    gap_s: Math.round(t.lacunasS ?? 0),
   };
 }
 
-/** Um array de pontos por segmento (ordem de chegada); segmentos com menos de 2 pontos saem. */
+/** Entre duas leituras houve buraco de GPS? (definição única: ver LACUNA_GPS_S). */
+export function ehLacuna(
+  ant: Pick<PontoGps, 'ts' | 'lat' | 'lng' | 'segment'>,
+  p: Pick<PontoGps, 'ts' | 'lat' | 'lng' | 'segment'>,
+): boolean {
+  return (
+    ant.segment === p.segment &&
+    (p.ts - ant.ts) / 1000 > LACUNA_GPS_S &&
+    haversineM(ant, p) > LACUNA_DESLOCAMENTO_M
+  );
+}
+
+/** Segundos desde a última leitura aceita (para o aviso ao vivo); null sem nenhuma leitura. */
+export function segundosSemGps(t: Trajeto, agora: number): number | null {
+  return t.ultimoAceito ? Math.round((agora - t.ultimoAceito.ts) / 1000) : null;
+}
+
+/**
+ * Um array de pontos por trecho (ordem de chegada), já suavizado para o desenho (ver
+ * cardioRotaSuave); segmentos com menos de 2 pontos saem. Além da pausa, um buraco de leituras
+ * com salto grande quebra o trecho: a linha não atravessa casas ou o mar ligando dois pontos.
+ */
 export function segmentosParaDesenho(pontos: PontoGps[]): Ponto[][] {
+  let trecho = 0;
+  const porTrecho = pontos.map((p, i) => {
+    const ant = pontos[i - 1];
+    if (ant && (p.segment !== ant.segment || ehLacuna(ant, p))) trecho += 1;
+    return { ...p, segment: trecho };
+  });
   const grupos: Ponto[][] = [];
   let atual: Ponto[] = [];
   let seg: number | null = null;
-  for (const p of pontos) {
+  for (const p of suavizarPontos(porTrecho)) {
     if (seg !== null && p.segment !== seg) {
       grupos.push(atual);
       atual = [];

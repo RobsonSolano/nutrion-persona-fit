@@ -1,0 +1,43 @@
+{
+  "workouts": [
+    {
+      "name": "Treino A - Inferiores",
+      "day": "a",
+      "source_pages": [1],
+      "exercises": [
+        {"names": ["agachamento"], "sets": 4, "reps_min": 10, "reps_max": 10, "rest_sec": 90},
+        {"names": ["leg press"], "sets": 4, "reps_min": 12, "reps_max": 12, "rest_sec": 90},
+        {"names": ["cadeira extensora"], "sets": 3, "reps_min": 15, "reps_max": 15, "rest_sec": 45},
+        {"names": ["cadeira abdutora", "abdutora", "abdução"], "sets": 3, "reps_min": 20, "reps_max": 20, "rest_sec": 45}
+      ],
+      "pairs": []
+    },
+    {
+      "name": "Treino B - Superiores",
+      "day": "b",
+      "source_pages": [2],
+      "exercises": [
+        {"names": ["puxada frente", "puxada frontal", "pulley frente"], "sets": 4, "reps_min": 10, "reps_max": 10, "rest_sec": 60},
+        {"names": ["supino reto"], "sets": 4, "reps_min": 10, "reps_max": 10, "rest_sec": 60},
+        {"names": ["desenvolvimento"], "sets": 3, "reps_min": 12, "reps_max": 12, "rest_sec": 60},
+        {"names": ["elevação lateral"], "sets": 3, "reps_min": 15, "reps_max": 15, "rest_sec": 45}
+      ],
+      "pairs": []
+    },
+    {
+      "name": "Treino C - Glúteos e core",
+      "day": "c",
+      "source_pages": [3],
+      "exercises": [
+        {"names": ["elevação pélvica", "hip thrust"], "sets": 4, "reps_min": 12, "reps_max": 12, "rest_sec": 90},
+        {"names": ["stiff"], "sets": 3, "reps_min": 10, "reps_max": 10, "rest_sec": 60},
+        {"names": ["mesa flexora"], "sets": 3, "reps_min": 12, "reps_max": 12, "rest_sec": 45},
+        {"names": ["prancha"], "sets": 3, "duration_sec": 30, "rest_sec": 30}
+      ],
+      "pairs": []
+    }
+  ],
+  "notas_chave": ["joelhos alinhados", "não balançar o tronco", "contrair o glúteo"],
+  "unparsed_segments": [],
+  "dados_pessoais_ficticios": ["Marina", "Vilela", "90000-2222", "marina.teste", "000.111.222-33"]
+}

@@ -4,6 +4,7 @@
 // nas offerings do RevenueCat e chama purchasePackage.
 
 import type { Tier } from '@/types/billing';
+import { featureSoPremium } from './paywallContent';
 import { tierAtLeast } from './tier';
 
 /** Product IDs das assinaturas no Play (imutáveis; precisam bater com o console + RevenueCat). */
@@ -29,7 +30,10 @@ type Params = {
 export function selectProductId({ role, feature, currentTier }: Params): ProductId | null {
   if (role === 'comum') {
     if (currentTier === 'free') {
-      return feature === 'coach_discovery' ? 'nutrion_comum_premium' : 'nutrion_comum_pro';
+      // Estas features só o Premium libera: vender o Pro não resolveria.
+      return featureSoPremium(feature)
+        ? 'nutrion_comum_premium'
+        : 'nutrion_comum_pro';
     }
     return currentTier === 'pro' ? 'nutrion_comum_premium' : null;
   }

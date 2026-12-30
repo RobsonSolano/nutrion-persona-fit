@@ -10,6 +10,7 @@ import {
   formatSplit,
   formatTempo,
   formatVelocidade,
+  MESES,
   valido,
 } from '@/lib/cardioFormat';
 import { formatCadencia, formatPassos } from '@/lib/cardioCadencia';
@@ -25,8 +26,6 @@ type Props = {
   onCompartilhar?: () => void;
   deleting?: boolean;
 };
-
-const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
 function dataHora(iso: string): string {
   const d = new Date(iso);
@@ -169,7 +168,7 @@ export default function CardioDetailView({ cardio, onDelete, onCompartilhar, del
 
       {!!cardio.route_polyline && (
         <Secao titulo="Rota">
-          <MapaRota polyline={cardio.route_polyline} testID="cardio-mapa-rota" />
+          <MapaRota polyline={cardio.route_polyline} quebras={cardio.route_breaks} testID="cardio-mapa-rota" />
         </Secao>
       )}
 

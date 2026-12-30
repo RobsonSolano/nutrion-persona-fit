@@ -9,6 +9,8 @@ import {
 import { useAuth } from '@/hooks/useAuth';
 import { useProfile } from '@/hooks/useProfile';
 import { colors } from '@/lib/theme';
+import { useDesafiosLiberado } from '@/hooks/useDesafiosLiberado';
+import { abaDesafiosVisivel } from '@/lib/desafiosLiberacao';
 import type { PushType } from '@/types/database';
 import { friendlyMessage } from '@/lib/friendlyError';
 
@@ -90,6 +92,8 @@ const ITEMS: PushTypeMeta[] = [
   },
 ];
 
+const TIPOS_DESAFIOS: PushType[] = ['challenge_join_request', 'challenge_join_approved'];
+
 export default function NotificacoesScreen() {
   const router = useRouter();
   const { user } = useAuth();
@@ -98,6 +102,8 @@ export default function NotificacoesScreen() {
   const role = profileQ.data?.role ?? null;
   const prefs = usePushPreferences(userId);
   const setM = useSetPushEnabled(userId);
+  const mostrarDesafios = abaDesafiosVisivel({ liberado: useDesafiosLiberado(), role });
+  const desafiosLigado = TIPOS_DESAFIOS.every((t) => prefs.isEnabled(t));
 
   const visibleItems = ITEMS.filter((it) => {
     if (it.audience === 'todos') return true;
@@ -114,6 +120,17 @@ export default function NotificacoesScreen() {
         'Não consegui salvar',
         friendlyMessage(err),
       );
+    }
+  }
+
+  async function toggleDesafios() {
+    try {
+      // Os dois tipos andam juntos: liga/desliga ambos.
+      await Promise.all(
+        TIPOS_DESAFIOS.map((type) => setM.mutateAsync({ type, enabled: !desafiosLigado })),
+      );
+    } catch (err) {
+      Alert.alert('Não consegui salvar', friendlyMessage(err));
     }
   }
 
@@ -156,36 +173,65 @@ export default function NotificacoesScreen() {
             </Text>
           </Card>
 
-          {visibleItems.map((item) => {
-            const enabled = prefs.isEnabled(item.type);
-            return (
-              <Pressable
-                key={item.type}
-                onPress={() => toggle(item.type, enabled)}
-                disabled={setM.isPending}
-                className={`rounded-2xl border p-4 ${
-                  enabled
-                    ? 'bg-surface border-border'
-                    : 'bg-surface-muted border-border'
-                } active:opacity-80`}
-              >
-                <View className="flex-row items-center justify-between">
-                  <View style={{ flex: 1, paddingRight: 12 }}>
-                    <Text className="text-text font-semibold">
-                      {item.label}
-                    </Text>
-                    <Text className="text-text-muted text-xs mt-1 leading-relaxed">
-                      {item.description}
-                    </Text>
-                  </View>
-                  <Toggle enabled={enabled} />
-                </View>
-              </Pressable>
-            );
-          })}
+          {visibleItems.map((item) => (
+            <ItemNotificacao
+              key={item.type}
+              titulo={item.label}
+              descricao={item.description}
+              ligado={prefs.isEnabled(item.type)}
+              disabled={setM.isPending}
+              onPress={() => toggle(item.type, prefs.isEnabled(item.type))}
+            />
+          ))}
+
+          {mostrarDesafios && (
+            <ItemNotificacao
+              testID="notificacoes-desafios"
+              titulo="Desafios"
+              descricao="Pedidos para entrar nos desafios que você organiza e aprovação dos seus pedidos."
+              ligado={desafiosLigado}
+              disabled={setM.isPending}
+              onPress={toggleDesafios}
+            />
+          )}
         </ScrollView>
       </Screen>
     </>
+  );
+}
+
+function ItemNotificacao({
+  titulo,
+  descricao,
+  ligado,
+  disabled,
+  onPress,
+  testID,
+}: {
+  titulo: string;
+  descricao: string;
+  ligado: boolean;
+  disabled: boolean;
+  onPress: () => void;
+  testID?: string;
+}) {
+  return (
+    <Pressable
+      testID={testID}
+      onPress={onPress}
+      disabled={disabled}
+      className={`rounded-2xl border p-4 ${
+        ligado ? 'bg-surface border-border' : 'bg-surface-muted border-border'
+      } active:opacity-80`}
+    >
+      <View className="flex-row items-center justify-between">
+        <View style={{ flex: 1, paddingRight: 12 }}>
+          <Text className="text-text font-semibold">{titulo}</Text>
+          <Text className="text-text-muted text-xs mt-1 leading-relaxed">{descricao}</Text>
+        </View>
+        <Toggle enabled={ligado} />
+      </View>
+    </Pressable>
   );
 }
 

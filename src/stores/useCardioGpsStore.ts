@@ -111,8 +111,8 @@ const ESTADO_ZERO: EstadoDados = {
 };
 
 // Memória do desenho (fora do estado para não notificar a cada lote).
-let baseDesenho: Ponto[][] = [];
-let gruposDesenho: { seg: number; pts: Ponto[] }[] = [];
+/** Leituras aceitas desde o início (ou da recuperação), com horário e precisão para a suavização. */
+let pontosDesenho: PontoGps[] = [];
 let ultimoDesenhoEm = 0;
 
 // Serializa tudo o que mexe na sessão: lotes da task e ações da tela nunca se atropelam.
@@ -127,27 +127,19 @@ function enfileirar<T>(fn: () => Promise<T>): Promise<T> {
 }
 
 function zerarDesenho() {
-  baseDesenho = [];
-  gruposDesenho = [];
+  pontosDesenho = [];
   ultimoDesenhoEm = 0;
 }
 
+/** Desenho = leituras aceitas suavizadas por segmento (segmentosParaDesenho). */
 function montarDesenho(): Ponto[][] {
-  const grupos = gruposDesenho.filter((g) => g.pts.length >= 2).map((g) => g.pts);
-  return [...baseDesenho, ...grupos].map((g) =>
+  return segmentosParaDesenho(pontosDesenho).map((g) =>
     g.length > MAX_PONTOS_SEGMENTO ? simplificarRota(g, TOLERANCIA_DESENHO_M) : [...g],
   );
 }
 
 function anexarAoDesenho(pontos: PontoGps[]) {
-  for (const p of pontos) {
-    const ultimo = gruposDesenho[gruposDesenho.length - 1];
-    if (!ultimo || ultimo.seg !== p.segment) {
-      gruposDesenho.push({ seg: p.segment, pts: [{ lat: p.lat, lng: p.lng }] });
-    } else {
-      ultimo.pts.push({ lat: p.lat, lng: p.lng });
-    }
-  }
+  pontosDesenho.push(...pontos);
 }
 
 function faseDaSessao(s: SessaoGps): FaseGps {
@@ -193,7 +185,7 @@ export const useCardioGpsStore = create<State>((set, get) => {
 
     const pontos = await lerPontos(r.id);
     zerarDesenho();
-    baseDesenho = segmentosParaDesenho(pontos);
+    pontosDesenho = [...pontos];
     const comum = {
       tipo: r.tipo,
       draftId: r.id,

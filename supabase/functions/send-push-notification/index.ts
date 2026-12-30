@@ -5,12 +5,27 @@
 // Eventos suportados:
 //   new_request       — aluno cria solicitação → push pro coach
 //   request_response  — coach responde solicitação → push pro aluno
+//   challenge_join_request  — pedido de entrada em Desafio → push pro dono
+//                             (máx. 1 por desafio a cada 30 min)
+//   challenge_join_approved — dono aprovou → push pro solicitante
+// Os dois de Desafios são transacionais: sem IA, fora do teto de IA e sem
+// hora silenciosa.
 //
 // Free tier do Expo Push é gratuito e ilimitado pra esse volume.
 
 import { serve } from 'std/http/server.ts';
 import { createClient } from '@supabase/supabase-js';
 import { sendExpoPush } from '../_shared/expoPush.ts';
+import {
+  ehTipoPushDesafio,
+  podeEnviarPedido,
+  textoAprovado,
+  textoPedidoEntrada,
+  type TipoPushDesafio,
+} from '../_shared/pushDesafios.ts';
+
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SUPABASE_ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY')!;
@@ -24,8 +39,10 @@ const CORS = {
 };
 
 type Body = {
-  event: 'new_request' | 'request_response';
-  request_id: string;
+  event?: string;
+  request_id?: string;
+  challenge_id?: string;
+  user_id?: string;
 };
 
 serve(async (req: Request) => {
@@ -61,9 +78,17 @@ serve(async (req: Request) => {
     }
 
     const body = (await req.json().catch(() => null)) as Body | null;
-    if (!body?.event || !body?.request_id) {
+    if (!body?.event) {
+      return json({ error: 'invalid_body', detail: 'event obrigatório.' }, 400);
+    }
+
+    if (ehTipoPushDesafio(body.event)) {
+      return await handleDesafio(supabaseService, caller.id, body.event, body);
+    }
+
+    if (!body.request_id) {
       return json(
-        { error: 'invalid_body', detail: 'event e request_id obrigatórios.' },
+        { error: 'invalid_body', detail: 'request_id obrigatório.' },
         400,
       );
     }
@@ -131,6 +156,131 @@ serve(async (req: Request) => {
     );
   }
 });
+
+async function handleDesafio(
+  // deno-lint-ignore no-explicit-any
+  supa: any,
+  callerId: string,
+  tipo: TipoPushDesafio,
+  body: Body,
+): Promise<Response> {
+  const challengeId = body.challenge_id;
+  if (!challengeId || !UUID_RE.test(challengeId)) {
+    return json(
+      { error: 'invalid_body', detail: 'challenge_id inválido.' },
+      400,
+    );
+  }
+  const alvoId = body.user_id;
+  if (tipo === 'challenge_join_approved' && !(alvoId && UUID_RE.test(alvoId))) {
+    return json({ error: 'invalid_body', detail: 'user_id inválido.' }, 400);
+  }
+
+  const { data: desafio } = await supa
+    .from('challenges')
+    .select('id, name, owner_id')
+    .eq('id', challengeId)
+    .maybeSingle();
+  if (!desafio) return json({ error: 'challenge_not_found' }, 404);
+
+  let recipientId: string;
+  let texto: { title: string; body: string };
+
+  if (tipo === 'challenge_join_request') {
+    // Chamador precisa ter pedido pendente neste desafio.
+    const { data: meu } = await supa
+      .from('challenge_members')
+      .select('status')
+      .eq('challenge_id', challengeId)
+      .eq('user_id', callerId)
+      .maybeSingle();
+    if (meu?.status !== 'pending') return json({ error: 'forbidden' }, 403);
+
+    recipientId = desafio.owner_id;
+    const { count } = await supa
+      .from('challenge_members')
+      .select('user_id', { count: 'exact', head: true })
+      .eq('challenge_id', challengeId)
+      .eq('status', 'pending');
+    texto = textoPedidoEntrada(Math.max(count ?? 1, 1), desafio.name);
+  } else {
+    // Chamador precisa ser o dono; alvo precisa estar ativo.
+    if (desafio.owner_id !== callerId) return json({ error: 'forbidden' }, 403);
+    const { data: alvo } = await supa
+      .from('challenge_members')
+      .select('status')
+      .eq('challenge_id', challengeId)
+      .eq('user_id', alvoId!)
+      .maybeSingle();
+    if (alvo?.status !== 'active') return json({ error: 'forbidden' }, 403);
+
+    recipientId = alvoId!;
+    texto = textoAprovado(desafio.name);
+  }
+
+  const data = { event: tipo, challenge_id: challengeId };
+  const registrar = (
+    extra: Record<string, unknown>,
+  ) =>
+    supa.from('push_history').insert({
+      user_id: recipientId,
+      type: tipo,
+      title: texto.title,
+      body: texto.body,
+      data,
+      ai_generated: false,
+      ...extra,
+    });
+
+  // Opt-out do destinatário.
+  const { data: pref } = await supa
+    .from('push_preferences')
+    .select('enabled')
+    .eq('user_id', recipientId)
+    .eq('type', tipo)
+    .maybeSingle();
+  if (pref?.enabled === false) {
+    await registrar({ status: 'skipped', skip_reason: 'opted_out' });
+    return json({ ok: true, status: 'skipped', reason: 'opted_out' });
+  }
+
+  // Janela de 30 min por desafio (só para pedidos).
+  if (tipo === 'challenge_join_request') {
+    const { data: ultimo } = await supa
+      .from('push_history')
+      .select('sent_at')
+      .eq('user_id', recipientId)
+      .eq('type', tipo)
+      .eq('status', 'sent')
+      .eq('data->>challenge_id', challengeId)
+      .order('sent_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (!podeEnviarPedido(ultimo?.sent_at ?? null, new Date())) {
+      await registrar({ status: 'skipped', skip_reason: 'cooldown' });
+      return json({ ok: true, status: 'skipped', reason: 'cooldown' });
+    }
+  }
+
+  const result = await sendExpoPush(supa, recipientId, { ...texto, data });
+  if (!result.ok) {
+    await registrar({
+      status: 'failed',
+      skip_reason: 'expo_failed',
+      expo_response: { error: result.error },
+    });
+    return json({ error: 'expo_push_failed', detail: result.error }, 502);
+  }
+  if ('skipped' in result && result.skipped === 'no_token') {
+    await registrar({ status: 'skipped', skip_reason: 'no_token' });
+    return json({ ok: true, status: 'skipped', reason: 'no_token' });
+  }
+  await registrar({
+    status: 'sent',
+    expo_response: (result as { expo?: unknown }).expo ?? null,
+  });
+  return json({ ok: true, status: 'sent' });
+}
 
 function json(payload: unknown, status = 200) {
   return new Response(JSON.stringify(payload), {
