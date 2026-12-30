@@ -51,8 +51,6 @@ export default function MenuCapa({ desafio }: { desafio: DesafioDetalhe }) {
         id={desafio.id}
         challengeId={desafio.id}
         photoPath={desafio.cover_path}
-        // O `useDenunciar` já recarrega o desafio.
-        onDenunciado={() => {}}
       />
     </>
   );

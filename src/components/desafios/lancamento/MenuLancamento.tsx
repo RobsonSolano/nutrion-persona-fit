@@ -65,8 +65,6 @@ export default function MenuLancamento({ detalhe, onBloqueando, onBloqueado }: P
         id={detalhe.entry_id}
         challengeId={detalhe.challenge_id}
         photoPath={detalhe.photo_path}
-        // O `useDenunciar` já recarrega o detalhe e a lista.
-        onDenunciado={() => {}}
       />
       <ConfirmarBloqueio
         visible={aberta === 'bloquear'}

@@ -7,7 +7,7 @@ import { useDenunciar } from '@/hooks/useModeracaoDesafio';
 import { DETALHE_DENUNCIA_MAX, MOTIVOS_DENUNCIA, validarDenuncia } from '@/lib/desafioModeracao';
 import { captureError } from '@/lib/sentry';
 import { colors } from '@/lib/theme';
-import type { AlvoDenuncia, MotivoDenuncia, ResultadoDenuncia } from '@/types/desafios';
+import type { AlvoDenuncia, MotivoDenuncia } from '@/types/desafios';
 
 type Props = {
   visible: boolean;
@@ -17,7 +17,6 @@ type Props = {
   id: string;
   challengeId: string;
   photoPath?: string | null;
-  onDenunciado: (r: ResultadoDenuncia) => void;
 };
 
 /** Folha "Denunciar": motivo obrigatório e, em "Outro", o que aconteceu. */
@@ -28,21 +27,19 @@ export default function DenunciarModal({
   id,
   challengeId,
   photoPath,
-  onDenunciado,
 }: Props) {
   const alert = useAlert();
   const denunciar = useDenunciar(challengeId);
 
   async function enviar(motivo: MotivoDenuncia, detalhe: string | null) {
     try {
-      const resultado = await denunciar.mutateAsync({ alvo, id, motivo, detalhe, photoPath });
+      await denunciar.mutateAsync({ alvo, id, motivo, detalhe, photoPath });
       onClose();
       alert.showAlert({
         title: 'Denúncia enviada',
         message: 'Obrigado. Esse conteúdo não aparece mais para você e vai ser revisado.',
         type: 'success',
       });
-      onDenunciado(resultado);
     } catch (e) {
       captureError(e, { tela: 'desafio-denunciar' });
       alert.showError(e);
