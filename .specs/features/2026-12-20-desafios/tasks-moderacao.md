@@ -496,3 +496,12 @@ autor_bloqueado boolean  -- autor em desafios_bloqueados
 - A T40 trava a troca da capa enquanto `_challenge_capa_em_moderacao` é verdadeira (denúncia de capa aberta ou `cover_hidden_at` preenchido). Por isso `restaurar` e `remover_foto` da capa precisam zerar `cover_hidden_at` **e** fechar as denúncias; `bloquear` na capa mantém `cover_hidden_at` (a capa segue oculta e travada para o dono bloqueado — é de propósito).
 - O painel apaga o arquivo de `foto_para_apagar` com a própria sessão de admin (policy `challenge_media_delete_moderacao` da T44) e abre as fotos por URL assinada (o admin já lê tudo pelo `_challenge_media_pode_ler`).
 - Para o painel: deixe no topo da migration um comentário curto listando as funções `admin_*` e o que cada uma devolve (a tela do painel será feita à parte, a partir dele).
+
+## Ajustes do teste (2026-12-30)
+
+Feitos nas próprias migrations da fase (ainda não aplicadas em produção):
+
+- **Remover participante e banir** (organizador e painel) deixam o lançamento **"Removido pela moderação"** de vez: `challenge_entries.removed_at` + `hidden_at` preenchidos, foto visível vira `removed` e volta em `foto_para_apagar`. `_challenge_moderacao` ganha `p_removido` e devolve `'removido'` para todos, inclusive o autor se voltar; não recebe denúncia nova.
+- **Selo, `reports_open` e o chip do card** contam **itens** (lançamentos distintos), não denúncias (decisão do dono, no lugar da letra do DS-28): 1 lançamento com 2 denúncias = "1 para revisar".
+- `my_challenges` ganha `reports_open` no fim (drop + create, na 20261231130000) e o topo do card não inclui quem eu bloqueei.
+- Texto do "Manter": volta para todos, **menos para quem denunciou**.
