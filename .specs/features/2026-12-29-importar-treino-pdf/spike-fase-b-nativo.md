@@ -7,7 +7,7 @@ Data: 2026-12-30. Só builds locais (emulador `Pixel_8_API_36`, Android 36; Simu
 | Item | Valor |
 |---|---|
 | Seletor | `expo-document-picker` `~14.0.8` |
-| Renderizador | **`react-native-pdf-to-image` 4.0.0** (versão exata) |
+| Renderizador | módulo local **`modules/pdf-pages`** (`PdfPages`), sem pacote npm (D6, T25) |
 | Plano B (`pdf-lib`) | **não acionado**; `pdf-lib` não foi instalado |
 | `app.config.ts` | sem mudança (sem plugin e sem regra de R8) |
 | `devDependencies` | `unpdf` 1.8.1 (versão da T15b) |
@@ -21,48 +21,50 @@ Data: 2026-12-30. Só builds locais (emulador `Pixel_8_API_36`, Android 36; Simu
 
 ## Renderizador
 
-### Aprovado: `react-native-pdf-to-image` 4.0.0
-
-**Detecção (sem `require`):** não é módulo Expo, é módulo antigo servido pela camada de compatibilidade da nova arquitetura. Usar `NativeModules.PdfToImage != null` (do `react-native`). `requireOptionalNativeModule` não serve aqui. Só depois de detectar, `require('react-native-pdf-to-image')`. O retorno falso para módulo antigo ausente foi conferido no dev build sem módulos com outro módulo do mesmo tipo (`NativeModules.PdfPageImage`), não com este nome.
-
-**API:**
-
-```ts
-const { convertB64 } = require('react-native-pdf-to-image');
-const base64 = await readFileAsBase64(uri); // de src/lib/uploadFile.ts; recebe o PDF em base64
-const largura = Platform.OS === 'ios' ? 1280 / PixelRatio.get() : 1280;       // obrigatório
-const { outputFiles } = await convertB64(base64, largura);                      // todas as páginas, em ordem
-```
-
-- **Largura:** o 2º parâmetro se chama `dpi`, mas é a largura de saída. No Android é em pixels; no iOS é em pontos (multiplicado pela escala da tela), por isso a divisão por `PixelRatio`. Resultado nos dois: PNG com **1280 px de largura** (A4: 1280x1811/1812).
-- **Saída:** **PNG**, caminhos **sem** `file://` (prefixar). Converter para JPEG com `expo-image-manipulator` (`resize: { width: 1280 }`, `compress: 0.8`, `base64: true`), como o Contrato pede. O `pickImage` de `app/(coach)/import-workout.tsx` já faz essa compressão (1280, JPEG 0,8, `readFileAsBase64`): a T20 deve extraí-la para um helper em `src/lib/`, usado por `pickImage` e por `renderPdfPages`, em vez de criar uma segunda cópia. Base64 do JPEG de teste: ~100 a 170 KB por página.
-- **Não usar** `convert(uri)` (renderiza em 1x, ~595 px) nem `printPDF` (envia o arquivo por socket a uma impressora).
-- **Página específica:** não existe. Renderiza o PDF inteiro; `renderPdfPages(uri, pages)` filtra `outputFiles[n - 1]` e apaga todos os PNGs.
-- **Número de páginas:** não há função própria (só o tamanho de `outputFiles`, depois de renderizar). `getPdfPageCount` devolve **null**; o limite de páginas fica por conta da edge.
-- **Tempo:** 3 páginas 0,1 a 0,3 s; 12 páginas 0,8 s (Android) e 0,4 s (iOS), em emulador/simulador. Aparelho fraco será mais lento.
-- **Onde grava:** PNGs na raiz do cache (Android `<millis>_pdf.png`, iOS `<millis>-<n>_pdf.png`). O PDF temporário que o módulo cria a partir do base64 é apagado por ele. **Atenção (CA-26):** se a conversão falhar no meio, os PNGs das páginas anteriores ficam sem referência; a limpeza da T20 deve também apagar `*_pdf.png` do cache (lido no código do módulo, não provocado no teste).
-
-**Erros (rejeitam a promise, `code: 'E_CONVERT_ERROR'`, sem derrubar o app):**
-
-| Caso | Android | iOS |
-|---|---|---|
-| Com senha | `Password required to access document` | `Unable to load PDF page 1.` |
-| Corrompido / não é PDF | `Unable to load the document!` | `Unable to open the PDF document.` |
-
-As mensagens não distinguem senha de forma confiável no iOS; a mensagem de senha ao usuário deve vir da edge (422 `pdf_protegido`), no 1º envio.
-
-**Limitação conhecida (iOS):** o módulo ignora o `/Rotate` da página. Um PDF de teste girado 90° saiu 1280x1812 (sem o giro) no iOS e 1280x904 (girado, como no leitor) no Android. Em escaneado real que usa `/Rotate` para endireitar a página, o iOS entrega a imagem de lado.
-
-**R8 e plugin:** nada. `assembleRelease` com R8 ligado renderizou normalmente; iOS Release também. Android, iOS (`pod install`) e autolinking sem configuração extra.
-
 ### Reprovados
 
 | Pacote | Evidência |
 |---|---|
+| `react-native-pdf-to-image` 4.0.0 | Aprovado na T15a e descartado depois (D6, T25): só entrega PNG, não renderiza página específica e ignora `/Rotate` no iOS. |
 | `react-native-pdf-thumbnail` 2.0.0 | Funciona (Debug e Release Android, Debug iOS, senha `PASSWORD_PROTECTED`), mas **nunca amplia**: A4 sai com 595x842 px mesmo com `maxWidth: 1280`. A 1.3.2 também desenha em 1x (lido no código). Não atende à largura de 1280. |
 | `react-native-pdf-page-image` 0.2.1 | Android funciona, mas no iOS o `pod install` falha: `Unable to find a specification for "RCT-Folly"` (React Native pré-compilado). O código Swift também não aplica a escala ao desenho (lido no código). |
 | `expo-pdf-to-image` 1.0.0 | Descartado pela leitura do código: só 1x. |
 | `react-native-pdf-jsi` | Descartado: exige `react-native-nitro-modules` (pacote a mais). |
+
+## Módulo próprio `PdfPages` (T25, D6)
+
+`modules/pdf-pages` (Expo Modules API, autolink de `modules/`, sem dependência npm, sem JS na pasta, sem plugin, sem regra de R8, sem `AndroidManifest.xml`). iOS: PDFKit; Android: `android.graphics.pdf.PdfRenderer`.
+
+**Detecção:** `requireOptionalNativeModule('PdfPages')`. No dev build sem o módulo (o da T15a) devolveu **null sem lançar**, nos dois sistemas.
+
+**API:** a do Contrato (`getPageCount(uri)` e `renderPages(uri, { maxWidth, format: 'jpeg', quality, pages? })`). Só aceita `file://`. Devolve na ordem pedida; `width`/`height` são os do JPEG. Limites: `maxWidth` de 1 a 4096; página desproporcional é reduzida para caber em 16 milhões de pixels (a largura fica menor que `maxWidth`).
+
+**Erros (`err.code`, iguais nos dois; a mensagem não leva caminho):**
+
+| Caso | Código |
+|---|---|
+| Exige senha para abrir (senha só de dono abre normal) | `ERR_PDF_PASSWORD` |
+| Não é PDF, arquivo inexistente ou sem páginas | `ERR_PDF_CORRUPT` |
+| Página fora do intervalo (conferido antes de desenhar: nada é gravado) | `ERR_PDF_PAGE` |
+| Falha ao desenhar ou gravar, falta de memória, opção inválida | `ERR_PDF_RENDER` (apaga os JPEGs já gravados na chamada) |
+
+**Arquivos:** `<cache>/PdfPages/<uuid>-p<n>.jpg`. Quem chama apaga (CA-26); o módulo não cria cópia do PDF.
+
+**`/Rotate`:** 90 e 270 saem como no leitor (A4 vira 1280x905) nos dois sistemas. CropBox com origem deslocada também sai certa. Fundo branco.
+
+**Tempos (ms, emulador `Pixel_8_API_36` / Simulador iPhone 17):**
+
+| Caso | Android Debug | Android Release (R8) | iOS Debug | iOS Release |
+|---|---|---|---|---|
+| 3 páginas | 42 | 127 | 18 | 27 |
+| 12 páginas | 86 | 299 | 43 | 74 |
+| 2 páginas escaneadas (fixture 08) | 53 | 192 | 28 | 47 |
+
+Página A4 em 1280x1811; JPEG 0,8 de texto: 30 a 100 KB; escaneado: ~110 KB (Android) e ~390 KB (iOS) na 1ª página. Aparelho fraco será mais lento.
+
+**Não provocado em teste:** falha no meio do desenho (a limpeza dos JPEGs parciais foi só revisada no código).
+
+**Comandos:** os da seção "Dev build", sem `prebuild`. No iOS, `pod install` é obrigatório depois de trazer o módulo. Os dev builds **Debug** com o `PdfPages` ficaram instalados no Simulador iPhone 17 e no AVD (no emulador, reinstalar a cada boot).
 
 ## Dev build (comandos que funcionaram)
 
