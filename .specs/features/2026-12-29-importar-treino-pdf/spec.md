@@ -255,7 +255,7 @@ Tudo desta fase vale para o que já existe (imagens e texto digitado). Nenhum m�
 ## Fase B — PDF (build de loja 1.7.0)
 
 ### CA-20 — Escolher o PDF
-- Dependência nova: `expo-document-picker` (e o módulo do CA-24). Botão **"Importar PDF"** na tela de importação,
+- Dependência nova: `expo-document-picker` (o renderizador do CA-24 é módulo local, sem dependência npm — D6). Botão **"Importar PDF"** na tela de importação,
   visível só quando `requireOptionalNativeModule('ExpoDocumentPicker')` não é null (lição do STATE: `try/require` não
   protege módulo nativo ausente). A 1.6.0 não mostra o botão e segue com imagens/texto.
 - Tipo `application/pdf`, cópia para o cache. Limites: **1 PDF por importação, até 10 MB e 12 páginas**. Acima disso
@@ -296,11 +296,12 @@ Tudo desta fase vale para o que já existe (imagens e texto digitado). Nenhum m�
 - Rasterizar no servidor está descartado: não há canvas no Edge, e PDFium/PDF.js em WASM + codificação de imagem em JS não
   cabem em 2 s de CPU / 256 MB para várias páginas.
 - **Decidido pelo dono (D5): o celular converte.** O app renderiza as páginas pedidas em JPEG (largura 1280, mesma
-  compressão das fotos de hoje) com um módulo nativo de miniatura de PDF (candidato: `react-native-pdf-thumbnail`, que
-  usa PdfRenderer no Android e PDFKit no iOS).
-- **Primeiro passo da Fase B (portão):** verificar a compatibilidade do módulo com o Expo SDK 54 e a nova arquitetura
-  num dev client (instala, renderiza as páginas da fixture 8 no Android e no iOS, sem crash no release). Se não
-  funcionar, testar outro candidato; sem nenhum que sirva, entra o plano B abaixo e o dono é avisado.
+  compressão das fotos de hoje) com um **módulo Expo local próprio** (D6, `modules/pdf-pages`), sobre o renderizador do
+  sistema: PDFKit no iOS e `android.graphics.pdf.PdfRenderer` no Android, respeitando a rotação da página. Conta as
+  páginas, grava os JPEGs no cache e devolve erros tipados (senha, PDF corrompido). Sem dependência npm nova.
+- **Primeiro passo da Fase B (portão):** verificar o renderizador num dev client com o Expo SDK 54 e a nova arquitetura
+  (instala, renderiza as páginas da fixture 8 e uma página com `/Rotate 90` no Android e no iOS, sem crash no release).
+  Se não funcionar, o dono é avisado e decide sobre o plano B abaixo.
 - As imagens seguem pelo caminho de visão em duas etapas do CA-18 (uma transcrição por página, respeitando o OTPM),
   no máximo 6 páginas; o que não couber na espera vira "Ficha muito grande". As transcrições vão juntas (com o marcador
   de página) para uma só estruturação, então treino que continua na página seguinte não precisa de `mergeBatches`.
@@ -378,3 +379,6 @@ Tudo desta fase vale para o que já existe (imagens e texto digitado). Nenhum m�
 - **D4 — Nome depois de "juntar":** o aluno continua vendo o nome que o professor escreveu (CA-07).
 - **D5 — PDF escaneado:** o celular converte as páginas em imagem com módulo nativo; a verificação de compatibilidade
   com o Expo SDK 54 é o primeiro passo da Fase B, e o plano B do servidor entra se não funcionar (CA-24).
+- **D6 (2026-12-30) — Renderizador de PDF próprio:** não usar o `react-native-pdf-to-image` (aprovado no spike, mas pouco
+  usado, traz `printPDF` por socket e ignora `/Rotate` no iOS). No lugar, módulo Expo local com PDFKit (iOS) e
+  `PdfRenderer` (Android), sem dependência npm nova (CA-24).
