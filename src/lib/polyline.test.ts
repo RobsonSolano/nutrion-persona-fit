@@ -3,8 +3,11 @@ import {
   bboxDe,
   decodePolyline,
   encodePolyline,
+  pontosParaPathSvg,
   rotaParaPathSvg,
+  segmentosDaRota,
   simplificarRota,
+  type Ponto,
 } from './polyline';
 import { haversineM } from './cardioGps';
 import { ROTA_IBIRAPUERA } from './cardioGps.fixture';
@@ -147,6 +150,91 @@ describe('rotaParaPathSvg', () => {
     const path = rotaParaPathSvg([p, p, p], 100, 100, 5);
     expect(path).not.toContain('NaN');
     expect(path.startsWith('M ')).toBe(true);
+  });
+});
+
+describe('rotaParaPathSvg com vários trechos (buraco de GPS ou pausa)', () => {
+  const a: Ponto[] = [
+    { lat: 0, lng: 0 },
+    { lat: 0.01, lng: 0 },
+  ];
+  const b: Ponto[] = [
+    { lat: 0.02, lng: 0.01 },
+    { lat: 0.03, lng: 0.01 },
+    { lat: 0.03, lng: 0.02 },
+  ];
+
+  it('cada trecho começa com um M novo (sem L ligando um trecho ao outro)', () => {
+    const path = rotaParaPathSvg([a, b], 100, 100, 5);
+    expect(path.match(/M/g)).toHaveLength(2);
+    expect(path.match(/L/g)).toHaveLength(3);
+  });
+
+  it('mesma projeção para todos: igual ao desenho da rota inteira, só trocando o L por M', () => {
+    const junto = rotaParaPathSvg([...a, ...b], 100, 100, 5);
+    const separado = rotaParaPathSvg([a, b], 100, 100, 5);
+    expect(numerosDoPath(separado)).toEqual(numerosDoPath(junto));
+  });
+
+  it('trecho de 1 ponto sai; nada desenhável devolve vazio', () => {
+    expect(rotaParaPathSvg([a, [{ lat: 5, lng: 5 }]], 100, 100, 5).match(/M/g)).toHaveLength(1);
+    expect(rotaParaPathSvg([[{ lat: 1, lng: 1 }], []], 100, 100, 5)).toBe('');
+    expect(rotaParaPathSvg([], 100, 100, 5)).toBe('');
+  });
+
+  it('pontosParaPathSvg aceita trechos já projetados', () => {
+    expect(
+      pontosParaPathSvg([
+        [
+          { x: 1, y: 2 },
+          { x: 3, y: 4 },
+        ],
+        [
+          { x: 5, y: 6 },
+          { x: 7, y: 8 },
+        ],
+      ]),
+    ).toBe('M 1 2 L 3 4 M 5 6 L 7 8');
+    expect(pontosParaPathSvg([{ x: 1, y: 2 }, { x: 3, y: 4 }])).toBe('M 1 2 L 3 4');
+  });
+});
+
+describe('segmentosDaRota (rota salva com as quebras)', () => {
+  const pts: Ponto[] = Array.from({ length: 6 }, (_, i) => ({ lat: i / 100, lng: i / 100 }));
+  const enc = encodePolyline(pts);
+  const em = (...idx: number[]) => idx.map((i) => pts[i]);
+
+  it('sem quebras devolve a rota inteira num trecho só', () => {
+    expect(segmentosDaRota(enc)).toEqual([em(0, 1, 2, 3, 4, 5)]);
+    expect(segmentosDaRota(enc, null)).toEqual([em(0, 1, 2, 3, 4, 5)]);
+    expect(segmentosDaRota(enc, [])).toEqual([em(0, 1, 2, 3, 4, 5)]);
+  });
+
+  it('corta nos índices onde cada trecho começa', () => {
+    expect(segmentosDaRota(enc, [2, 4])).toEqual([em(0, 1), em(2, 3), em(4, 5)]);
+  });
+
+  it('trecho com menos de 2 pontos sai', () => {
+    expect(segmentosDaRota(enc, [1, 3])).toEqual([em(1, 2), em(3, 4, 5)]);
+    expect(segmentosDaRota(enc, [5])).toEqual([em(0, 1, 2, 3, 4)]);
+  });
+
+  it('ignora índices inválidos: fora da faixa, repetidos, fora de ordem, não inteiros', () => {
+    expect(segmentosDaRota(enc, [0, 3, 3, 2, 99, -1, 2.5, Number.NaN])).toEqual([
+      em(0, 1, 2),
+      em(3, 4, 5),
+    ]);
+  });
+
+  it('polyline vazia, nula ou de 1 ponto devolve []', () => {
+    expect(segmentosDaRota(null, [1])).toEqual([]);
+    expect(segmentosDaRota(undefined)).toEqual([]);
+    expect(segmentosDaRota('')).toEqual([]);
+    expect(segmentosDaRota(encodePolyline([pts[0]]))).toEqual([]);
+  });
+
+  it('quebras que não são lista (dado estranho do banco) são ignoradas', () => {
+    expect(segmentosDaRota(enc, 'x' as unknown as number[])).toEqual([em(0, 1, 2, 3, 4, 5)]);
   });
 });
 

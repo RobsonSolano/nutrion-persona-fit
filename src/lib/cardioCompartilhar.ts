@@ -5,7 +5,7 @@ import type { CardioActivityType } from '@/lib/cardioActivity';
 import { rotuloModalidade } from '@/lib/cardioActivity';
 import { formatDistanciaKmValor, dois, valido } from '@/lib/cardioFormat';
 import { haversineM } from '@/lib/cardioGps';
-import { decodePolyline, type Ponto } from '@/lib/polyline';
+import { segmentosDaRota, type Ponto } from '@/lib/polyline';
 
 export type FormatoCard = 'story' | 'feed';
 export type FundoCard = 'foto' | 'mapa';
@@ -25,6 +25,8 @@ export type CardioParaCompartilhar = {
   duracaoS: number;
   kcal: number | null;
   polyline: string | null;
+  /** Onde começa cada trecho da polyline a partir do 2º (ver segmentosDaRota); sem quebra → null. */
+  quebras: number[] | null;
 };
 
 /** Monta os dados do card a partir do resumo da sessão ou de um cárdio salvo. */
@@ -35,6 +37,7 @@ export function dadosParaCompartilhar(e: {
   movingS: number | null | undefined;
   kcal: number | null | undefined;
   polyline: string | null | undefined;
+  quebras?: number[] | null;
 }): CardioParaCompartilhar {
   const duracaoS = valido(e.movingS) && e.movingS > 0 ? e.movingS : valido(e.elapsedS) && e.elapsedS > 0 ? e.elapsedS : 0;
   return {
@@ -43,6 +46,7 @@ export function dadosParaCompartilhar(e: {
     duracaoS,
     kcal: valido(e.kcal) && Math.round(e.kcal) > 0 ? Math.round(e.kcal) : null,
     polyline: e.polyline || null,
+    quebras: Array.isArray(e.quebras) && e.quebras.length > 0 ? [...e.quebras] : null,
   };
 }
 
@@ -57,44 +61,74 @@ export function esconderPontas(
 ): { pontos: Ponto[]; cortado: boolean } {
   const copia = pontos.map((p) => ({ ...p }));
   if (pontos.length < 2) return { pontos: copia, cortado: false };
+  const r = esconderPontasTrechos([pontos], cortarM, minimoM);
+  return r.cortado ? { pontos: r.trechos[0] ?? [], cortado: true } : { pontos: copia, cortado: false };
+}
 
-  const acum: number[] = [0];
-  for (let i = 1; i < pontos.length; i++) acum.push(acum[i - 1] + haversineM(pontos[i - 1], pontos[i]));
-  const total = acum[acum.length - 1];
-  if (total <= minimoM || total - 2 * cortarM <= 0) return { pontos: copia, cortado: false };
+/**
+ * esconderPontas para a rota em trechos (buraco de GPS, pausa): a distância conta só o percurso
+ * dentro dos trechos (o salto entre um e outro não é caminho), corta `cortarM` do começo do
+ * primeiro e do fim do último, e trecho que cai inteiro numa ponta escondida sai. Trechos com
+ * menos de 2 pontos saem. Não altera a entrada.
+ */
+export function esconderPontasTrechos(
+  trechos: Ponto[][],
+  cortarM = CORTE_PONTAS_M,
+  minimoM = MINIMO_PARA_CORTAR_M,
+): { trechos: Ponto[][]; cortado: boolean } {
+  const validos = trechos.filter((t) => t.length >= 2).map((t) => t.map((p) => ({ ...p })));
+  // Distância acumulada desde o começo da rota, ponto a ponto, sem contar os saltos entre trechos.
+  let base = 0;
+  const acums = validos.map((t) => {
+    const acum = [base];
+    for (let i = 1; i < t.length; i++) acum.push(acum[i - 1] + haversineM(t[i - 1], t[i]));
+    base = acum[acum.length - 1];
+    return acum;
+  });
+  const total = base;
+  if (total <= minimoM || total - 2 * cortarM <= 0) return { trechos: validos, cortado: false };
 
   const inicio = cortarM;
   const fim = total - cortarM;
-  const pontoEm = (d: number): Ponto => {
+  const pontoEm = (t: Ponto[], acum: number[], d: number): Ponto => {
     let i = 1;
     while (i < acum.length - 1 && acum[i] < d) i++;
     const seg = acum[i] - acum[i - 1];
-    const t = seg > 0 ? (d - acum[i - 1]) / seg : 0;
-    const a = pontos[i - 1];
-    const b = pontos[i];
-    return { lat: a.lat + (b.lat - a.lat) * t, lng: a.lng + (b.lng - a.lng) * t };
+    const f = seg > 0 ? (d - acum[i - 1]) / seg : 0;
+    const a = t[i - 1];
+    const b = t[i];
+    return { lat: a.lat + (b.lat - a.lat) * f, lng: a.lng + (b.lng - a.lng) * f };
   };
 
-  const resultado: Ponto[] = [pontoEm(inicio)];
-  for (let i = 0; i < pontos.length; i++) {
-    if (acum[i] > inicio && acum[i] < fim) resultado.push({ ...pontos[i] });
-  }
-  resultado.push(pontoEm(fim));
-  return { pontos: resultado, cortado: true };
+  const resultado: Ponto[][] = [];
+  validos.forEach((t, k) => {
+    const acum = acums[k];
+    const de = Math.max(inicio, acum[0]);
+    const ate = Math.min(fim, acum[acum.length - 1]);
+    if (ate <= de) return;
+    const meio = t.filter((_, i) => acum[i] > de && acum[i] < ate);
+    resultado.push([pontoEm(t, acum, de), ...meio, pontoEm(t, acum, ate)]);
+  });
+  return { trechos: resultado, cortado: true };
 }
 
-/** Decodifica a polyline com tolerância a texto inválido e, se pedido, corta as pontas. */
+/**
+ * Decodifica a polyline (cortando nas quebras) com tolerância a texto inválido e, se pedido,
+ * esconde as pontas. `trechos` é o que se desenha; `pontos` (todos juntos) serve para enquadrar.
+ */
 export function pontosDoCard(
   polyline: string | null | undefined,
   esconderInicioFim: boolean,
-): { pontos: Ponto[]; cortado: boolean } {
-  let pontos: Ponto[] = [];
+  quebras?: number[] | null,
+): { pontos: Ponto[]; trechos: Ponto[][]; cortado: boolean } {
+  let trechos: Ponto[][] = [];
   try {
-    pontos = polyline ? decodePolyline(polyline) : [];
+    trechos = segmentosDaRota(polyline, quebras);
   } catch {
-    pontos = [];
+    trechos = [];
   }
-  return esconderInicioFim ? esconderPontas(pontos) : { pontos, cortado: false };
+  const r = esconderInicioFim ? esconderPontasTrechos(trechos) : { trechos, cortado: false };
+  return { pontos: r.trechos.flat(), trechos: r.trechos, cortado: r.cortado };
 }
 
 /** 1712 → "00:28:32" (sempre HH:MM:SS). */

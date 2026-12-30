@@ -2,7 +2,7 @@ import { useCallback, useMemo, useRef } from 'react';
 import { View } from 'react-native';
 import MapView, { Marker } from 'react-native-maps';
 import { colors } from '@/lib/theme';
-import { decodePolyline, type Ponto } from '@/lib/polyline';
+import { segmentosDaRota, type Ponto } from '@/lib/polyline';
 import LinhaRota from './LinhaRota';
 import { containerMapa, paraCoords, propsMapaEscuro } from './mapaEstilo';
 
@@ -19,6 +19,8 @@ const pino = (fundo: string, borda: string) => ({
 
 type Props = {
   polyline?: string | null;
+  /** Quebras da rota salva (onde começa cada trecho); sem elas a polyline é um trecho só. */
+  quebras?: number[] | null;
   segmentos?: Ponto[][];
   altura?: number;
   interativo?: boolean;
@@ -28,6 +30,7 @@ type Props = {
 /** Mapa de uma rota pronta: enquadrada, com início e fim. Sem pontos ou polyline inválida, não renderiza. */
 export default function MapaRota({
   polyline,
+  quebras,
   segmentos,
   altura = 220,
   interativo = false,
@@ -39,12 +42,11 @@ export default function MapaRota({
     if (segmentos && segmentos.some((s) => s.length > 0)) return segmentos.filter((s) => s.length > 0);
     if (!polyline) return [];
     try {
-      const pts = decodePolyline(polyline);
-      return pts.length > 0 ? [pts] : [];
+      return segmentosDaRota(polyline, quebras);
     } catch {
       return [];
     }
-  }, [polyline, segmentos]);
+  }, [polyline, quebras, segmentos]);
 
   const todos = useMemo(() => trechos.flat(), [trechos]);
   const coords = useMemo(() => paraCoords(trechos), [trechos]);

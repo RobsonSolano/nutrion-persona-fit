@@ -1727,6 +1727,17 @@ expo-task-manager, react-native-maps, expo-sqlite, react-native-view-shot, expo-
   (a chave só aceita os SHA-1 dos builds oficiais). O emulador não tem sensor de passos: a cadência não pede permissão.
 - OTA só depois das duas lojas aprovarem: o da `develop` só chega a quem já tem a 1.6.0.
 
+### GPS cortado pelo celular no Android (2026-12-29)
+- Corrida na orla (24/12, Samsung M53, economia de bateria ligada, tela bloqueada no bolso): 69 leituras em 29 min
+  (2,4/min, 75% descartadas por precisão) → rota de 6 pontos com retas "dentro do mar" e 412 m. iPhone no mesmo
+  período: 32,5 leituras/min. Causa: o Android corta o GPS do app em segundo plano mesmo com o FGS e a notificação.
+- Entregue (OTA 29/12): `ehLacuna` (> 20 s com deslocamento > 60 m) mede buracos (`gps_quality.max_gap_s`/`gap_s`) e
+  quebra a linha; quebras salvas em `cardio_activities.route_breaks` (migration 20261229120000, rodada pelo dev em
+  29/12) e respeitadas no detalhe, histórico, miniatura, professor e card; aviso ao vivo após 30 s sem leitura; aviso
+  no resumo; dica única de bateria no Android (botão abre os ajustes do app → Bateria → Sem restrições). `LinhaRota`
+  com zIndex (o Android desenhava o contorno por cima ao recriar as linhas). Conferido no emulador ponta a ponta.
+- O que resolve de fato é o usuário tirar o app da economia de bateria; o app agora orienta e avisa.
+
 ### Lições
 - Maestro neste app: o tester é Playwright e o app não roda na web → marcar tudo `visual=false` e dizer no contexto que o
   implementador termina "finalizado"; o teste de tela é do chat principal (Simulador + Maestro). A T05 ficou "bloqueada"
