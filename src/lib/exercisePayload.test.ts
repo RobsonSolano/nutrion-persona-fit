@@ -2,7 +2,12 @@ import { describe, it, expect } from 'vitest';
 import {
   buildExerciseRow,
   defaultRequiresLowerLimbs,
+  exerciseRequestBadge,
   findDuplicateExercise,
+  initialVisibility,
+  isOwnApprovedExercise,
+  isReadOnlyForCoach,
+  shouldRefreshPending,
   normalizeExerciseName,
   validateExerciseForm,
   type ExerciseFormValues,
@@ -40,6 +45,11 @@ function exercise(over: Partial<Exercise>): Exercise {
     priority: null,
     classified_manually: false,
     archived_at: null,
+    public_request_status: null,
+    public_requested_at: null,
+    public_reviewed_at: null,
+    public_review_note: null,
+    created_by: null,
     ...over,
   };
 }
@@ -202,5 +212,166 @@ describe('buildExerciseRow', () => {
         imageUrls: [],
       }).requires_lower_limbs,
     ).toBe(true);
+  });
+});
+
+describe('exerciseRequestBadge', () => {
+  it('pendente mostra "Em análise"', () => {
+    expect(
+      exerciseRequestBadge(exercise({ public_request_status: 'pendente' })),
+    ).toEqual({ label: 'Em análise' });
+  });
+
+  it('recusado mostra "Recusado" com o motivo', () => {
+    expect(
+      exerciseRequestBadge(
+        exercise({
+          public_request_status: 'recusado',
+          public_review_note: 'Nome confuso',
+        }),
+      ),
+    ).toEqual({ label: 'Recusado', note: 'Nome confuso' });
+  });
+
+  it('recusado sem motivo devolve note null', () => {
+    expect(
+      exerciseRequestBadge(exercise({ public_request_status: 'recusado' })),
+    ).toEqual({ label: 'Recusado', note: null });
+  });
+
+  it('aprovado, sem pedido ou sem exercício não dão selo', () => {
+    expect(
+      exerciseRequestBadge(exercise({ public_request_status: 'aprovado' })),
+    ).toBeNull();
+    expect(exerciseRequestBadge(exercise({}))).toBeNull();
+    expect(exerciseRequestBadge(null)).toBeNull();
+    expect(exerciseRequestBadge(undefined)).toBeNull();
+  });
+});
+
+describe('initialVisibility', () => {
+  it('pedido pendente abre com Público marcado', () => {
+    expect(
+      initialVisibility(
+        exercise({
+          visibility: 'exclusivo',
+          public_request_status: 'pendente',
+        }),
+      ),
+    ).toBe('publico');
+  });
+
+  it('exercício já público continua público', () => {
+    expect(initialVisibility(exercise({ visibility: 'publico' }))).toBe(
+      'publico',
+    );
+  });
+
+  it('recusado, privado ou cadastro novo abrem como privado', () => {
+    expect(
+      initialVisibility(
+        exercise({
+          visibility: 'exclusivo',
+          public_request_status: 'recusado',
+        }),
+      ),
+    ).toBe('exclusivo');
+    expect(initialVisibility(exercise({ visibility: 'exclusivo' }))).toBe(
+      'exclusivo',
+    );
+    expect(initialVisibility(null)).toBe('exclusivo');
+  });
+});
+
+describe('buildExerciseRow: cancelamento do pedido', () => {
+  const linha = (over: Partial<ExerciseFormValues>) =>
+    buildExerciseRow({
+      values: { ...base, ...over },
+      ownerId: 'coach-1',
+      imageUrls: [],
+    });
+
+  it('Privado num pendente cancela o pedido', () => {
+    const row = linha({
+      visibility: 'exclusivo',
+      previousRequestStatus: 'pendente',
+    });
+    expect(row.public_request_status).toBeNull();
+    expect('public_request_status' in row).toBe(true);
+  });
+
+  it('não manda a coluna nos outros casos', () => {
+    const casos: Partial<ExerciseFormValues>[] = [
+      {},
+      { previousRequestStatus: null },
+      { previousRequestStatus: 'recusado' },
+      { previousRequestStatus: 'aprovado' },
+      { visibility: 'publico', previousRequestStatus: 'pendente' },
+      { visibility: 'publico', previousRequestStatus: 'recusado' },
+      { visibility: 'publico' },
+    ];
+    for (const caso of casos) {
+      expect('public_request_status' in linha(caso)).toBe(false);
+    }
+  });
+});
+
+describe('isReadOnlyForCoach', () => {
+  it('exercício do próprio professor é editável', () => {
+    expect(
+      isReadOnlyForCoach(exercise({ owner_id: 'coach-1' }), 'coach-1'),
+    ).toBe(false);
+  });
+
+  it('aprovado (sem dono) e de outro professor são só leitura', () => {
+    expect(isReadOnlyForCoach(exercise({ owner_id: null }), 'coach-1')).toBe(
+      true,
+    );
+    expect(
+      isReadOnlyForCoach(exercise({ owner_id: 'coach-2' }), 'coach-1'),
+    ).toBe(true);
+    expect(isReadOnlyForCoach(exercise({ owner_id: null }), undefined)).toBe(
+      true,
+    );
+  });
+
+  it('cadastro novo nunca é só leitura', () => {
+    expect(isReadOnlyForCoach(null, 'coach-1')).toBe(false);
+    expect(isReadOnlyForCoach(undefined, undefined)).toBe(false);
+  });
+});
+
+describe('isOwnApprovedExercise', () => {
+  const aprovado = exercise({
+    owner_id: null,
+    created_by: 'coach-1',
+    public_request_status: 'aprovado',
+  });
+
+  it('aprovado criado pelo professor', () => {
+    expect(isOwnApprovedExercise(aprovado, 'coach-1')).toBe(true);
+  });
+
+  it('não vale para outro professor, sem usuário ou sem aprovação', () => {
+    expect(isOwnApprovedExercise(aprovado, 'coach-2')).toBe(false);
+    expect(isOwnApprovedExercise(aprovado, undefined)).toBe(false);
+    expect(
+      isOwnApprovedExercise(
+        { ...aprovado, public_request_status: 'pendente' },
+        'coach-1',
+      ),
+    ).toBe(false);
+  });
+});
+
+describe('shouldRefreshPending', () => {
+  const pendente = [{ public_request_status: 'pendente' }] as Exercise[];
+  const aprovado = [{ public_request_status: 'aprovado' }] as Exercise[];
+
+  it('recarrega só com pedido pendente e lista não recém-buscada', () => {
+    expect(shouldRefreshPending(pendente, 0, 60_000)).toBe(true);
+    expect(shouldRefreshPending(pendente, 55_000, 60_000)).toBe(false);
+    expect(shouldRefreshPending(aprovado, 0, 60_000)).toBe(false);
+    expect(shouldRefreshPending(undefined, 0, 60_000)).toBe(false);
   });
 });

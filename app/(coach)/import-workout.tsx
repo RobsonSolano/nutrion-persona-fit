@@ -22,12 +22,15 @@ import {
   AlertTriangle,
 } from 'lucide-react-native';
 import { Button, Card, Screen } from '@/components/ui';
+import ConfirmModal from '@/components/ui/ConfirmModal';
 import PaywallNotice from '@/components/ui/PaywallNotice';
 import { useAlert } from '@/components/GlobalAlertProvider';
 import { colors } from '@/lib/theme';
 import { readFileAsBase64 } from '@/lib/uploadFile';
 import { handleNeedsUpgrade, openPaywall } from '@/lib/paywall';
 import { useAiCoachLocked } from '@/hooks/useEntitlement';
+import { useDailyCoachImportUsage } from '@/hooks/useAiUsage';
+import { coachImportLimitAlert, DailyLimitError } from '@/lib/dailyLimit';
 import {
   useImportWorkoutAi,
   useSaveImportedWorkout,
@@ -38,6 +41,15 @@ import type {
   SavedWorkout,
 } from '@/services/workoutImport';
 import ImportWorkoutPreview from '@/components/coach/ImportWorkoutPreview';
+import { hasPreviewContent, savedImportMessage } from '@/lib/importPreview';
+import {
+  FIRST_WORKOUTS,
+  FIRST_WORKOUTS_LABEL,
+  FichaMuitoGrandeError,
+  fichaMuitoGrandeAlert,
+  SEND_SEPARATELY_ALERT,
+  SEND_SEPARATELY_LABEL,
+} from '@/lib/importTooLarge';
 
 const MAX_IMAGES = 3;
 const TARGET_WIDTH = 1280;
@@ -64,11 +76,17 @@ export default function ImportWorkoutScreen() {
   const importMutation = useImportWorkoutAi();
   const saveMutation = useSaveImportedWorkout();
   const aiCoachLocked = useAiCoachLocked();
+  const importUsage = useDailyCoachImportUsage(!aiCoachLocked);
 
   const [phase, setPhase] = useState<Phase>('setup');
   const [images, setImages] = useState<LocalImage[]>([]);
   const [text, setText] = useState('');
   const [result, setResult] = useState<ImportResult | null>(null);
+  /** Aviso "Ficha muito grande" aberto; `firstTried` = o pedido já era o dos primeiros. */
+  const [tooLarge, setTooLarge] = useState<{
+    err: FichaMuitoGrandeError;
+    firstTried: boolean;
+  } | null>(null);
 
   async function pickImage(source: 'camera' | 'library') {
     if (images.length >= MAX_IMAGES) {
@@ -121,7 +139,18 @@ export default function ImportWorkoutScreen() {
     setImages((prev) => prev.filter((_, i) => i !== idx));
   }
 
-  async function handleGenerate() {
+  function showImportLimit(limit: number, tier: string | null) {
+    const options = coachImportLimitAlert(limit, tier);
+    alert.showAlert({
+      ...options,
+      onConfirm:
+        'confirmLabel' in options
+          ? () => openPaywall('coach_import_workout')
+          : undefined,
+    });
+  }
+
+  async function handleGenerate(maxWorkouts?: number) {
     if (aiCoachLocked) {
       openPaywall('coach_import_workout');
       return;
@@ -131,6 +160,11 @@ export default function ImportWorkoutScreen() {
         'Falta conteúdo',
         'Envie pelo menos uma imagem ou descreva o treino.',
       );
+      return;
+    }
+    // Cota já esgotada: avisa sem chamar a edge. Limite 0 fica com o 402 do servidor.
+    if (importUsage.limit > 0 && importUsage.limitReached) {
+      showImportLimit(importUsage.limit, importUsage.tier);
       return;
     }
     setPhase('extracting');
@@ -144,13 +178,15 @@ export default function ImportWorkoutScreen() {
         text: text.trim(),
         destination,
         studentId,
+        maxWorkouts,
       });
-      if (!data.workouts || data.workouts.length === 0) {
+      // Sem treino mas com trechos crus, a prévia abre vazia.
+      if (!hasPreviewContent(data)) {
         setPhase('setup');
         alert.showAlert({
           title: 'Não consegui extrair',
           message:
-            'A IA não encontrou treinos no material enviado. Tente com imagens mais nítidas ou descrição mais detalhada.',
+            'A IA não encontrou treinos no material enviado. Tente com imagens mais nítidas ou descrição mais detalhada. Fotos nítidas, uma página por foto.',
           type: 'warning',
         });
         return;
@@ -161,9 +197,23 @@ export default function ImportWorkoutScreen() {
       setPhase('setup');
       // Gating do billing-core: 402 needs_upgrade → paywall.
       if (handleNeedsUpgrade(err)) return;
+      // Cota diária do plano: 429 daily_limit.
+      if (err instanceof DailyLimitError) {
+        void importUsage.refetch();
+        showImportLimit(err.limit ?? importUsage.limit, err.tier);
+        return;
+      }
+      if (err instanceof FichaMuitoGrandeError) {
+        setTooLarge({ err, firstTried: maxWorkouts !== undefined });
+        return;
+      }
       alert.showError(err);
     }
   }
+
+  const tooLargeAlert = tooLarge
+    ? fichaMuitoGrandeAlert(tooLarge.err, tooLarge.firstTried)
+    : null;
 
   async function handleSave(workouts: SavedWorkout[]) {
     setPhase('saving');
@@ -179,11 +229,7 @@ export default function ImportWorkoutScreen() {
           : saved.created_template_ids.length;
       alert.showAlert({
         title: 'Treino importado',
-        message: `${created} treino${created === 1 ? '' : 's'} criado${created === 1 ? '' : 's'}${
-          saved.created_exercises_count > 0
-            ? ` · ${saved.created_exercises_count} exercício${saved.created_exercises_count === 1 ? '' : 's'} novo${saved.created_exercises_count === 1 ? '' : 's'} na base`
-            : ''
-        }.`,
+        message: savedImportMessage(created, saved),
         type: 'success',
       });
       router.back();
@@ -194,7 +240,15 @@ export default function ImportWorkoutScreen() {
   }
 
   if (phase === 'extracting') {
-    return <FullScreen title="Lendo o material com IA…" />;
+    return (
+      <FullScreen
+        title={
+          images.length > 1
+            ? 'Lendo as imagens com IA… com várias fotos pode levar até 2 minutos.'
+            : 'Lendo o material com IA…'
+        }
+      />
+    );
   }
   if (phase === 'saving') {
     return <FullScreen title="Salvando treino…" />;
@@ -329,14 +383,54 @@ export default function ImportWorkoutScreen() {
           />
         )}
 
+        {!aiCoachLocked && importUsage.limit > 0 && importUsage.data !== undefined && (
+          <Text
+            testID="import-cota-hoje"
+            className="text-text-muted text-[12px] text-center"
+          >
+            Importações hoje: {importUsage.used} de {importUsage.limit}
+          </Text>
+        )}
+
         <Button
           label="Gerar treino com IA"
-          onPress={handleGenerate}
+          onPress={() => handleGenerate()}
           variant="primary"
           icon={<Sparkles size={16} color={colors.textInverse} />}
           disabled={images.length === 0 && text.trim().length === 0}
         />
       </ScrollView>
+
+      <ConfirmModal
+        visible={!!tooLargeAlert}
+        onClose={() => setTooLarge(null)}
+        title={tooLargeAlert?.title ?? ''}
+        message={tooLargeAlert?.message}
+        icon={<AlertTriangle size={26} color={colors.warn} />}
+        actions={[
+          ...(tooLargeAlert?.canFirst
+            ? [
+                {
+                  label: FIRST_WORKOUTS_LABEL,
+                  variant: 'primary' as const,
+                  onPress: () => {
+                    setTooLarge(null);
+                    void handleGenerate(FIRST_WORKOUTS);
+                  },
+                },
+              ]
+            : []),
+          {
+            label: SEND_SEPARATELY_LABEL,
+            variant: tooLargeAlert?.canFirst ? ('secondary' as const) : ('primary' as const),
+            onPress: () => {
+              setTooLarge(null);
+              alert.showAlert(SEND_SEPARATELY_ALERT);
+            },
+          },
+          { label: 'Cancelar', variant: 'ghost' as const, onPress: () => setTooLarge(null) },
+        ]}
+      />
     </Screen>
   );
 }

@@ -1,0 +1,107 @@
+{
+  "workouts": [
+    {
+      "name": "Superiores",
+      "day_label": "A",
+      "modality": "musculacao",
+      "group_slug": "chest",
+      "notes": "Subir carga toda semana",
+      "source_pages": [1],
+      "exercises": [
+        {
+          "name_raw": "SUPINO RETO BARRA",
+          "name": "SUPINO RETO COM BARRA",
+          "group_slug": "chest",
+          "equipment": "barra",
+          "reps_text": "4x10-8",
+          "rest_sec": 90,
+          "load_text": "30kg",
+          "technique": "bi_set",
+          "superset_group": "1",
+          "cadence": "3010",
+          "notes": "descer devagar",
+          "confidence": "alta"
+        },
+        {
+          "name_raw": "ROSCA DIRETA W",
+          "name": "ROSCA DIRETA (W)",
+          "group_slug": "biceps",
+          "equipment": "barra",
+          "reps_text": "3x12",
+          "technique": "bi_set",
+          "superset_group": "1",
+          "confidence": "alta"
+        },
+        {
+          "name_raw": "ELEV LATERAL HALTER",
+          "name": "ELEVAÇÃO LATERAL COM HALTERES",
+          "group_slug": "shoulders",
+          "reps_text": "3x15",
+          "technique": "tri_set",
+          "superset_group": "2",
+          "confidence": "alta"
+        },
+        {
+          "name_raw": "TRICEPS CORDA",
+          "name": "TRÍCEPS CORDA",
+          "group_slug": "triceps",
+          "reps_text": "3x15",
+          "technique": "tri_set",
+          "superset_group": "2",
+          "confidence": "alta"
+        },
+        {
+          "name_raw": "EXTENSORA",
+          "name": "CADEIRA EXTENSORA",
+          "group_slug": "legs",
+          "reps_text": "3x15",
+          "technique": "tri_set",
+          "superset_group": "2",
+          "confidence": "alta"
+        },
+        {
+          "name_raw": "MARCHA ZERCHER C/ SACO",
+          "name": "MARCHA ZERCHER COM SACO DE AREIA",
+          "group_slug": "full_body",
+          "reps_text": "12-10-8",
+          "confidence": "media"
+        }
+      ]
+    },
+    {
+      "name": "",
+      "day_label": null,
+      "modality": "musculacao",
+      "group_slug": "legs",
+      "notes": null,
+      "source_pages": [2],
+      "exercises": [
+        {
+          "name_raw": "marcha zercher com saco de areia",
+          "name": "Marcha zercher com saco de areia",
+          "group_slug": "legs",
+          "reps_text": "3x20",
+          "confidence": "media"
+        },
+        {
+          "name_raw": "RDL KB XPTO",
+          "name": "RDL COM KB SUMÔ XPTO",
+          "group_slug": null,
+          "reps_text": "3x10",
+          "confidence": "media"
+        },
+        {
+          "name_raw": "esteira",
+          "name": "Esteira",
+          "group_slug": "cardio",
+          "reps_text": "20 min",
+          "duration_sec": 1200,
+          "is_cardio": true,
+          "confidence": "alta"
+        }
+      ]
+    }
+  ],
+  "general_notes": "Beber água entre as séries",
+  "unparsed_segments": [{ "text": "Pux??? 3x", "page": 2, "reason": "ilegível" }]
+}

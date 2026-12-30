@@ -1,6 +1,10 @@
 import { supabase } from './supabase';
 
-export type AiFeature = 'sanity_check' | 'onboarding_plan' | 'workout_generate';
+export type AiFeature =
+  | 'sanity_check'
+  | 'onboarding_plan'
+  | 'workout_generate'
+  | 'coach_import_workout';
 
 // 2 = onboarding inicial + 1 refazer no mesmo dia. Limite acumulado por dia.
 export const DAILY_ONBOARDING_LIMIT = 2;

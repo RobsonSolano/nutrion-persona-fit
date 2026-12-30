@@ -4,9 +4,10 @@
 // linhas. Extraído pra receber o cadastro de exercício do professor sem
 // levar o arquivo pra 1000+.
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  AppState,
   Modal,
   Pressable,
   ScrollView,
@@ -16,6 +17,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   CheckCircle2,
+  Eye,
   Pencil,
   Plus,
   PlusCircle,
@@ -29,7 +31,14 @@ import {
   useExerciseGroups,
   useExercisesByGroup,
 } from '@/hooks/useExercises';
+import {
+  isOwnApprovedExercise,
+  shouldRefreshPending,
+} from '@/lib/exercisePayload';
 import ExerciseFormModal from './ExerciseFormModal';
+import ExerciseRequestBadge, {
+  ExerciseRequestNote,
+} from './ExerciseRequestBadge';
 import { colors } from '@/lib/theme';
 import {
   MODALITY_LABELS,
@@ -78,6 +87,23 @@ export default function ExercisePickerModal({
       setSearch('');
     }
   }, [visible, preferredGroupId]);
+
+  // Ao abrir, trocar de grupo ou voltar ao app: com pedido pendente, busca de
+  // novo, para o selo "Em análise" não sobreviver à aprovação.
+  const queryRef = useRef(exercisesQ);
+  queryRef.current = exercisesQ;
+  useEffect(() => {
+    if (!visible) return;
+    const refresh = () => {
+      const { data, dataUpdatedAt, refetch } = queryRef.current;
+      if (shouldRefreshPending(data, dataUpdatedAt, Date.now())) void refetch();
+    };
+    refresh();
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') refresh();
+    });
+    return () => sub.remove();
+  }, [visible, groupId]);
 
   const filtered = useMemo(() => {
     const list = exercisesQ.data ?? [];
@@ -202,6 +228,8 @@ export default function ExercisePickerModal({
           {filtered.map((ex) => {
             const added = addedExerciseIds.has(ex.id);
             const meu = !!ex.owner_id && ex.owner_id === user?.id;
+            const aprovadoMeu = isOwnApprovedExercise(ex, user?.id);
+            const IconeAbrir = aprovadoMeu ? Eye : Pencil;
             return (
               <Pressable
                 key={ex.id}
@@ -213,9 +241,9 @@ export default function ExercisePickerModal({
                 <Card padding="md">
                   <View className="flex-row items-center justify-between">
                     <View className="flex-1">
-                      <View className="flex-row items-center gap-2">
+                      <View className="flex-row flex-wrap items-center gap-2">
                         <Text
-                          className={`text-sm font-semibold ${
+                          className={`shrink text-sm font-semibold ${
                             added ? 'text-text-dim' : 'text-text'
                           }`}
                         >
@@ -228,7 +256,11 @@ export default function ExercisePickerModal({
                             </Text>
                           </View>
                         )}
+                        {meu && <ExerciseRequestBadge exercise={ex} />}
                       </View>
+                      {meu && (
+                        <ExerciseRequestNote exercise={ex} className="mt-0.5" />
+                      )}
                       {ex.equipment && (
                         <Text className="text-text-muted text-[11px] mt-0.5">
                           {ex.equipment}
@@ -240,8 +272,14 @@ export default function ExercisePickerModal({
                     <View className="flex-row items-center gap-3">
                       {/* Pressable próprio: consome o toque, então o card
                           externo não seleciona o exercício ao editar. */}
-                      {meu && (
+                      {(meu || aprovadoMeu) && (
                         <Pressable
+                          testID={
+                            aprovadoMeu ? 'exercicio-ver-aprovado' : undefined
+                          }
+                          accessibilityLabel={
+                            aprovadoMeu ? 'Ver exercício aprovado' : undefined
+                          }
                           onPress={() => {
                             setEditing(ex);
                             setFormOpen(true);
@@ -249,7 +287,7 @@ export default function ExercisePickerModal({
                           hitSlop={12}
                           className="active:opacity-60"
                         >
-                          <Pencil size={16} color={colors.textDim} />
+                          <IconeAbrir size={16} color={colors.textDim} />
                         </Pressable>
                       )}
                       {added ? (

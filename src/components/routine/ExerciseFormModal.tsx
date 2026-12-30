@@ -25,10 +25,14 @@ import {
   useExerciseGroups,
   useSaveExercise,
 } from '@/hooks/useExercises';
+import { useAuth } from '@/hooks/useAuth';
+import ExerciseRequestBadge from './ExerciseRequestBadge';
 import { MAX_EXERCISE_IMAGES } from '@/services/exercises';
 import {
   defaultRequiresLowerLimbs,
   findDuplicateExercise,
+  initialVisibility,
+  isReadOnlyForCoach,
   validateExerciseForm,
   type ExerciseFormValues,
   type ExerciseValidationError,
@@ -79,6 +83,10 @@ export default function ExerciseFormModal({
   const deleteM = useDeleteExercise();
 
   const editando = !!exercise;
+  const { user } = useAuth();
+  // Exercício aprovado virou do catálogo: a RLS já recusa a escrita.
+  const soLeitura = isReadOnlyForCoach(exercise, user?.id);
+  const aprovado = exercise?.public_request_status === 'aprovado';
 
   const [values, setValues] = useState<ExerciseFormValues>(() =>
     valoresIniciais(),
@@ -99,7 +107,8 @@ export default function ExerciseFormModal({
       groupId,
       modality: exercise?.modality ?? initialModality,
       equipment: exercise?.equipment ?? '',
-      visibility: exercise?.visibility ?? 'exclusivo',
+      visibility: initialVisibility(exercise),
+      previousRequestStatus: exercise?.public_request_status ?? null,
       videoUrl: exercise?.video_url ?? '',
       requiresLowerLimbs:
         exercise?.requires_lower_limbs ?? defaultRequiresLowerLimbs(slug),
@@ -250,7 +259,11 @@ export default function ExerciseFormModal({
               <X size={18} color={colors.textDim} />
             </Pressable>
             <Text className="text-text font-semibold">
-              {editando ? 'Editar exercício' : 'Novo exercício'}
+              {soLeitura
+                ? 'Exercício'
+                : editando
+                  ? 'Editar exercício'
+                  : 'Novo exercício'}
             </Text>
             <View style={{ width: 40 }} />
           </View>
@@ -263,12 +276,24 @@ export default function ExerciseFormModal({
             }}
             keyboardShouldPersistTaps="handled"
           >
+            {soLeitura && aprovado && (
+              <View
+                testID="exercicio-faixa-aprovado"
+                className="rounded-2xl border border-accent/40 bg-accent/10 px-4 py-3"
+              >
+                <Text className="text-accent text-xs font-semibold">
+                  Aprovado — agora faz parte do catálogo do app
+                </Text>
+              </View>
+            )}
+
             <Input
               label="Título"
               value={values.name}
               onChangeText={(v) => patch({ name: v })}
               placeholder="Ex: Supino Ravi"
               error={erroDe('name')}
+              editable={!soLeitura}
             />
 
             <Card padding="md">
@@ -281,6 +306,7 @@ export default function ExerciseFormModal({
                     key={g.id}
                     label={`${g.icon ?? ''} ${g.name}`}
                     on={values.groupId === g.id}
+                    disabled={soLeitura}
                     onPress={() => patch({ groupId: g.id })}
                   />
                 ))}
@@ -302,6 +328,7 @@ export default function ExerciseFormModal({
                     key={m}
                     label={MODALITY_LABELS[m]}
                     on={values.modality === m}
+                    disabled={soLeitura}
                     onPress={() => patch({ modality: m })}
                   />
                 ))}
@@ -314,6 +341,7 @@ export default function ExerciseFormModal({
               value={values.equipment}
               onChangeText={(v) => patch({ equipment: v })}
               placeholder="Ex: Barra, halteres, máquina..."
+              editable={!soLeitura}
             />
 
             <Card padding="md">
@@ -324,6 +352,7 @@ export default function ExerciseFormModal({
                 <Chip
                   label="Sim"
                   on={values.requiresLowerLimbs}
+                  disabled={soLeitura}
                   onPress={() => {
                     setTocouPerna(true);
                     patch({ requiresLowerLimbs: true });
@@ -332,6 +361,7 @@ export default function ExerciseFormModal({
                 <Chip
                   label="Não"
                   on={!values.requiresLowerLimbs}
+                  disabled={soLeitura}
                   onPress={() => {
                     setTocouPerna(true);
                     patch({ requiresLowerLimbs: false });
@@ -344,24 +374,33 @@ export default function ExerciseFormModal({
               </Text>
             </Card>
 
-            <Card padding="md">
-              <Text className="text-text-muted text-[11px] mb-3 leading-relaxed">
-                Exclusivo: só você e seus alunos veem. Público: entra no
-                catálogo do app.
-              </Text>
-              <View className="flex-row gap-2">
-                <Chip
-                  label="Exclusivo"
-                  on={values.visibility === 'exclusivo'}
-                  onPress={() => patch({ visibility: 'exclusivo' })}
+            {!soLeitura && (
+              <Card padding="md">
+                <Text className="text-text-muted text-[11px] mb-3 leading-relaxed">
+                  Privado: só você e seus alunos veem. Público: pede para entrar
+                  no catálogo do app; a equipe analisa antes.
+                </Text>
+                <View className="flex-row gap-2">
+                  <Chip
+                    label="Privado"
+                    testID="exercicio-visibilidade-privado"
+                    on={values.visibility === 'exclusivo'}
+                    onPress={() => patch({ visibility: 'exclusivo' })}
+                  />
+                  <Chip
+                    label="Público"
+                    testID="exercicio-visibilidade-publico"
+                    on={values.visibility === 'publico'}
+                    onPress={() => patch({ visibility: 'publico' })}
+                  />
+                </View>
+                <ExerciseRequestBadge
+                  exercise={exercise}
+                  showNote
+                  className="mt-3"
                 />
-                <Chip
-                  label="Público"
-                  on={values.visibility === 'publico'}
-                  onPress={() => patch({ visibility: 'publico' })}
-                />
-              </View>
-            </Card>
+              </Card>
+            )}
 
             <Card padding="md">
               <Text className="text-text-dim text-[11px] uppercase tracking-widest mb-3">
@@ -374,15 +413,19 @@ export default function ExerciseFormModal({
                       source={{ uri }}
                       style={{ width: 96, height: 96, borderRadius: 12 }}
                     />
-                    <Pressable
-                      onPress={() =>
-                        setImageUris((prev) => prev.filter((_, j) => j !== i))
-                      }
-                      hitSlop={10}
-                      className="absolute -top-2 -right-2 h-7 w-7 rounded-full bg-surface-raised border border-border items-center justify-center active:opacity-70"
-                    >
-                      <X size={13} color={colors.textDim} />
-                    </Pressable>
+                    {!soLeitura && (
+                      <Pressable
+                        onPress={() =>
+                          setImageUris((prev) =>
+                            prev.filter((_, j) => j !== i),
+                          )
+                        }
+                        hitSlop={10}
+                        className="absolute -top-2 -right-2 h-7 w-7 rounded-full bg-surface-raised border border-border items-center justify-center active:opacity-70"
+                      >
+                        <X size={13} color={colors.textDim} />
+                      </Pressable>
+                    )}
                   </View>
                 ))}
                 {pickingPhoto && (
@@ -395,7 +438,9 @@ export default function ExerciseFormModal({
                 )}
               </View>
 
-              {imageUris.length < MAX_EXERCISE_IMAGES && !pickingPhoto && (
+              {!soLeitura &&
+                imageUris.length < MAX_EXERCISE_IMAGES &&
+                !pickingPhoto && (
                 <View className="flex-row gap-2 mt-3">
                   <Pressable
                     onPress={() => void escolherFoto('library')}
@@ -427,15 +472,18 @@ export default function ExerciseFormModal({
               placeholder="https://youtu.be/..."
               autoCapitalize="none"
               error={erroDe('videoUrl')}
+              editable={!soLeitura}
             />
 
-            <Button
-              label="Salvar exercício"
-              onPress={handleSalvar}
-              loading={saveM.isPending}
-            />
+            {!soLeitura && (
+              <Button
+                label="Salvar exercício"
+                onPress={handleSalvar}
+                loading={saveM.isPending}
+              />
+            )}
 
-            {editando && (
+            {editando && !soLeitura && (
               <Pressable
                 onPress={() => setConfirmDelete(true)}
                 className="flex-row items-center justify-center gap-2 py-3 active:opacity-70"
@@ -511,14 +559,20 @@ function Chip({
   label,
   on,
   onPress,
+  disabled,
+  testID,
 }: {
   label: string;
   on: boolean;
   onPress: () => void;
+  disabled?: boolean;
+  testID?: string;
 }) {
   return (
     <Pressable
       onPress={onPress}
+      disabled={disabled}
+      testID={testID}
       className={`rounded-full border px-3 py-1.5 ${
         on ? 'bg-accent/10 border-accent/40' : 'bg-surface-muted border-border'
       }`}

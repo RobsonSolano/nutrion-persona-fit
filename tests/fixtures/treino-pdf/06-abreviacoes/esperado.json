@@ -1,0 +1,26 @@
+{
+  "workouts": [
+    {
+      "day": "a",
+      "exercises": [
+        { "names": ["puxada frontal", "pull-down", "pulldown"], "sets": 4, "reps_min": 12, "reps_max": 12 },
+        { "names": ["remada cavalinho"], "sets": 3, "reps_min": 10, "reps_max": 10 },
+        { "names": ["supino inclinado"], "sets": 4, "reps_min": 8, "reps_max": 10, "rest_sec": 90, "notes": ["Descanso 1min30"] },
+        { "names": ["rosca alternada"], "sets": 3, "technique": "falha", "notes": ["Até a falha"] }
+      ],
+      "pairs": []
+    },
+    {
+      "day": "b",
+      "exercises": [
+        { "names": ["leg press 45"], "sets": 4, "reps_min": 15, "reps_max": 15, "rest_sec": 90, "notes": ["Descanso 1min30"] },
+        { "names": ["cadeira extensora"], "sets": 3, "reps_min": 12, "reps_max": 12 },
+        { "names": ["mesa flexora"], "sets": 3, "reps_min": 12, "reps_max": 12 },
+        { "names": ["desenvolvimento"], "sets": 3, "reps_min": 10, "reps_max": 10 }
+      ],
+      "pairs": []
+    }
+  ],
+  "unparsed": [],
+  "forbidden": ["Bia Fictícia", "98888-0000", "bia.ficticia"]
+}
