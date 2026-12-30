@@ -78,6 +78,18 @@ describe('buildImportSystemPrompt', () => {
     );
   });
 
+  it('entende o marcador de página do PDF e o de imagem', () => {
+    expect(prompt).toContain(
+      "source_pages e page: número da página do PDF (marcador '--- Página N ---') ou da imagem ('--- imagem N ---'), a partir de 1; em texto puro, [] e null.",
+    );
+  });
+
+  it('um exemplo mostra o marcador de página virando source_pages', () => {
+    const exemplo = IMPORT_FEW_SHOT.find((e) => e.entrada.includes('--- Página 1 ---'))!;
+    expect(exemplo.entrada).toContain('--- Página 2 ---');
+    expect(exemplo.saida.workouts.map((w) => w.source_pages)).toEqual([[1], [2]]);
+  });
+
   it('traz a regra do group_slug por exercício e a tabela do CA-11', () => {
     expect(prompt).toContain('group_slug em CADA exercício');
     expect(prompt).toContain('12-10-8 = 3 séries, 8–12, técnica piramide');
