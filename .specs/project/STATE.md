@@ -1863,3 +1863,8 @@ Painel: fila de moderação na branch `feature/desafios-moderacao` do repo paine
 3. Dev: política de privacidade/termos (fotos, conteúdo de usuários, PDF), classificação etária Apple, questionário de
    conteúdo e Data safety da Play; painel publicado (fila de moderação) após verificar o e-mail na Vercel.
 4. `update app_config set desafios_liberado = true` + anúncio.
+- **31/12:** builds 1.7.0 enviados: Android (vc 12) como RASCUNHO na faixa de produção da Play; iOS (build 8) no App Store
+  Connect (processando). Política de privacidade atualizada (2.7 Desafios, 2.8 Importação de treino, máscara inclui o nome)
+  e commitada no hotsite (ada5c83), mas o DEPLOY FOI BLOQUEADO pela Vercel: "Git author RobsonSolano must have access to the
+  project" (projeto do hotsite na conta pessoal robsonsolano06-5523). Mesmo problema do painel. Revisão das lojas só depois
+  da política no ar.
